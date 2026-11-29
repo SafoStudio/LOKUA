@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { constants, copyFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const root = fileURLToPath(new URL('../', import.meta.url));
+const root = fileURLToPath(new URL('../../../', import.meta.url));
 
 function run(command, args, env = process.env) {
   const result = spawnSync(command, args, {
@@ -17,8 +17,8 @@ function run(command, args, env = process.env) {
 
 try {
   copyFileSync(
-    new URL('../apps/api/.env.example', import.meta.url),
-    new URL('../apps/api/.env', import.meta.url),
+    new URL('../.env.example', import.meta.url),
+    new URL('../.env', import.meta.url),
     constants.COPYFILE_EXCL
   );
 } catch (error) {
