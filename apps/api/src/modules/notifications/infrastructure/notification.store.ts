@@ -18,6 +18,7 @@ interface DeliveryRow {
   title: string;
   message: string;
   email: string;
+  statusEmailAllowed: boolean;
   allowed: boolean;
   attempts: number;
   recipientId: string;
@@ -111,12 +112,47 @@ export class NotificationStore implements NotificationPublisher, NotificationRea
     return Boolean(result.affected);
   }
 
-  processDelivery(): Promise<boolean> {
+  async processDelivery(): Promise<boolean> {
+    const row = await this.claimDelivery();
+    if (!row) return false;
+
+    const recoveryRequestedAt =
+      row.type === 'ACCOUNT_DELETION_REQUESTED' ? row.deletionRequestedAt : null;
+    const canSend = row.type === 'ACCOUNT_STATUS_CHANGED' ? row.statusEmailAllowed : row.allowed;
+    let nextAttempt: Date | null = null;
+    if (recoveryRequestedAt || (row.type !== 'ACCOUNT_DELETION_REQUESTED' && canSend)) {
+      try {
+        let message = row.message;
+        if (recoveryRequestedAt) {
+          if (!this.accountRecoveryLink) throw new Error('Account recovery link unavailable');
+          const link = await this.accountRecoveryLink(row.recipientId, recoveryRequestedAt);
+          message = `${message}\nВідновити акаунт: ${link}`;
+        }
+        await this.sendEmail({ to: row.email, title: row.title, message });
+      } catch {
+        const delay = Math.min(60 * 2 ** row.attempts, 3600);
+        nextAttempt = new Date(Date.now() + delay * 1000);
+        logger.warn({ notificationId: row.id }, 'Notification email delivery failed');
+      }
+    }
+
+    await this.repository.update(
+      { id: row.id, emailAttempts: row.attempts + 1 },
+      { emailDueAt: nextAttempt }
+    );
+    return true;
+  }
+
+  private claimDelivery(): Promise<DeliveryRow | undefined> {
     return this.dataSource.transaction(async (manager) => {
       const [row] = await manager.query<DeliveryRow[]>(
         `SELECT notification.id, notification.type, notification.title, notification.message,
                 recipient.id AS "recipientId", recipient.email,
+                recipient.email_verified
+                  AND recipient.status IN ('ACTIVE', 'BLOCKED_TEMPORARY', 'BLOCKED_PERMANENT')
+                  AS "statusEmailAllowed",
                 CASE WHEN recipient.status = 'PENDING_DELETION'
+                  AND recipient.deletion_requested_at > now() - interval '720 hours'
                   AND notification.deduplication_key = concat(
                     'account-deletion:', recipient.id, ':',
                     (extract(epoch FROM recipient.deletion_requested_at) * 1000)::bigint
@@ -154,33 +190,14 @@ export class NotificationStore implements NotificationPublisher, NotificationRea
          ORDER BY notification.email_due_at, notification.id
          LIMIT 1 FOR UPDATE OF notification SKIP LOCKED`
       );
-      if (!row) return false;
-      let nextAttempt: Date | null = null;
-      const sendRecovery = row.type === 'ACCOUNT_DELETION_REQUESTED' && row.deletionRequestedAt;
-      if (
-        sendRecovery ||
-        row.type === 'ACCOUNT_STATUS_CHANGED' ||
-        (row.type !== 'ACCOUNT_DELETION_REQUESTED' && row.allowed)
-      ) {
-        try {
-          let message = row.message;
-          if (sendRecovery) {
-            if (!this.accountRecoveryLink) throw new Error('Account recovery link unavailable');
-            const link = await this.accountRecoveryLink(row.recipientId, sendRecovery);
-            message = `${message}\nВідновити акаунт: ${link}`;
-          }
-          await this.sendEmail({ to: row.email, title: row.title, message });
-        } catch {
-          const delay = Math.min(60 * 2 ** row.attempts, 3600);
-          nextAttempt = new Date(Date.now() + delay * 1000);
-          logger.warn({ notificationId: row.id }, 'Notification email delivery failed');
-        }
-      }
+      if (!row) return undefined;
+
+      // A stopped worker leaves this delivery available again after the lease expires.
       await manager.getRepository(NotificationEntity).update(row.id, {
-        emailDueAt: nextAttempt,
+        emailDueAt: () => "now() + interval '5 minutes'",
         emailAttempts: row.attempts + 1
       });
-      return true;
+      return row;
     });
   }
 }

@@ -56,19 +56,34 @@ export class S3StorageService implements StorageService {
   }
 
   async deleteAccountImages(ownerId: string): Promise<void> {
+    const prefix = `images/${ownerId.toLowerCase()}/`;
+    const seenTokens = new Set<string>();
     let continuationToken: string | undefined;
     do {
       const page = await this.client.send(
         new ListObjectsV2Command({
           Bucket: this.bucket,
-          Prefix: `images/${ownerId}/`,
+          Prefix: prefix,
           ContinuationToken: continuationToken
         })
       );
-      for (const object of page.Contents ?? []) {
-        if (object.Key) await this.delete(object.Key);
+      const next = page.NextContinuationToken;
+      if (page.IsTruncated === true && next && !seenTokens.has(next)) {
+        seenTokens.add(next);
+      } else if (page.IsTruncated !== false || next !== undefined) {
+        throw new Error('Storage returned an invalid account image listing');
       }
-      continuationToken = page.NextContinuationToken;
+      const objects = page.Contents ?? [];
+      if (page.KeyCount !== undefined && page.KeyCount !== objects.length) {
+        throw new Error('Storage returned an invalid account image count');
+      }
+      for (const object of objects) {
+        if (!object.Key?.startsWith(prefix)) {
+          throw new Error('Storage returned an invalid account image key');
+        }
+        await this.delete(object.Key);
+      }
+      continuationToken = next;
     } while (continuationToken);
   }
 

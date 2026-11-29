@@ -8,6 +8,7 @@ vi.mock('@aws-sdk/s3-request-presigner', () => ({
 
 import {
     DeleteObjectCommand,
+    ListObjectsV2Command,
     GetObjectCommand,
     PutObjectCommand
 } from '@aws-sdk/client-s3';
@@ -72,6 +73,58 @@ describe('S3StorageService', () => {
             Bucket: 'lokua',
             Key: 'avatars/user-1/photo.jpg'
         });
+    });
+
+    it('deletes account images across all listing pages', async () => {
+        const { service, sendSpy } = createService();
+        const prefix = 'images/515ddfcd-4143-47fd-aa1b-4432e9570b45/';
+        sendSpy
+            .mockResolvedValueOnce({
+                IsTruncated: true,
+                NextContinuationToken: 'next-page',
+                Contents: [{ Key: `${prefix}profile/first.webp` }]
+            })
+            .mockResolvedValueOnce({})
+            .mockResolvedValueOnce({
+                IsTruncated: false,
+                Contents: [{ Key: `${prefix}event/second.webp` }]
+            });
+
+        await service.deleteAccountImages('515DDFCD-4143-47FD-AA1B-4432E9570B45');
+
+        const commands = sendSpy.mock.calls.map(([command]) => command);
+        expect(commands).toHaveLength(4);
+        expect((commands[0] as ListObjectsV2Command).input.Prefix).toBe(prefix);
+        expect((commands[2] as ListObjectsV2Command).input.ContinuationToken).toBe('next-page');
+        expect((commands[3] as DeleteObjectCommand).input.Key).toBe(`${prefix}event/second.webp`);
+    });
+
+    it.each([
+        { IsTruncated: true },
+        { NextContinuationToken: 'next-page' },
+        { IsTruncated: false, NextContinuationToken: 'next-page' },
+        { IsTruncated: false, KeyCount: 1 },
+        { IsTruncated: false, Contents: [{ Key: 'images/unrelated-account/profile/photo.webp' }] }
+    ])('rejects an invalid listing response without deleting objects', async (page) => {
+        const { service, sendSpy } = createService();
+        sendSpy.mockResolvedValueOnce(page);
+
+        await expect(
+            service.deleteAccountImages('515ddfcd-4143-47fd-aa1b-4432e9570b45')
+        ).rejects.toThrow('Storage returned an invalid');
+        expect(sendSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('rejects a cycle in listing tokens', async () => {
+        const { service, sendSpy } = createService();
+        for (const token of ['first', 'second', 'first']) {
+            sendSpy.mockResolvedValueOnce({ IsTruncated: true, NextContinuationToken: token });
+        }
+
+        await expect(
+            service.deleteAccountImages('515ddfcd-4143-47fd-aa1b-4432e9570b45')
+        ).rejects.toThrow('Storage returned an invalid account image listing');
+        expect(sendSpy).toHaveBeenCalledTimes(3);
     });
 
     it('returns a signed download URL via GetObjectCommand', async () => {
