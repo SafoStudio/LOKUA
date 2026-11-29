@@ -4,12 +4,11 @@ import { z } from 'zod';
 import { AppError } from '../../../../common/index.js';
 import { validate } from '../../../../middlewares/index.js';
 import type { ModerationUseCase } from '../../application/use-cases/moderation.use-case.js';
+import { moderationIdParams as idParams, moderationText } from './admin-users.schema.js';
 
 const contentType = z.enum(['EVENT', 'COMMENT', 'REVIEW']);
 const reportStatus = z.enum(['NEW', 'IN_PROGRESS', 'RESOLVED', 'REJECTED']);
-const idParams = z.object({ id: z.uuid() });
 const contentParams = idParams.extend({ type: contentType });
-const reasonText = z.string().trim().min(1).max(500);
 const reportInput = z
   .strictObject({
     objectType: z.enum(['EVENT', 'COMMENT', 'REVIEW', 'PROFILE']),
@@ -22,7 +21,7 @@ const reportInput = z
       'INAPPROPRIATE_CONTENT',
       'OTHER'
     ]),
-    text: reasonText.optional()
+    text: moderationText.optional()
   })
   .refine((input) => input.reason !== 'OTHER' || input.text !== undefined, {
     path: ['text'],
@@ -35,16 +34,16 @@ const reportPage = z.object({
 });
 const transition = z.discriminatedUnion('status', [
   z.strictObject({ status: z.literal('IN_PROGRESS') }),
-  z.strictObject({ status: z.enum(['RESOLVED', 'REJECTED']), notes: reasonText.optional() })
+  z.strictObject({ status: z.enum(['RESOLVED', 'REJECTED']), notes: moderationText.optional() })
 ]);
-const visibility = z.strictObject({ isHiddenByAdmin: z.boolean(), reason: reasonText });
+const visibility = z.strictObject({ isHiddenByAdmin: z.boolean(), reason: moderationText });
 const account = z.discriminatedUnion('status', [
   z.strictObject({
     status: z.literal('BLOCKED_TEMPORARY'),
     blockedUntil: z.iso.datetime({ offset: true }).transform((value) => new Date(value)),
-    reason: reasonText
+    reason: moderationText
   }),
-  z.strictObject({ status: z.enum(['ACTIVE', 'BLOCKED_PERMANENT']), reason: reasonText })
+  z.strictObject({ status: z.enum(['ACTIVE', 'BLOCKED_PERMANENT']), reason: moderationText })
 ]);
 
 function actor(req: Request) {
