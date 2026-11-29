@@ -1,6 +1,7 @@
 import {
   DeleteObjectCommand,
   GetObjectCommand,
+  ListObjectsV2Command,
   PutObjectCommand,
   S3Client
 } from '@aws-sdk/client-s3';
@@ -52,6 +53,38 @@ export class S3StorageService implements StorageService {
 
   async delete(key: string): Promise<void> {
     await this.client.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: key }));
+  }
+
+  async deleteAccountImages(ownerId: string): Promise<void> {
+    const prefix = `images/${ownerId.toLowerCase()}/`;
+    const seenTokens = new Set<string>();
+    let continuationToken: string | undefined;
+    do {
+      const page = await this.client.send(
+        new ListObjectsV2Command({
+          Bucket: this.bucket,
+          Prefix: prefix,
+          ContinuationToken: continuationToken
+        })
+      );
+      const next = page.NextContinuationToken;
+      if (page.IsTruncated === true && next && !seenTokens.has(next)) {
+        seenTokens.add(next);
+      } else if (page.IsTruncated !== false || next !== undefined) {
+        throw new Error('Storage returned an invalid account image listing');
+      }
+      const objects = page.Contents ?? [];
+      if (page.KeyCount !== undefined && page.KeyCount !== objects.length) {
+        throw new Error('Storage returned an invalid account image count');
+      }
+      for (const object of objects) {
+        if (!object.Key?.startsWith(prefix)) {
+          throw new Error('Storage returned an invalid account image key');
+        }
+        await this.delete(object.Key);
+      }
+      continuationToken = next;
+    } while (continuationToken);
   }
 
   async getSignedDownloadUrl(key: string, options: SignedUrlOptions): Promise<string> {

@@ -2,7 +2,7 @@ import { Router } from 'express';
 import type { RequestHandler } from 'express';
 import type { UserRole } from '../../../users/index.js';
 import type { AdminUsersController } from './admin-users.controller.js';
-import { changeBirthDateSchema } from './admin-users.schema.js';
+import { changeBirthDateSchema, moderationIdParams } from './admin-users.schema.js';
 import { validate } from '../../../../middlewares/index.js';
 
 interface AdminUsersRoutesDependencies {
@@ -22,7 +22,7 @@ export function createAdminUsersRouter({
 
   router.patch(
     '/users/:id/birth-date',
-    validate({ body: changeBirthDateSchema }),
+    validate({ params: moderationIdParams, body: changeBirthDateSchema }),
     controller.changeBirthDate
   );
 

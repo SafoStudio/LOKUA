@@ -20,8 +20,10 @@ LOKUA/
 
 ## Quick start
 
+Install Node.js, pnpm and Docker Compose, then run from the repository root.
+
 ```bash
-pnpm install
-docker compose up -d
-pnpm --filter api dev
+pnpm dev:local
 ```
+
+The backend starts on port 3003 by default. See the [API README](apps/api/README.md) for local services, configuration and diagnostics.

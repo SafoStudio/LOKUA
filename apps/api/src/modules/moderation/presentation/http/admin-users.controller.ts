@@ -32,7 +32,7 @@ export function createAdminUsersController({
         ip: req.ip ?? null
       });
 
-      res.status(200).json({ data: toAdminBirthDateView(updated) });
+      res.set('Cache-Control', 'private, no-store').json({ data: toAdminBirthDateView(updated) });
     }
   };
 }
