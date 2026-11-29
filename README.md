@@ -23,8 +23,7 @@ LOKUA/
 Install Node.js, pnpm and Docker Compose, then run from the repository root.
 
 ```bash
-pnpm setup:local
-pnpm --filter api dev
+pnpm dev:local
 ```
 
-Run `pnpm --filter api smoke:lifecycle` for an isolated test of the event flow.
+The backend starts on port 3003 by default. See the [API README](apps/api/README.md) for local services, configuration and diagnostics.
