@@ -17,32 +17,7 @@ Backend for event management
 
 ## Architecture
 
-Pragmatic Clean Architecture + Modular Monolith.
-
-```
-apps/api/src/
-├── app.ts # Express app (middleware, routes, error handler)
-├── server.ts # bootstrap: DataSource → modules → listen → graceful shutdown
-├── bootstrap/ # composition root (modules.ts)
-├── common/ # AppError, logger, assert helpers
-├── config/ # env (Zod validation)
-├── db/ # data-source + migrations
-├── docs/ # OpenAPI (builder, loader, router)
-├── middlewares/ # error, not-found, validate
-├── modules/
-│ ├── auth/ # authentication and sessions
-│ ├── dictionaries/ # countries, cities, interests, categories
-│ ├── events/ # event drafts and discovery
-│ ├── geolocation/ # locations and geocoding
-│ ├── moderation/ # administrative actions and audit
-│ ├── notifications/ # notification persistence
-│ ├── onboarding/ # profile setup
-│ ├── storage/ # S3 adapter (MinIO / R2)
-│ └── users/ # accounts, profiles and access policies
-└── types/ # express.d.ts
-```
-
-Modules use `domain / application / infrastructure / presentation` layers as needed. See [AGENTS.md](./AGENTS.md) for implementation conventions. The composition root is `bootstrap/modules.ts`. Barrel files (`index.ts`) use explicit named exports only (`export *` is forbidden). Cross-module imports go through the module's public `index.ts`.
+LOKUA is a modular monolith with Clean Architecture layers and ports and adapters. The [architecture guide](docs/README.md) covers module boundaries, transaction flows and PostgreSQL relationships.
 
 ## Requirements
 
@@ -140,59 +115,26 @@ _Env is validated by Zod at startup — the process exits with an error log on i
 
 ## Local development
 
-1. Infrastructure
+From the repository root, run:
 
-```
-docker compose up -d
-```
-
-Starts:
-
-- Service Container Port Purpose
-- PostgreSQL (dev) lokua-db 5432 Main database lokua
-- PostgreSQL (test) lokua-db-test 5433 Test database lokua_test (tmpfs, reset on restart)
-- pgAdmin lokua-pgadmin 5050 Web DB client (admin@gmail.com / admin)
-- MinIO lokua-minio 9000 (S3 API), 9001 (Console) S3 storage (lokua / lokua_secret)
-- MinIO init lokua-minio-init — Creates bucket lokua-uploads and exits
-
-Check:
-
-bash
-docker compose ps 2. Dependencies
-
-```
-pnpm install
+```bash
+pnpm dev:local
 ```
 
-3. Migrations
-   ```
-   pnpm --filter api m:run
-   ```
-4. Dev server
+This prepares the workspace and starts the API in watch mode. Use `pnpm setup:local` for setup alone or `pnpm api` to restart the API against prepared local services. Setup preserves an existing `apps/api/.env` and applies migrations to both local databases.
 
-   ```
-   pnpm --filter api dev
-   ```
+| Local service        | Address                                                                          |
+| -------------------- | -------------------------------------------------------------------------------- |
+| API / Scalar         | [API health](http://localhost:3003/health), [Scalar](http://localhost:3003/docs) |
+| PostgreSQL / PostGIS | Port 5432 for `lokua`, port 5433 for `lokua_test`                                |
+| pgAdmin              | http://localhost:5050                                                            |
+| MinIO                | Port 9000 for S3, port 9001 for the console                                      |
+| Mailpit              | Port 1025 for SMTP, http://localhost:8025 for the inbox                          |
 
-   API: http://localhost:3003
+The Compose initializer creates `lokua-uploads` and `lokua-uploads-test`. Keep `LOCAL_SMTP_PORT=1025` for local delivery to Mailpit. Docker runs the infrastructure services and Node.js runs the API on the host.
 
-   Health: http://localhost:3003/health
+## Migrations
 
-   Scalar UI: http://localhost:3003/docs
-
-5. MinIO Console
-   http://localhost:9001 — user lokua, password lokua_secret. Bucket lokua-uploads is created automatically by the minio-init service.
-
-Important: .env must contain
-
-- STORAGE_BUCKET=lokua-uploads,
-- STORAGE_ENDPOINT=http://localhost:9000,
-- STORAGE_REGION=us-east-1,
-- STORAGE_FORCE_PATH_STYLE=true,
-- STORAGE_ACCESS_KEY_ID=lokua,
-- STORAGE_SECRET_ACCESS_KEY=lokua_secret.
-
-Migrations
 TypeORM, synchronize: false. All schema changes go through migrations.
 
 ```
@@ -205,7 +147,8 @@ pnpm --filter api m:drop         # drop the schema (dev only!)
 
 Migrations live in src/db/migrations/. In dev TypeORM reads .ts directly; in production it runs compiled .js from dist/.
 
-Testing
+## Testing
+
 Test database is lokua_test (container lokua-db-test, port 5433), separate from the dev database lokua.
 
 ```
@@ -267,7 +210,7 @@ The accounts, images, email, and event remain in the test environment for inspec
 - vitest.config.ts uses fileParallelism: false to avoid TRUNCATE deadlocks in parallel integration files.
 - Integration tests apply migrations once via `global-setup.ts` and require a loopback connection to `lokua_test`.
 
-OpenAPI / Scalar UI: /docs
+## OpenAPI and Scalar
 
 The spec is assembled from docs/openapi/paths/_.yaml (one file per module) and docs/openapi/components/schemas/\**/_.yaml (one file per schema).
 

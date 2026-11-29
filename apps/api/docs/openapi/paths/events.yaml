@@ -654,6 +654,7 @@
     description: >
       FREE approves immediately. REQUEST creates a pending application even when all places are
       occupied. Repeating an approved or pending request returns that participation.
+      A participant who cancelled their participation cannot join again.
       Schedule overlaps are returned as warnings. Requires the USER role. Each account may
       make up to 30 participation requests per hour across all events.
     security: *eventOwnerSecurity

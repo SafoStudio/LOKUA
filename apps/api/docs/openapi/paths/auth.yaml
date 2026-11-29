@@ -476,7 +476,11 @@
     tags:
       - Auth / Passkey
     summary: 'Passkey Signup: Complete registration'
-    description: Consumes the one-time challenge, verifies the browser response, creates the account and Passkey credential in one transaction, and issues auth cookies. Sends an email verification link after signup.
+    description: >
+      Send the original options.challenge and the JSON-serialized result of
+      navigator.credentials.create() as response, together with termsAccepted.
+      Verification consumes the challenge, creates the account and credential in one transaction,
+      issues auth cookies and sends an email verification link.
     requestBody:
       required: true
       content:
@@ -595,7 +599,10 @@
     tags:
       - Auth / Passkey
     summary: 'Passkey Registration: Complete attaching the key to the account'
-    description: Consumes the challenge, checks that the challenge belongs to the authenticated user, verifies the key, and stores it in passkey_credentials.
+    description: >
+      Send the original options.challenge and the JSON-serialized result of
+      navigator.credentials.create() as response. Verification consumes the challenge,
+      checks ownership and stores the new credential.
     security:
       - CookieAuth: []
       - BearerAuth: []
@@ -657,7 +664,10 @@
     tags:
       - Auth / Passkey
     summary: 'Passkey Login: Verify sign-in'
-    description: Consumes the challenge, finds the key by credential ID, verifies the WebAuthn signature, updates the counter, and issues auth cookies.
+    description: >
+      Send the original options.challenge and the JSON-serialized result of
+      navigator.credentials.get() as response. Verification consumes the challenge,
+      checks the signature, updates the credential counter and issues auth cookies.
     requestBody:
       required: true
       content:

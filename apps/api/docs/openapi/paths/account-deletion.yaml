@@ -83,7 +83,8 @@
     tags: [Account Settings]
     summary: Restore an account within the 30-day recovery period
     description: >
-      Submit the token from the service email. The token can be used once.
+      Read the token from the URL fragment when the email opens /account/restore on the client.
+      Send it in the JSON body. The token can be used once.
       Sign in again after recovery. Cancelled events retain their cancellation status.
     security: []
     requestBody:
