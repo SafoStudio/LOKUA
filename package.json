@@ -4,7 +4,8 @@
   "private": true,
   "scripts": {
     "api": "pnpm --filter api dev",
-    "setup:local": "node scripts/setup-local.mjs",
+    "setup:local": "node apps/api/scripts/setup-local.mjs",
+    "dev:local": "pnpm setup:local && pnpm api",
     "web": "pnpm --filter web dev",
     "build:api": "pnpm --filter api build",
     "test:api": "pnpm --filter api test",
