@@ -101,9 +101,12 @@ The API coordinates a one-request-per-second upstream limit across replicas. See
 
 #### STORAGE_ACCESS_KEY_ID / STORAGE_SECRET_ACCESS_KEY _S3 credentials_
 
-Set `STORAGE_IMAGE_SIGNING_SECRET` to a stable random secret of at least 32 characters in
-production. It signs media URLs and must remain unchanged across deployments. Development falls
-back to `JWT_ACCESS_SECRET` when this variable is unset.
+Set `STORAGE_IMAGE_SIGNING_SECRET` to a stable secret of at least 32 characters in
+production. For a new installation, generate a random secret. When upgrading an installation
+that signed existing media URLs with `JWT_ACCESS_SECRET`, copy the exact previous JWT secret
+into `STORAGE_IMAGE_SIGNING_SECRET` before deploying. Keep the image signing secret unchanged
+when rotating the JWT secret. Development falls back to `JWT_ACCESS_SECRET` when the image
+signing secret is unset.
 
 The account deletion worker lists and deletes objects under `images/<userId>/`. The storage
 credentials need bucket listing and object deletion access for that prefix. Configure lifecycle

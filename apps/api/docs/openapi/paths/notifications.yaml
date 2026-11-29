@@ -58,7 +58,9 @@
     security: *notificationSecurity
     responses:
       '200': &emailPreferencesResponse
-        description: Effective optional email setting. Service emails are independent of this setting.
+        description: >
+          Effective optional email setting. Service emails are independent of this setting.
+          Moderation status emails are sent only to verified addresses.
         content:
           application/json:
             schema:

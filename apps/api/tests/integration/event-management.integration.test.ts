@@ -1783,6 +1783,55 @@ describe('event management and feed with PostgreSQL', () => {
     await api.patch(reviewPath).set('X-Test-User', first.id).send({ rating: 1 }).expect(409);
   });
 
+  it('claims notification emails without holding a row lock during SMTP', async () => {
+    const [verified, unverified] = await Promise.all([createUser(), createUser()]);
+    const users = dataSource.getRepository(UserEntity);
+    await users.update(verified.id, {
+      status: 'BLOCKED_PERMANENT',
+      emailNotificationsEnabled: false
+    });
+    await users.update(unverified.id, { emailVerified: false });
+    const rows = dataSource.getRepository(NotificationEntity);
+    const notices = await rows.save(
+      [verified, unverified].map((user, index) => rows.create({
+        recipientId: user.id,
+        type: 'ACCOUNT_STATUS_CHANGED',
+        targetType: 'USER',
+        targetId: user.id,
+        title: 'Account status',
+        message: 'Account status changed',
+        emailDueAt: new Date(index)
+      }))
+    );
+    const delivered: string[] = [];
+    let finishSmtp!: () => void;
+    const smtpResponse = new Promise<void>((resolve) => { finishSmtp = resolve; });
+    const { notifications } = createEventsTestContext([], async ({ to }) => {
+      delivered.push(to);
+      if (delivered.length === 1) await smtpResponse;
+    });
+    const firstDelivery = notifications.startDeliveryWorker()();
+    try {
+      await expect.poll(() => delivered).toEqual([verified.email]);
+      const locked = await dataSource.query(
+        'SELECT id FROM notifications WHERE id = $1 FOR UPDATE NOWAIT', [notices[0].id]
+      );
+      expect(locked).toEqual([{ id: notices[0].id }]);
+      await notifications.startDeliveryWorker()();
+    } finally {
+      finishSmtp();
+      await firstDelivery;
+    }
+
+    expect(delivered).toEqual([verified.email]);
+    for (const notice of notices) {
+      expect(await rows.findOneByOrFail({ id: notice.id })).toMatchObject({
+        emailAttempts: 1,
+        emailDueAt: null
+      });
+    }
+  });
+
   it('queues event notifications transactionally and honors email preferences at delivery', async () => {
     const [owner, attendee, applicant] = await Promise.all([createUser(), createUser(), createUser()]);
     const delivered: string[] = [];
@@ -2342,6 +2391,9 @@ describe('event management and feed with PostgreSQL', () => {
       .send({ objectType: 'EVENT', objectId: event.id, reason });
     await api.get('/admin/reports').set('X-Test-User', reporter.id).expect(403);
     await submit('OTHER').expect(400);
+    await api.post('/reports').set('X-Test-User', reporter.id)
+      .send({ objectType: 'EVENT', objectId: event.id, reason: 'OTHER', text: 'invalid\0text' })
+      .expect(400);
     const attempts = await Promise.all([submit('SPAM'), submit('SPAM')]);
     expect(attempts.map(({ status }) => status).sort()).toEqual([201, 409]);
     const reportId = attempts.find(({ status }) => status === 201)?.body.data.id;
@@ -2376,6 +2428,11 @@ describe('event management and feed with PostgreSQL', () => {
 
     const statusPath = `/admin/users/${organizer.id}/status`;
     const blockedUntil = new Date(Date.now() + 60_000);
+    await api.patch(`/admin/users/${administrator.id.toUpperCase()}/status`)
+      .set('X-Test-User', administrator.id)
+      .send({ status: 'BLOCKED_PERMANENT', reason: 'Self block' }).expect(403);
+    await api.patch('/admin/users/invalid-id/birth-date').set('X-Test-User', administrator.id)
+      .send({ birthDate: '2000-02-29', reason: 'Date correction' }).expect(400);
     const users = dataSource.getRepository(UserEntity);
     const initialSessionVersion = (await users.findOneByOrFail({ id: organizer.id })).sessionVersion;
     await api.patch(statusPath).set('X-Test-User', administrator.id)
