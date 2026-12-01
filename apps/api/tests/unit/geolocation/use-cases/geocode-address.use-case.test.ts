@@ -59,13 +59,15 @@ describe('GeocodeAddressUseCase', () => {
 
     const mockCacheRepo: GeocodingCacheRepository = {
       findByQueryHash: vi.fn().mockResolvedValue(null),
-      save: vi.fn().mockImplementation((input) => Promise.resolve({
-        id: 'cache-new',
-        ...input,
-        coordinates: { latitude: input.latitude, longitude: input.longitude },
-        expiresAt: new Date(Date.now() + 86400 * 1000),
-        createdAt: new Date()
-      })),
+      save: vi.fn().mockImplementation((input) =>
+        Promise.resolve({
+          id: 'cache-new',
+          ...input,
+          coordinates: { latitude: input.latitude, longitude: input.longitude },
+          expiresAt: new Date(Date.now() + 86400 * 1000),
+          createdAt: new Date()
+        })
+      ),
       deleteExpired: vi.fn()
     };
 

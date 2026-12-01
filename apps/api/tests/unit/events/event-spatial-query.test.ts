@@ -6,19 +6,24 @@ import {
 
 describe('event spatial query validation', () => {
   it('requires both distance coordinates and accepts the equator and prime meridian', () => {
-    expect(getEventsQuerySchema.parse({
-      sort: 'DISTANCE',
-      latitude: '0',
-      longitude: '0'
-    }).origin).toEqual({ latitude: 0, longitude: 0 });
-    expect(getEventsQuerySchema.safeParse({ sort: 'DISTANCE', longitude: '0' }).success)
-      .toBe(false);
-    expect(getEventsQuerySchema.safeParse({
-      sort: 'DISTANCE',
-      latitude: '0',
-      longitude: '0',
-      format: 'ONLINE'
-    }).success).toBe(false);
+    expect(
+      getEventsQuerySchema.parse({
+        sort: 'DISTANCE',
+        latitude: '0',
+        longitude: '0'
+      }).origin
+    ).toEqual({ latitude: 0, longitude: 0 });
+    expect(getEventsQuerySchema.safeParse({ sort: 'DISTANCE', longitude: '0' }).success).toBe(
+      false
+    );
+    expect(
+      getEventsQuerySchema.safeParse({
+        sort: 'DISTANCE',
+        latitude: '0',
+        longitude: '0',
+        format: 'ONLINE'
+      }).success
+    ).toBe(false);
   });
 
   it('rejects blank coordinates, reversed bounds and oversized viewports', () => {

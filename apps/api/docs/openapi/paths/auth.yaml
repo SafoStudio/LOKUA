@@ -448,7 +448,12 @@
     tags:
       - Auth / Passkey
     summary: 'Passkey Signup: Generate options'
-    description: Checks email uniqueness, generates a user UUID and WebAuthn PublicKeyCredentialCreationOptions. The challenge is stored in the DB with type SIGNUP for 5 minutes.
+    description: >
+      Checks email uniqueness, generates a user UUID and WebAuthn
+      PublicKeyCredentialCreationOptions. The challenge is stored in the DB with type
+      SIGNUP for 5 minutes. The response wraps these options as `{ options }`;
+      pass `options` to `startRegistration({ optionsJSON: options })` from
+      `@simplewebauthn/browser` in response to a user action.
     requestBody:
       required: true
       content:
@@ -458,7 +463,7 @@
     responses:
       '429': *authSignupRateLimit
       '200':
-        description: Parameters for calling startRegistration() from @simplewebauthn/browser
+        description: Wrapped WebAuthn options; pass the `options` property to `startRegistration({ optionsJSON })`.
         content:
           application/json:
             schema:
@@ -482,8 +487,9 @@
       - Auth / Passkey
     summary: 'Passkey Signup: Complete registration'
     description: >
-      Send the original options.challenge and the JSON-serialized result of
-      navigator.credentials.create() as response, together with termsAccepted.
+      Send the original options.challenge and the result returned by
+      `startRegistration({ optionsJSON: options })` as `response`, together with
+      `termsAccepted: true`. Do not send the whole `{ options }` wrapper as options.
       Verification consumes the challenge, creates the account and credential in one transaction,
       issues auth cookies and sends an email verification link.
     requestBody:
@@ -529,7 +535,10 @@
   post:
     tags: [Auth / Passkey]
     summary: Send a Passkey enrollment code to the verified account email
-    description: The one-time code expires in ten minutes and can be used as proof when requesting registration options.
+    description: >
+      The one-time code expires in ten minutes and can be used as proof when requesting
+      registration options. The request uses the current authenticated session and
+      browser clients must include credentials.
     security:
       - CookieAuth: []
       - BearerAuth: []
@@ -544,7 +553,14 @@
     tags:
       - Auth / Passkey
     summary: 'Passkey Registration: Generate options to attach a key'
-    description: Requires a new proof from the authenticated user before generating a registration challenge. For Passkey proof, obtain a challenge from the Passkey login options endpoint.
+    description: >
+      Requires a new proof from the authenticated user before generating a registration
+      challenge (valid for five minutes). For Passkey proof, obtain options from
+      `/api/v1/auth/passkey/login/options`, call
+      `startAuthentication({ optionsJSON: options })`, then send the original challenge
+      and returned response in `proof`. For email proof, first request a code using
+      `/api/v1/auth/passkey/registration/email-code`. Email proof requires a verified
+      email. Browser clients must include credentials.
     security:
       - CookieAuth: []
       - BearerAuth: []
@@ -605,8 +621,8 @@
       - Auth / Passkey
     summary: 'Passkey Registration: Complete attaching the key to the account'
     description: >
-      Send the original options.challenge and the JSON-serialized result of
-      navigator.credentials.create() as response. Verification consumes the challenge,
+      Send the original options.challenge and the result returned by
+      `startRegistration({ optionsJSON: options })` as `response`. Verification consumes the challenge,
       checks ownership and stores the new credential.
     security:
       - CookieAuth: []
@@ -654,11 +670,16 @@
     tags:
       - Auth / Passkey
     summary: 'Passkey Login: Generate authentication options'
-    description: Generates PublicKeyCredentialRequestOptions (discoverable credentials flow). The challenge is stored in the DB with type AUTHENTICATION for 5 minutes.
+    description: >
+      Generates PublicKeyCredentialRequestOptions (discoverable credentials flow).
+      The challenge is stored in the DB with type AUTHENTICATION for 5 minutes. The
+      response wraps these options as `{ options }`; pass `options` to
+      `startAuthentication({ optionsJSON: options })` from `@simplewebauthn/browser`
+      in response to a user action.
     responses:
       '429': *authLoginRateLimit
       '200':
-        description: Parameters for calling startAuthentication() from @simplewebauthn/browser
+        description: Wrapped WebAuthn options; pass the `options` property to `startAuthentication({ optionsJSON })`.
         content:
           application/json:
             schema:
@@ -670,8 +691,8 @@
       - Auth / Passkey
     summary: 'Passkey Login: Verify sign-in'
     description: >
-      Send the original options.challenge and the JSON-serialized result of
-      navigator.credentials.get() as response. Verification consumes the challenge,
+      Send the original options.challenge and the result returned by
+      `startAuthentication({ optionsJSON: options })` as `response`. Verification consumes the challenge,
       checks the signature, updates the credential counter and issues auth cookies.
     requestBody:
       required: true

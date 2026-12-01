@@ -18,8 +18,18 @@ info:
 
     For browser requests, use `credentials: 'include'` with Fetch or
     `withCredentials: true` with Axios. The `accessToken` cookie is scoped to
-    `/api/v1`, and the `refreshToken` cookie is scoped to `/api/v1/auth`.
-    Each operation's security definition shows whether it accepts Bearer authentication.
+    `/api/v1`, and the `refreshToken` cookie is scoped to `/api/v1/auth`. Cookies
+    are HttpOnly: do not read tokens in JavaScript or store them in localStorage.
+    After login or signup, use `GET /api/v1/auth/me` to load the current user and
+    onboarding state. When an access session expires, call `POST /api/v1/auth/refresh`
+    with credentials, then retry the failed request at most once. Each operation's
+    security definition shows whether it accepts Bearer authentication.
+
+    For local browser testing, keep the frontend and API on the same hostname
+    (`localhost`, not a mix of `localhost` and `127.0.0.1`); configure `CLIENT_URL`
+    to the frontend origin. Passkeys additionally require `WEBAUTHN_ORIGIN` to match
+    that origin exactly and `WEBAUTHN_RP_ID` to be the hostname only. Production
+    must use HTTPS.
 
     ### Responses
 
@@ -38,6 +48,43 @@ tags:
     x-displayName: 'Google Sign-in'
   - name: Auth / Passkey
     x-displayName: 'Passkeys'
+    description: |
+      ### Frontend setup
+
+      Install `@simplewebauthn/browser` in the frontend. The API uses
+      `@simplewebauthn/server`; that package does not provide browser credential helpers.
+      From a user action, pass the nested `options` value from an options response to
+      `startRegistration({ optionsJSON: options })` or
+      `startAuthentication({ optionsJSON: options })`. The helper's result is the
+      `response` sent to the matching `/verify` endpoint, together with the original
+      `options.challenge`.
+
+      ```ts
+      const { options } = await optionsResponse.json();
+      const response = await startRegistration({ optionsJSON: options });
+      await post('/api/v1/auth/passkey/signup/verify', {
+        challenge: options.challenge, response, termsAccepted: true
+      });
+      ```
+
+      Signup calls `/signup/options` with `{ email, name? }`; login calls
+      `/login/options` without a body and uses `startAuthentication`. Signup requires
+      explicit acceptance of the terms and privacy policy at verification. Both options
+      endpoints return `{ options }`; challenges expire after five minutes and are
+      single-use. Browser clients must include credentials so successful signup/login
+      can set the HttpOnly session cookies.
+
+      To add a key to an existing account, call `/registration/options` with a fresh
+      `proof` (password, verified-email code, or an existing passkey response), then
+      complete registration with the returned options and `/registration/verify`.
+      Keep the proof challenge separate from the new registration challenge. Email proof
+      requires a verified email; the code comes from `/registration/email-code` and
+      expires after ten minutes.
+
+      Call the browser helper in response to a user gesture. If fetching options first
+      consumes that gesture in a target browser, fetch the short-lived options before a
+      separate confirmation click. Handle authenticator cancellation as a cancelled
+      flow. For local setup and the required RP ID/origin values, see Authentication above.
   - name: Auth / Tokens
     x-displayName: 'Sessions and Sign-out'
   - name: Auth / Email Verification
@@ -58,6 +105,8 @@ tags:
     x-displayName: 'Feed, Map, and Event Details'
   - name: Event Management
     x-displayName: 'Event Management'
+  - name: AI Assistant
+    x-displayName: 'AI Event Draft Assistant'
   - name: My Events
     x-displayName: 'My Events'
   - name: Participation
@@ -102,7 +151,16 @@ x-tagGroups:
   - name: 'User Profile'
     tags: [Onboarding, Users, Organizer Profiles, User Blocks]
   - name: 'Events'
-    tags: [Event Discovery, Event Management, My Events, Participation, Discussion, Reviews]
+    tags:
+      [
+        Event Discovery,
+        Event Management,
+        AI Assistant,
+        My Events,
+        Participation,
+        Discussion,
+        Reviews
+      ]
   - name: 'Notifications and Safety'
     tags: [Notifications, Reports]
   - name: 'Administration'

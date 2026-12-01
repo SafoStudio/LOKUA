@@ -90,7 +90,6 @@ describe('event draft assistant API', () => {
 
   it('bounds category context sent to the model', async () => {
     const generateDraft = vi.fn().mockResolvedValue(generatedDraft);
-    const { app } = createTestApi(generateDraft);
     const categories = {
       listActive: vi.fn().mockResolvedValue(
         Array.from({ length: 40 }, (_, index) => ({

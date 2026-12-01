@@ -9,6 +9,9 @@ export default defineConfig({
     },
     include: ['tests/**/*.test.ts'],
     fileParallelism: false,
+    isolate: false,
+    restoreMocks: true,
+    unstubGlobals: true,
     globalSetup: ['tests/integration/helpers/global-setup.ts']
   }
 });

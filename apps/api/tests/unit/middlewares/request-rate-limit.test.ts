@@ -9,7 +9,9 @@ it('allows new requests after the request window ends', async () => {
   app.get(
     '/',
     createRequestRateLimit({ limit: 1, windowMs: 4000 }, () => now),
-    (_req, res) => { res.sendStatus(204); }
+    (_req, res) => {
+      res.sendStatus(204);
+    }
   );
   const api = request(app);
 

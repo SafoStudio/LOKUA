@@ -21,7 +21,7 @@ import {
   SecurityEventRepositoryAdapter,
   TypeOrmRegistrationTransaction,
   TypeOrmGoogleLoginTransaction,
-  TypeOrmPasskeySignupTransaction,
+  TypeOrmPasskeySignupTransaction
 } from '../../src/modules/auth/infrastructure/index.js';
 import { createHash, randomUUID } from 'node:crypto';
 import express from 'express';
@@ -63,7 +63,7 @@ describe('Database & Transactions Integration Tests', () => {
   it('verifies integration test environment status', () => {
     if (!dbAvailable) {
       console.warn(
-          `[INTEGRATION] PostgreSQL test database not reachable at ${TEST_DATABASE_URL}. Start the db-test container to run the full DB integration suite.`
+        `[INTEGRATION] PostgreSQL test database not reachable at ${TEST_DATABASE_URL}. Start the db-test container to run the full DB integration suite.`
       );
     }
     expect(true).toBe(true);
@@ -75,9 +75,17 @@ describe('Database & Transactions Integration Tests', () => {
 
       const users = createUsersModule({ dataSource });
       const { cities, interests } = createDictionariesModule({ dataSource });
-      const user = await users.authUsers.create({ email: 'onboarding@example.com', name: 'Onboarding' });
+      const user = await users.authUsers.create({
+        email: 'onboarding@example.com',
+        name: 'Onboarding'
+      });
       const picture = 'https://media.example.com/profile.webp';
-      const auth = createAuthModule({ dataSource, users: users.authUsers, access: users.access, profiles: users.profiles });
+      const auth = createAuthModule({
+        dataSource,
+        users: users.authUsers,
+        access: users.access,
+        profiles: users.profiles
+      });
       const onboarding = createOnboardingModule({
         dataSource,
         onboardingUsers: users.onboarding,
@@ -85,13 +93,19 @@ describe('Database & Transactions Integration Tests', () => {
         interests,
         audit: { async log() {} },
         requireAuth: auth.requireAuth,
-        images: { assertOwnedUrl(url) { expect(url).toBe(picture); } }
+        images: {
+          assertOwnedUrl(url) {
+            expect(url).toBe(picture);
+          }
+        }
       });
-      const api = request(createApiApp({
-        authRouter: auth.router,
-        onboardingRouter: onboarding.router,
-        eventsRouter: express.Router()
-      }));
+      const api = request(
+        createApiApp({
+          authRouter: auth.router,
+          onboardingRouter: onboarding.router,
+          eventsRouter: express.Router()
+        })
+      );
       const token = await new JwtTokenService().signAccessToken({ userId: user.id });
       const post = (path: string, body: object = {}) =>
         api.post(`/api/v1/onboarding/${path}`).set('Authorization', `Bearer ${token}`).send(body);
@@ -119,7 +133,8 @@ describe('Database & Transactions Integration Tests', () => {
         expiresAt: new Date(Date.now() + 60_000)
       });
       const verify = () => api.get('/api/v1/auth/verify-email').query({ token: verification });
-      const audit = vi.spyOn(SecurityEventRepositoryAdapter.prototype, 'record')
+      const audit = vi
+        .spyOn(SecurityEventRepositoryAdapter.prototype, 'record')
         .mockRejectedValueOnce(new Error('Simulated audit write failure'));
       try {
         await verify().expect(500);
@@ -134,7 +149,9 @@ describe('Database & Transactions Integration Tests', () => {
       expect(completed && users.access.canJoinEvent(completed, 'ALL')).toBe(true);
 
       const changeBirthDate = new ChangeUserBirthDateUseCase(
-        new TypeOrmUnitOfWork(dataSource), users.users, { async log() {} }
+        new TypeOrmUnitOfWork(dataSource),
+        users.users,
+        { async log() {} }
       );
       await changeBirthDate.execute({
         actorId: user.id,
@@ -152,9 +169,14 @@ describe('Database & Transactions Integration Tests', () => {
 
       const users = createUsersModule({ dataSource });
       const { cities, interests } = createDictionariesModule({ dataSource });
-      const user = await users.authUsers.create({ email: 'birth-date@example.com', name: 'Example' });
+      const user = await users.authUsers.create({
+        email: 'birth-date@example.com',
+        name: 'Example'
+      });
       const changeBirthDate = new ChangeUserBirthDateUseCase(
-        new TypeOrmUnitOfWork(dataSource), users.users, { async log() {} }
+        new TypeOrmUnitOfWork(dataSource),
+        users.users,
+        { async log() {} }
       );
       await changeBirthDate.execute({
         actorId: user.id,
@@ -165,20 +187,33 @@ describe('Database & Transactions Integration Tests', () => {
       });
 
       const auth = createAuthModule({
-        dataSource, users: users.authUsers, access: users.access, profiles: users.profiles
+        dataSource,
+        users: users.authUsers,
+        access: users.access,
+        profiles: users.profiles
       });
       const onboarding = createOnboardingModule({
-        dataSource, onboardingUsers: users.onboarding, cities, interests,
-        audit: { async log() {} }, requireAuth: auth.requireAuth,
+        dataSource,
+        onboardingUsers: users.onboarding,
+        cities,
+        interests,
+        audit: { async log() {} },
+        requireAuth: auth.requireAuth,
         images: { assertOwnedUrl() {} }
       });
-      const api = request(createApiApp({
-        authRouter: auth.router, onboardingRouter: onboarding.router, eventsRouter: express.Router()
-      }));
+      const api = request(
+        createApiApp({
+          authRouter: auth.router,
+          onboardingRouter: onboarding.router,
+          eventsRouter: express.Router()
+        })
+      );
       const token = await new JwtTokenService().signAccessToken({ userId: user.id });
-      const postBirthDate = () => api.post('/api/v1/onboarding/date-of-birth')
-        .set('Authorization', `Bearer ${token}`)
-        .send({ birthDate: '1996-07-16' });
+      const postBirthDate = () =>
+        api
+          .post('/api/v1/onboarding/date-of-birth')
+          .set('Authorization', `Bearer ${token}`)
+          .send({ birthDate: '1996-07-16' });
       const result = await postBirthDate().expect(200);
       expect(result.body.data).toMatchObject({
         dateOfBirth: '1995-06-15',
@@ -214,8 +249,9 @@ describe('Database & Transactions Integration Tests', () => {
 
       const users = createUsersModule({ dataSource });
       const user = await users.authUsers.create({ email: 'reset@example.com', name: 'Reset' });
-      await new PasswordCredentialRepositoryAdapter(dataSource.getRepository(PasswordCredentialEntity))
-        .create({ userId: user.id, passwordHash: 'old-hash' });
+      await new PasswordCredentialRepositoryAdapter(
+        dataSource.getRepository(PasswordCredentialEntity)
+      ).create({ userId: user.id, passwordHash: 'old-hash' });
       const token = randomUUID();
       const tokenHash = createHash('sha256').update(token).digest('hex');
       const tokens = dataSource.getRepository(PasswordResetTokenEntity);
@@ -226,7 +262,9 @@ describe('Database & Transactions Integration Tests', () => {
         access: users.access,
         profiles: users.profiles
       });
-      const api = request(createApiApp({ authRouter: auth.router, eventsRouter: express.Router() }));
+      const api = request(
+        createApiApp({ authRouter: auth.router, eventsRouter: express.Router() })
+      );
       const accessToken = await new JwtTokenService().signAccessToken({ userId: user.id });
       const reset = (password: string) =>
         api.post('/api/v1/auth/password-reset').send({ token, password });
@@ -234,7 +272,8 @@ describe('Database & Transactions Integration Tests', () => {
       await reset('я'.repeat(40)).expect(400);
       expect(await tokens.findOneBy({ tokenHash })).not.toBeNull();
 
-      const securityEvents = vi.spyOn(SecurityEventRepositoryAdapter.prototype, 'record')
+      const securityEvents = vi
+        .spyOn(SecurityEventRepositoryAdapter.prototype, 'record')
         .mockRejectedValueOnce(new Error('Simulated audit write failure'));
       try {
         await reset('New Password 123').expect(500);
@@ -242,8 +281,9 @@ describe('Database & Transactions Integration Tests', () => {
         securityEvents.mockRestore();
       }
       expect(await tokens.findOneBy({ tokenHash })).not.toBeNull();
-      expect(await dataSource.getRepository(PasswordCredentialEntity).findOneBy({ userId: user.id }))
-        .toMatchObject({ passwordHash: 'old-hash' });
+      expect(
+        await dataSource.getRepository(PasswordCredentialEntity).findOneBy({ userId: user.id })
+      ).toMatchObject({ passwordHash: 'old-hash' });
       await api.get('/api/v1/auth/me').set('Authorization', `Bearer ${accessToken}`).expect(200);
 
       await reset('New Password 123').expect(200);
@@ -262,15 +302,21 @@ describe('Database & Transactions Integration Tests', () => {
         access: users.access,
         profiles: users.profiles
       });
-      const api = request(createApiApp({ authRouter: auth.router, eventsRouter: express.Router() }));
+      const api = request(
+        createApiApp({ authRouter: auth.router, eventsRouter: express.Router() })
+      );
       const token = await new JwtTokenService().signAccessToken({ userId: user.id });
       const bearer = `Bearer ${token}`;
-      await api.post('/api/v1/auth/logout-all')
+      await api
+        .post('/api/v1/auth/logout-all')
         .set('Cookie', `accessToken=${token}`)
         .set('Origin', 'https://untrusted.example')
         .expect(403);
-      await api.post('/api/v1/auth/passkey/registration/options')
-        .set('Authorization', bearer).send({}).expect(400);
+      await api
+        .post('/api/v1/auth/passkey/registration/options')
+        .set('Authorization', bearer)
+        .send({})
+        .expect(400);
       await api.post('/api/v1/auth/logout-all').set('Authorization', bearer).expect(200);
       await api.get('/api/v1/auth/me').set('Authorization', bearer).expect(401);
     });
@@ -279,8 +325,13 @@ describe('Database & Transactions Integration Tests', () => {
       if (!dbAvailable) ctx.skip();
 
       const users = createUsersModule({ dataSource });
-      const user = await users.authUsers.create({ email: 'rotation@example.com', name: 'Rotation' });
-      const sessions = new RefreshSessionRepositoryAdapter(dataSource.getRepository(RefreshSessionEntity));
+      const user = await users.authUsers.create({
+        email: 'rotation@example.com',
+        name: 'Rotation'
+      });
+      const sessions = new RefreshSessionRepositoryAdapter(
+        dataSource.getRepository(RefreshSessionEntity)
+      );
       const makeSession = () => ({
         id: randomUUID(),
         userId: user.id,
@@ -301,7 +352,9 @@ describe('Database & Transactions Integration Tests', () => {
         familyId: original.id
       });
       await sessions.revokeFamily(user.id, original.id);
-      expect((await sessions.findById(replacements[rotated.indexOf(true)].id))?.revokedAt).toBeInstanceOf(Date);
+      expect(
+        (await sessions.findById(replacements[rotated.indexOf(true)].id))?.revokedAt
+      ).toBeInstanceOf(Date);
       expect((await sessions.findById(unrelated.id))?.revokedAt).toBeNull();
 
       await sessions.revokeAllByUserId(user.id);
@@ -315,8 +368,11 @@ describe('Database & Transactions Integration Tests', () => {
       const key = randomUUID();
       const createApp = () => {
         const app = express();
-        app.post('/', createSharedAuthRateLimit(dataSource)('test', 1, 60_000, () => key),
-          (_req, res) => res.status(204).end());
+        app.post(
+          '/',
+          createSharedAuthRateLimit(dataSource)('test', 1, 60_000, () => key),
+          (_req, res) => res.status(204).end()
+        );
         return app;
       };
       await request(createApp()).post('/').expect(204);
@@ -364,7 +420,10 @@ describe('Database & Transactions Integration Tests', () => {
     it('atomically creates User + PasswordCredential via TypeOrmRegistrationTransaction and rolls back on duplicate email', async (ctx) => {
       if (!dbAvailable) ctx.skip();
 
-      const transaction = new TypeOrmRegistrationTransaction(dataSource, createUsersModule({ dataSource }).authUsers);
+      const transaction = new TypeOrmRegistrationTransaction(
+        dataSource,
+        createUsersModule({ dataSource }).authUsers
+      );
 
       const user = await transaction.createUserWithPasswordCredential({
         email: 'transaction-pwd@example.com',
@@ -376,17 +435,17 @@ describe('Database & Transactions Integration Tests', () => {
       expect(user.email).toBe('transaction-pwd@example.com');
 
       const pwdRepo = new PasswordCredentialRepositoryAdapter(
-          dataSource.getRepository(PasswordCredentialEntity)
+        dataSource.getRepository(PasswordCredentialEntity)
       );
       const cred = await pwdRepo.findByUserId(user.id);
       expect(cred?.passwordHash).toBe('hash-value');
 
       await expect(
-          transaction.createUserWithPasswordCredential({
-            email: 'transaction-pwd@example.com',
-            name: 'Another User',
-            passwordHash: 'another-hash'
-          })
+        transaction.createUserWithPasswordCredential({
+          email: 'transaction-pwd@example.com',
+          name: 'Another User',
+          passwordHash: 'another-hash'
+        })
       ).rejects.toMatchObject({
         statusCode: 409,
         message: 'Email already registered'
@@ -396,7 +455,10 @@ describe('Database & Transactions Integration Tests', () => {
     it('atomically creates User + GoogleCredential via TypeOrmGoogleLoginTransaction', async (ctx) => {
       if (!dbAvailable) ctx.skip();
 
-      const transaction = new TypeOrmGoogleLoginTransaction(dataSource, createUsersModule({ dataSource }).authUsers);
+      const transaction = new TypeOrmGoogleLoginTransaction(
+        dataSource,
+        createUsersModule({ dataSource }).authUsers
+      );
 
       const user = await transaction.createUserWithGoogleCredential({
         email: 'tx-google@gmail.com',
@@ -408,17 +470,17 @@ describe('Database & Transactions Integration Tests', () => {
       expect(user.emailVerified).toBe(true);
 
       const googleRepo = new GoogleCredentialRepositoryAdapter(
-          dataSource.getRepository(GoogleCredentialEntity)
+        dataSource.getRepository(GoogleCredentialEntity)
       );
       const cred = await googleRepo.findByGoogleSub('sub-tx-12345');
       expect(cred?.userId).toBe(user.id);
 
       await expect(
-          transaction.createUserWithGoogleCredential({
-            email: 'different-email@gmail.com',
-            name: 'Different',
-            googleSub: 'sub-tx-12345'
-          })
+        transaction.createUserWithGoogleCredential({
+          email: 'different-email@gmail.com',
+          name: 'Different',
+          googleSub: 'sub-tx-12345'
+        })
       ).rejects.toMatchObject({
         statusCode: 409
       });
@@ -427,7 +489,10 @@ describe('Database & Transactions Integration Tests', () => {
     it('atomically creates User + PasskeyCredential with pre-generated UUID via TypeOrmPasskeySignupTransaction', async (ctx) => {
       if (!dbAvailable) ctx.skip();
 
-      const transaction = new TypeOrmPasskeySignupTransaction(dataSource, createUsersModule({ dataSource }).authUsers);
+      const transaction = new TypeOrmPasskeySignupTransaction(
+        dataSource,
+        createUsersModule({ dataSource }).authUsers
+      );
       const preGeneratedUserId = randomUUID();
 
       const user = await transaction.createUserWithPasskeyCredential({
@@ -446,7 +511,7 @@ describe('Database & Transactions Integration Tests', () => {
       expect(user.id).toBe(preGeneratedUserId);
 
       const passkeyRepo = new PasskeyCredentialRepositoryAdapter(
-          dataSource.getRepository(PasskeyCredentialEntity)
+        dataSource.getRepository(PasskeyCredentialEntity)
       );
       const cred = await passkeyRepo.findByCredentialId('tx-passkey-cred-id');
       expect(cred?.userId).toBe(preGeneratedUserId);
@@ -468,7 +533,7 @@ describe('Database & Transactions Integration Tests', () => {
       if (!dbAvailable) ctx.skip();
 
       const challengeRepo = new PasskeyChallengeRepositoryAdapter(
-          dataSource.getRepository(PasskeyChallengeEntity)
+        dataSource.getRepository(PasskeyChallengeEntity)
       );
 
       await challengeRepo.create({
@@ -512,7 +577,7 @@ describe('Database & Transactions Integration Tests', () => {
 
       const userRepo = new UserRepositoryAdapter(dataSource.getRepository(UserEntity));
       const pwdRepo = new PasswordCredentialRepositoryAdapter(
-          dataSource.getRepository(PasswordCredentialEntity)
+        dataSource.getRepository(PasswordCredentialEntity)
       );
 
       const user = await userRepo.create({
