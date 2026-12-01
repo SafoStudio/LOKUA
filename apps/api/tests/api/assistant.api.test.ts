@@ -3,7 +3,7 @@ import type { RequestHandler } from 'express';
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
 import { errorHandler } from '../../src/middlewares/index.js';
-import { createAssistantRouter } from '../../src/modules/assistant/assistant.module.js';
+import { createAssistantRouter } from '../../src/modules/assistant/presentation/http/assistant.routes.js';
 import { createMockAuthUser } from '../fixtures/users.fixture.js';
 
 const generatedDraft = {

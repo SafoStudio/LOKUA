@@ -3,6 +3,7 @@ export { assertString, assertNumber, assertDefined } from './errors/assert.js';
 export { isUniqueConstraintViolation } from './database/is-unique-constraint-violation.js';
 
 export { logger } from './logger.js';
+export { startBatchWorker } from './start-batch-worker.js';
 
 export type { AgeRestriction } from './types/age-restriction.js';
 export type { Coordinates } from './types/coordinates.js';
