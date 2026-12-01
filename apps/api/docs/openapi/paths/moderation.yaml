@@ -189,6 +189,7 @@
   patch:
     tags: [Admin / Moderation]
     summary: Hide or restore event content as an administrator
+    description: Supply reportId when hiding content to resolve that report in the same transaction.
     security: *moderationSecurity
     parameters:
       - name: type
@@ -209,6 +210,7 @@
             required: [isHiddenByAdmin, reason]
             properties:
               isHiddenByAdmin: { type: boolean }
+              reportId: { type: string, format: uuid }
               reason: { type: string, minLength: 1, maxLength: 500 }
     responses:
       '200':

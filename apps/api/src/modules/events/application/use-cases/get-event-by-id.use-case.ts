@@ -46,6 +46,7 @@ export class GetEventByIdUseCase {
     const owner = viewer?.id === event.organizerId;
     const admin = viewer !== null && this.access.canAccessAdmin(viewer, 'ADMIN');
     const privileged = owner || admin;
+    if (event.isHiddenByAdmin && !admin) throw new AppError('Event not found', 404);
     if (event.status === 'DRAFT') {
       if (!privileged) throw new AppError('Event not found', 404);
       const locationId = event.primaryLocationId;
@@ -77,8 +78,7 @@ export class GetEventByIdUseCase {
       : [[], []];
     if (
       !privileged &&
-      (event.isHiddenByAdmin ||
-        blockerIds.includes(event.organizerId) ||
+      (blockerIds.includes(event.organizerId) ||
         !this.access.canViewEvent(viewer, event.ageRestriction, now))
     ) {
       throw new AppError('Event not found', 404);
@@ -93,7 +93,9 @@ export class GetEventByIdUseCase {
       throw new AppError('Event not found', 404);
     }
 
-    const canSeeExact = privileged || approved;
+    const eligibleParticipant =
+      viewer !== null && this.access.canJoinEvent(viewer, event.ageRestriction, now);
+    const canSeeExact = privileged || (approved && eligibleParticipant);
     const locationId = event.primaryLocationId;
     const [
       tags,
@@ -120,7 +122,7 @@ export class GetEventByIdUseCase {
             excludedUserIds: [event.organizerId, ...blockedIds]
           })
         : [],
-      !admin && locationId
+      canSeeExact && !admin && locationId
         ? this.events.hasForeignPrivateLocation(locationId, event.organizerId)
         : false,
       this.reviews.rating(event.organizerId),
@@ -135,11 +137,11 @@ export class GetEventByIdUseCase {
       event.firstStartsAt > now
         ? this.reviews.organizerPreview(event.organizerId, viewer, blockedIds, now)
         : { items: [], nextCursor: null },
-      viewer && approved && this.access.canPostEventContent(viewer)
+      viewer && approved && eligibleParticipant
         ? this.reviews.canReview(event, viewer.id, now)
         : false
     ]);
-    const exactLocation = !foreignPrivateLocation && (!event.hideExactAddress || canSeeExact);
+    const exactLocation = canSeeExact && !foreignPrivateLocation;
     const participantProfiles = await Promise.all(
       participants.map(async ({ userId }) =>
         eventPerson(userId, await this.profiles.findByUserId(userId))
@@ -157,15 +159,7 @@ export class GetEventByIdUseCase {
       event.firstStartsAt !== null &&
       event.firstStartsAt > now &&
       event.firstEndsAt !== null;
-    const canJoin =
-      viewer !== null &&
-      !owner &&
-      !event.isHiddenByAdmin &&
-      open &&
-      !blockerIds.includes(event.organizerId) &&
-      this.access.canViewEvent(viewer, event.ageRestriction, now) &&
-      this.access.canJoinEvent(viewer, event.ageRestriction, now) &&
-      participationStatus === null;
+    const canJoin = eligibleParticipant && !owner && open && participationStatus === null;
 
     return {
       kind: 'DETAIL' as const,

@@ -27,15 +27,12 @@ export class ManageParticipationUseCase {
     return this.withEvent(user, eventId, async (events, event, now, tx, account) => {
       if (
         event.isHiddenByAdmin ||
-        !this.access.canViewEvent(user, event.ageRestriction, now) ||
+        !this.access.canViewEvent(account, event.ageRestriction, now) ||
         (await this.blocks.listBlockerIds(user.id, tx)).includes(event.organizerId)
       ) {
         throw new AppError('Event not found', 404);
       }
-      if (
-        !this.access.canJoinEvent(user, event.ageRestriction, now) ||
-        !this.access.canJoinEvent(account, event.ageRestriction, now)
-      ) {
+      if (!this.access.canJoinEvent(account, event.ageRestriction, now)) {
         throw new AppError('Event participation is not allowed for this account', 403);
       }
       this.ensureOpen(event, now);
@@ -119,8 +116,8 @@ export class ManageParticipationUseCase {
     participationId: string,
     decision: 'APPROVED' | 'REJECTED'
   ) {
-    return this.withEvent(user, eventId, async (events, event, now, tx) => {
-      this.ensureOwner(event, user);
+    return this.withEvent(user, eventId, async (events, event, now, tx, account) => {
+      this.ensureOwner(event, account);
       const participation = await this.findManagedParticipation(events, event, participationId);
       if (participation.status === decision) return participation;
 
@@ -143,7 +140,6 @@ export class ManageParticipationUseCase {
 
       const applicant = await this.users.findById(participation.userId, tx);
       if (
-        event.isHiddenByAdmin ||
         !applicant ||
         !this.access.canJoinEvent(applicant, event.ageRestriction, now) ||
         (await this.blocks.listBlockerIds(applicant.id, tx)).includes(event.organizerId)
@@ -162,8 +158,8 @@ export class ManageParticipationUseCase {
   }
 
   remove(user: AuthUser, eventId: string, participationId: string, reason?: string) {
-    return this.withEvent(user, eventId, async (events, event, now, tx) => {
-      this.ensureOwner(event, user);
+    return this.withEvent(user, eventId, async (events, event, now, tx, account) => {
+      this.ensureOwner(event, account);
       const participation = await this.findManagedParticipation(events, event, participationId);
       if (participation.status === 'REMOVED_BY_ORGANIZER') return participation;
 
@@ -207,7 +203,12 @@ export class ManageParticipationUseCase {
   }
 
   private ensureOwner(event: Event, user: AuthUser): void {
-    if (event.organizerId !== user.id) throw new AppError('Event not found', 404);
+    if (event.isHiddenByAdmin || event.organizerId !== user.id) {
+      throw new AppError('Event not found', 404);
+    }
+    if (!this.access.canPostEventContent(user)) {
+      throw new AppError('Event participation management is not allowed for this account', 403);
+    }
   }
 
   private async findManagedParticipation(

@@ -122,6 +122,7 @@ describe('event management and feed with PostgreSQL', () => {
       new EventRepositoryAdapter(dataSource.getRepository(EventEntity)),
       new TypeOrmUnitOfWork(dataSource),
       new AccessService(),
+      createUsersModule({ dataSource }).authUsers,
       categories,
       locations,
       () => now
@@ -232,6 +233,7 @@ describe('event management and feed with PostgreSQL', () => {
     const moderation = createModerationModule({
       dataSource,
       users: users.users,
+      authUsers: users.authUsers,
       access: users.access,
       blocks: users.blocks,
       notifications: notifications.publisher,
@@ -283,6 +285,7 @@ describe('event management and feed with PostgreSQL', () => {
 
   it('enforces administrator event permissions and caps participation requests per account', async () => {
     const [owner, viewer, staff] = await Promise.all([createUser(), createUser(), createUser()]);
+    await dataSource.getRepository(UserEntity).update(staff.id, { role: 'ADMIN', birthDate: null });
     const api = createEventsTestApi([owner, viewer, { ...staff, role: 'ADMIN', birthDate: null }]);
     const event = await publishForFeed(owner, { ageRestriction: 'EIGHTEEN_PLUS' });
     await dataSource.getRepository(EventEntity).update(event.id, {
@@ -385,6 +388,9 @@ describe('event management and feed with PostgreSQL', () => {
       expect(response.body.data.onlineUrl).toBe(onlineDraft.onlineUrl);
     }
 
+    await participations.save({ eventId: onlineDraft.id, userId: minor.id, status: 'APPROVED' });
+    expect((await get(onlineDraft.id, minor).expect(200)).body.data.onlineUrl).toBeNull();
+
     const rows = dataSource.getRepository(EventEntity);
     await rows.update(onlineDraft.id, { ageRestriction: 'EIGHTEEN_PLUS' });
     await get(onlineDraft.id).expect(404);
@@ -402,7 +408,7 @@ describe('event management and feed with PostgreSQL', () => {
     }
     await rows.update(onlineDraft.id, { ageRestriction: 'ALL', isHiddenByAdmin: true });
     await get(onlineDraft.id, participant).expect(404);
-    await get(onlineDraft.id, owner).expect(200);
+    await get(onlineDraft.id, owner).expect(404);
     await get(onlineDraft.id, admin).expect(200);
     await rows.update(onlineDraft.id, { isHiddenByAdmin: false, status: 'COMPLETED' });
     await get(onlineDraft.id).expect(200);
@@ -437,7 +443,11 @@ describe('event management and feed with PostgreSQL', () => {
       primaryLocationId: location.id
     });
     const exactLookup = `/geo/locations/${location.id}?precision=EXACT`;
-    await api.get(exactLookup).set('X-Test-User', other.id).expect(200);
+    await api.get(exactLookup).set('X-Test-User', other.id).expect(404);
+    expect((await get(existingEvent.id).expect(200)).body.data.location).toMatchObject({
+      isExact: false,
+      address: null
+    });
     const offlineDraft = await manageEvent.create(
       owner,
       eventData({
@@ -452,10 +462,19 @@ describe('event management and feed with PostgreSQL', () => {
       address: location.address,
       isExact: true
     });
+    await rows.update(offlineDraft.id, { isHiddenByAdmin: true });
+    await get(offlineDraft.id, owner).expect(404);
+    await get(offlineDraft.id, admin).expect(200);
+    await rows.update(offlineDraft.id, { isHiddenByAdmin: false });
     const offline = await manageEvent.publish(owner, offlineDraft.id);
     const sharedCard = await get(existingEvent.id, applicant).expect(200);
     expect(sharedCard.body.data.location).toMatchObject({ isExact: false, address: null });
-    await participations.save({ eventId: offline.id, userId: participant.id, status: 'APPROVED' });
+    await participations.save({ eventId: offline.id, userId: participant.id, status: 'PENDING' });
+    expect((await get(offline.id, participant).expect(200)).body.data.location).toMatchObject({
+      isExact: false,
+      address: null
+    });
+    await participations.update({ eventId: offline.id, userId: participant.id }, { status: 'APPROVED' });
     const publicCard = await get(offline.id).expect(200);
     expect(publicCard.body.data).not.toHaveProperty('primaryLocationId');
     expect(publicCard.body.data.location).toMatchObject({
@@ -473,6 +492,11 @@ describe('event management and feed with PostgreSQL', () => {
         isExact: true
       });
     }
+    await participations.save({ eventId: offline.id, userId: minor.id, status: 'APPROVED' });
+    expect((await get(offline.id, minor).expect(200)).body.data.location).toMatchObject({
+      isExact: false,
+      address: null
+    });
     await api.get(`/geo/locations/${location.id}`).expect(404);
     await api.get(exactLookup).set('X-Test-User', other.id).expect(404);
     await expect(
@@ -637,6 +661,8 @@ describe('event management and feed with PostgreSQL', () => {
     const rejected = await publishForFeed(host, { participationMode: 'REQUEST' });
     const notConsidered = await publishForFeed(host, { participationMode: 'REQUEST' });
     const ended = await publishForFeed(host, {});
+    const withdrawn = await publishForFeed(host, {});
+    const removed = await publishForFeed(host, {});
     const completed = await publishForFeed(viewer, {});
 
     const currentTime = Date.now();
@@ -652,6 +678,8 @@ describe('event management and feed with PostgreSQL', () => {
     );
     await events.update(second.id, { status: 'FULL' });
     await events.update([organizing.id, hidden.id], { isHiddenByAdmin: true });
+    const hiddenDraft = await manageEvent.duplicate(viewer, draft.id);
+    await events.update(hiddenDraft.id, { isHiddenByAdmin: true });
     await events.update(cancelled.id, {
       ...schedule,
       status: 'CANCELLED',
@@ -660,6 +688,11 @@ describe('event management and feed with PostgreSQL', () => {
     await events.update(ended.id, {
       firstStartsAt: new Date(currentTime - 2 * hour),
       firstEndsAt: new Date(currentTime - hour)
+    });
+    await events.update([withdrawn.id, removed.id], {
+      status: 'COMPLETED',
+      firstStartsAt: new Date(currentTime - 5 * hour),
+      firstEndsAt: new Date(currentTime - 4 * hour)
     });
     await events.update(completed.id, {
       status: 'COMPLETED',
@@ -695,6 +728,8 @@ describe('event management and feed with PostgreSQL', () => {
         status: 'NOT_CONSIDERED',
         statusUpdatedAt: new Date(currentTime - 2 * hour)
       },
+      { eventId: withdrawn.id, userId: viewer.id, status: 'CANCELLED_BY_USER' },
+      { eventId: removed.id, userId: viewer.id, status: 'REMOVED_BY_ORGANIZER' },
       { eventId: first.id, userId: blockedHost.id, status: 'PENDING' }
     ]);
 
@@ -730,11 +765,16 @@ describe('event management and feed with PostgreSQL', () => {
     expect(moreApplications.body.pagination).toEqual({ nextCursor: null, hasMore: false });
 
     const hosted = await mine('ORGANIZING').expect(200);
-    expect(hosted.body.data).toMatchObject([
-      { id: organizing.id, isOrganizer: true, isHiddenByAdmin: true, participationStatus: null }
-    ]);
+    expect(hosted.body.data).toEqual([]);
     const drafts = await mine('DRAFTS').expect(200);
     expect(drafts.body.data).toMatchObject([{ id: draft.id, status: 'DRAFT', firstStartsAt: null }]);
+    expect(drafts.body.data).toHaveLength(1);
+    const adminApi = createEventsTestApi([{ ...viewer, role: 'ADMIN' }]);
+    const adminDrafts = await adminApi.get('/events/me').set('X-Test-User', viewer.id)
+      .query({ tab: 'DRAFTS' }).expect(200);
+    expect(adminDrafts.body.data).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: hiddenDraft.id, isHiddenByAdmin: true })
+    ]));
     const past = await mine('PAST', 1).expect(200);
     expect(past.body.data).toMatchObject([
       { id: cancelled.id, status: 'CANCELLED', cancellationReason: 'Weather', isOrganizer: true }
@@ -744,7 +784,14 @@ describe('event management and feed with PostgreSQL', () => {
       { id: ended.id, status: 'PUBLISHED', participationStatus: 'APPROVED', isOrganizer: false },
       { id: completed.id, status: 'COMPLETED', isOrganizer: true }
     ]);
-    expect(morePast.body.pagination).toEqual({ nextCursor: null, hasMore: false });
+    expect(morePast.body.pagination.hasMore).toBe(true);
+    const participationHistory = await mine('PAST', 2, morePast.body.pagination.nextCursor).expect(200);
+    expect(participationHistory.body.data).toHaveLength(2);
+    expect(participationHistory.body.data).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: withdrawn.id, participationStatus: 'CANCELLED_BY_USER' }),
+      expect.objectContaining({ id: removed.id, participationStatus: 'REMOVED_BY_ORGANIZER' })
+    ]));
+    expect(participationHistory.body.pagination).toEqual({ nextCursor: null, hasMore: false });
   });
 
   it('guards ownership, publishes and reschedules one occurrence, then duplicates and cancels', async () => {
@@ -789,27 +836,59 @@ describe('event management and feed with PostgreSQL', () => {
 
   it('requires age, verification, onboarding, an active account and a known category', async () => {
     const owner = await createUser();
-    const teen = { ...owner, birthDate: new Date('2009-01-01T00:00:00Z') };
-    const minor = { ...owner, birthDate: new Date('2011-01-01T00:00:00Z') };
-
-    await expect(manageEvent.create(minor, eventData()))
+    const users = dataSource.getRepository(UserEntity);
+    await users.update(owner.id, { birthDate: new Date('2011-01-01T00:00:00Z') });
+    await expect(manageEvent.create(owner, eventData()))
       .rejects.toMatchObject({ statusCode: 403 });
-    await expect(manageEvent.create(teen, eventData({ ageRestriction: 'EIGHTEEN_PLUS' })))
+    await users.update(owner.id, { birthDate: new Date('2009-01-01T00:00:00Z') });
+    await expect(manageEvent.create(owner, eventData({ ageRestriction: 'EIGHTEEN_PLUS' })))
       .rejects.toMatchObject({ statusCode: 403 });
-    await expect(manageEvent.create(teen, eventData({ ageRestriction: 'SIXTEEN_PLUS' })))
+    await expect(manageEvent.create(owner, eventData({ ageRestriction: 'SIXTEEN_PLUS' })))
       .resolves.toMatchObject({ status: 'DRAFT' });
 
-    for (const applicant of [
-      { ...owner, emailVerified: false },
-      { ...owner, onboardingCompleted: false },
-      { ...owner, status: 'BLOCKED_PERMANENT' as const }
+    for (const patch of [
+      { emailVerified: false },
+      { onboardingCompleted: false },
+      { status: 'BLOCKED_PERMANENT' as const }
     ]) {
-      await expect(manageEvent.create(applicant, eventData()))
+      await users.update(owner.id, patch);
+      await expect(manageEvent.create(owner, eventData()))
         .rejects.toMatchObject({ statusCode: 403 });
+      await users.update(owner.id, { emailVerified: true, onboardingCompleted: true, status: 'ACTIVE' });
     }
 
     await expect(manageEvent.create(owner, eventData({ categoryId: randomUUID() })))
       .rejects.toMatchObject({ statusCode: 422 });
+  });
+
+  it('rejects event writes authorized before account permissions changed', async () => {
+    const owner = await createUser();
+    const draft = await manageEvent.create(owner, eventData({ ageRestriction: 'EIGHTEEN_PLUS' }));
+    const users = dataSource.getRepository(UserEntity);
+
+    await users.update(owner.id, { birthDate: new Date('2009-01-01T00:00:00Z') });
+    await expect(manageEvent.publish(owner, draft.id)).rejects.toMatchObject({ statusCode: 403 });
+
+    const sessionVersion = randomUUID();
+    await users.update(owner.id, { birthDate: owner.birthDate, sessionVersion });
+    await expect(manageEvent.update(owner, draft.id, { title: 'Stale write' }))
+      .rejects.toMatchObject({ statusCode: 403 });
+    await expect(manageEvent.getDraft(owner, draft.id)).resolves.toMatchObject({
+      title: draft.title, status: 'DRAFT'
+    });
+    await expect(manageEvent.publish({ ...owner, sessionVersion }, draft.id))
+      .resolves.toMatchObject({ status: 'PUBLISHED' });
+  });
+
+  it('does not duplicate an event hidden by moderation', async () => {
+    const owner = await createUser();
+    const event = await publishForFeed(owner, {});
+    const events = dataSource.getRepository(EventEntity);
+    await events.update(event.id, { isHiddenByAdmin: true });
+
+    await expect(manageEvent.duplicate(owner, event.id))
+      .rejects.toMatchObject({ statusCode: 404 });
+    expect(await events.countBy({ organizerId: owner.id })).toBe(1);
   });
 
   it('serializes concurrent publication for the last slot in the organizer quota', async () => {
@@ -902,6 +981,9 @@ describe('event management and feed with PostgreSQL', () => {
     };
     const firstPage = await getEvents.execute(query, viewer);
     expect(firstPage.nextCursor).not.toBeNull();
+    await expect(getEvents.execute({
+      ...query, format: 'OFFLINE', cursor: firstPage.nextCursor ?? undefined
+    }, viewer)).rejects.toMatchObject({ statusCode: 400 });
     const secondPage = await getEvents.execute(
       { ...query, cursor: firstPage.nextCursor ?? undefined },
       viewer
@@ -1007,7 +1089,7 @@ describe('event management and feed with PostgreSQL', () => {
     };
     const hidden = await publishForFeed(owner, { ...offline, hideExactAddress: true });
     const tied = await publishForFeed(owner, { ...offline, hideExactAddress: true });
-    const visible = await publishForFeed(owner, offline);
+    const legacy = await publishForFeed(owner, { ...offline, hideExactAddress: false });
     await publishForFeed(owner, { tags: [tag] });
 
     // Older snapshots could have copied the exact point before the address was hidden.
@@ -1027,26 +1109,38 @@ describe('event management and feed with PostgreSQL', () => {
       { ...mapQuery, cursor: firstMap.nextCursor ?? undefined },
       null
     );
-    const markers = [...firstMap.items, ...secondMap.items].map(toMapEventView);
-    expect(markers.map((marker) => marker.id)).toEqual([hidden.id, tied.id].sort());
-    expect(markers[0]).toMatchObject({ coordinates: origin, districtName });
+    expect(secondMap.nextCursor).not.toBeNull();
+    const thirdMap = await getEvents.execute(
+      { ...mapQuery, cursor: secondMap.nextCursor ?? undefined },
+      null
+    );
+    const markers = [...firstMap.items, ...secondMap.items, ...thirdMap.items].map(toMapEventView);
+    const ids = [hidden.id, tied.id, legacy.id].sort();
+    expect(markers.map((marker) => marker.id)).toEqual(ids);
+    for (const marker of markers) {
+      expect(marker).toMatchObject({ coordinates: origin, districtName });
+    }
     const api = createEventsTestApi([owner]);
+    const mapFilters = { ...mapQuery.bounds, search: tag };
+    const onlineMap = await api.get('/events/map').query({ ...mapFilters, format: 'ONLINE' })
+      .expect(200);
+    expect(onlineMap.body).toEqual({ data: [], pagination: { nextCursor: null, hasMore: false } });
+    await api.get('/events/map').query({ ...mapFilters, search: 'text\0' }).expect(400);
+    await api.get('/events').query({ search: 'text\0' }).expect(400);
     const card = await api.get(`/events/${hidden.id}`).expect(200);
     expect(card.body.data.location).toMatchObject({
       coordinates: origin, districtId, districtName, address: null, isExact: false
     });
     expect(markers[0]).not.toHaveProperty('primaryLocationId');
     expect(markers[0]).not.toHaveProperty('address');
-    expect(secondMap.nextCursor).toBeNull();
+    expect(thirdMap.nextCursor).toBeNull();
 
     const exactViewport = await getEvents.execute({
       limit: 10,
       search: tag,
       bounds: { minLat: 50.454, minLng: 30.524, maxLat: 50.455, maxLng: 30.525 }
     }, null);
-    expect(exactViewport.items.map(toMapEventView)).toMatchObject([
-      { id: visible.id, coordinates: exactCoordinates }
-    ]);
+    expect(exactViewport.items).toEqual([]);
 
     const query = { limit: 1, search: tag, origin };
     const firstDistance = await getEvents.execute(query, null);
@@ -1056,21 +1150,18 @@ describe('event management and feed with PostgreSQL', () => {
     const thirdDistance = await getEvents.execute(
       { ...query, cursor: secondDistance.nextCursor ?? undefined }, null
     );
-    expect([firstDistance.items[0].id, secondDistance.items[0].id])
-      .toEqual([hidden.id, tied.id].sort());
-    expect(firstDistance.items[0].distanceMeters).toBe(0);
-    expect(secondDistance.items[0].distanceMeters).toBe(0);
-    expect(thirdDistance.items[0].id).toBe(visible.id);
-    expect(thirdDistance.items[0].distanceMeters).toBeGreaterThan(0);
+    const distanceItems = [...firstDistance.items, ...secondDistance.items, ...thirdDistance.items];
+    expect(distanceItems.map((item) => item.id)).toEqual(ids);
+    expect(distanceItems.map((item) => item.distanceMeters)).toEqual([0, 0, 0]);
     const otherOwner = await createUser();
     await dataSource.query('UPDATE locations SET created_by = $2, is_private = true WHERE id = $1', [
       location.id, otherOwner.id
     ]);
     const privateViewport = await getEvents.execute({ ...mapQuery, limit: 10 }, null);
     expect(privateViewport.items.map(toMapEventView)).toContainEqual(expect.objectContaining({
-      id: visible.id, coordinates: origin
+      id: legacy.id, coordinates: origin
     }));
-    const privateCard = await api.get(`/events/${visible.id}`).expect(200);
+    const privateCard = await api.get(`/events/${legacy.id}`).expect(200);
     expect(privateCard.body.data.location).toMatchObject({ coordinates: origin, isExact: false });
     expect(thirdDistance.nextCursor).toBeNull();
     await expect(getEvents.execute({
@@ -1212,14 +1303,17 @@ describe('event management and feed with PostgreSQL', () => {
   it('applies age, block and event access before joining and warns about schedule conflicts', async () => {
     const owner = await createUser();
     const viewer = await createUser();
-    const teen = { ...viewer, birthDate: new Date('2009-01-01T00:00:00Z') };
+    const accounts = dataSource.getRepository(UserEntity);
     const restricted = await publishForFeed(owner, { ageRestriction: 'EIGHTEEN_PLUS' });
-    await expect(manageParticipation.join(teen, restricted.id))
+    await accounts.update(viewer.id, { birthDate: new Date('2009-01-01T00:00:00Z') });
+    await expect(manageParticipation.join(viewer, restricted.id))
       .rejects.toMatchObject({ statusCode: 404 });
     await expect(manageParticipation.join(owner, restricted.id))
       .rejects.toMatchObject({ statusCode: 409 });
-    await expect(manageParticipation.join({ ...viewer, emailVerified: false }, restricted.id))
+    await accounts.update(viewer.id, { birthDate: viewer.birthDate, emailVerified: false });
+    await expect(manageParticipation.join(viewer, restricted.id))
       .rejects.toMatchObject({ statusCode: 403 });
+    await accounts.update(viewer.id, { emailVerified: true });
 
     const blocks = dataSource.getRepository(UserBlockEntity);
     await blocks.insert({ blockerId: owner.id, blockedId: viewer.id });
@@ -1305,6 +1399,31 @@ describe('event management and feed with PostgreSQL', () => {
     expect(await events.findOneByOrFail({ id: event.id })).toMatchObject({ status: 'PUBLISHED' });
     await expect(manageParticipation.decide(owner, event.id, loser.id, 'APPROVED'))
       .resolves.toMatchObject({ status: 'APPROVED' });
+  });
+
+  it('protects applications and attendee profiles when event or account eligibility changes', async () => {
+    const [owner, approved, pending] = await Promise.all([createUser(), createUser(), createUser()]);
+    const event = await publishForFeed(owner, { participationMode: 'REQUEST' });
+    const attendee = (await manageParticipation.join(approved, event.id)).participation;
+    const application = (await manageParticipation.join(pending, event.id)).participation;
+    await manageParticipation.decide(owner, event.id, attendee.id, 'APPROVED');
+
+    await dataSource.getRepository(UserEntity).update(approved.id, {
+      birthDate: new Date('2020-01-01T00:00:00Z')
+    });
+    const ineligible = await createUsersModule({ dataSource }).authUsers.findById(approved.id);
+    if (!ineligible) throw new Error('Test attendee is missing');
+    const api = createEventsTestApi([owner, ineligible]);
+    await api.get(`/events/${event.id}/participants`).set('X-Test-User', approved.id).expect(403);
+    await dataSource.getRepository(EventEntity).update(event.id, { isHiddenByAdmin: true });
+    await api.get(`/events/${event.id}/applications`).set('X-Test-User', owner.id).expect(404);
+    await expect(manageParticipation.decide(owner, event.id, application.id, 'REJECTED'))
+      .rejects.toMatchObject({ statusCode: 404 });
+    await expect(manageParticipation.remove(owner, event.id, attendee.id))
+      .rejects.toMatchObject({ statusCode: 404 });
+    const participations = dataSource.getRepository(EventParticipationEntity);
+    expect(await participations.findOneByOrFail({ id: application.id })).toMatchObject({ status: 'PENDING' });
+    expect(await participations.findOneByOrFail({ id: attendee.id })).toMatchObject({ status: 'APPROVED' });
   });
 
   it('rejects without storing a reason and forbids reapplying', async () => {
@@ -1501,11 +1620,13 @@ describe('event management and feed with PostgreSQL', () => {
     const post = (user: AuthUser, text: string, parentId?: string) =>
       api.post(path).set('X-Test-User', user.id).send({ text, parentId });
 
+    const accounts = dataSource.getRepository(UserEntity);
+    await accounts.update(admin.id, { role: 'ADMIN' });
     await api.post(path).send({ text: 'Guest comment' }).expect(401);
     await post(admin, 'Administrative account').expect(403);
-    const unverifiedApi = createEventsTestApi([{ ...outsider, emailVerified: false }]);
-    await unverifiedApi.post(path).set('X-Test-User', outsider.id)
-      .send({ text: 'Unverified account' }).expect(403);
+    await accounts.update(outsider.id, { emailVerified: false });
+    await post(outsider, 'Unverified account').expect(403);
+    await accounts.update(outsider.id, { emailVerified: true });
     const eligibleVisitor = await api.post(`/events/${otherEvent.id}/comments`)
       .set('X-Test-User', outsider.id).send({ text: 'A visitor with a verified account' }).expect(201);
     expect(eligibleVisitor.body.data.isOrganizer).toBe(false);
@@ -1592,6 +1713,43 @@ describe('event management and feed with PostgreSQL', () => {
         text: 'Reply from the blocker'
       })
     ]));
+  });
+
+  it('protects moderated discussions and rejects writes after session revocation', async () => {
+    const [owner, adminUser] = await Promise.all([createUser(), createUser()]);
+    const admin: AuthUser = { ...adminUser, role: 'ADMIN' };
+    const event = await publishForFeed(owner, {});
+    const events = dataSource.getRepository(EventEntity);
+    const startsAt = Date.now() + 60_000;
+    await events.update(event.id, {
+      firstStartsAt: new Date(startsAt),
+      firstEndsAt: new Date(startsAt + 3_600_000)
+    });
+    const api = createEventsTestApi([owner, admin]);
+    const path = `/events/${event.id}/comments`;
+    const created = await api.post(path).set('X-Test-User', owner.id).send({ text: 'Original' }).expect(201);
+    const commentId = created.body.data.id;
+    const commentPath = `${path}/${commentId}`;
+    const comments = dataSource.getRepository(DiscussionCommentEntity);
+    const users = dataSource.getRepository(UserEntity);
+    await users.update(admin.id, { role: 'ADMIN' });
+
+    await events.update(event.id, { isHiddenByAdmin: true });
+    await api.get(path).set('X-Test-User', owner.id).expect(404);
+    await api.get(path).set('X-Test-User', admin.id).expect(200);
+    await api.post(path).set('X-Test-User', owner.id).send({ text: 'Hidden' }).expect(404);
+    await events.update(event.id, { isHiddenByAdmin: false });
+
+    await comments.update(commentId, { isHiddenByAdmin: true });
+    await api.delete(commentPath).set('X-Test-User', owner.id).expect(404);
+    await comments.update(commentId, { isHiddenByAdmin: false });
+    await users.update(owner.id, { sessionVersion: randomUUID() });
+    await api.post(path).set('X-Test-User', owner.id).send({ text: 'Stale' }).expect(403);
+    await api.patch(commentPath).set('X-Test-User', owner.id).send({ text: 'Stale' }).expect(403);
+    await api.delete(commentPath).set('X-Test-User', owner.id).expect(403);
+    expect(await comments.findOneByOrFail({ id: commentId })).toMatchObject({
+      text: 'Original', isArchived: false
+    });
   });
 
   it('enforces the rolling comment quota across events and concurrent requests', async () => {
@@ -1783,6 +1941,49 @@ describe('event management and feed with PostgreSQL', () => {
     await api.patch(reviewPath).set('X-Test-User', first.id).send({ rating: 1 }).expect(409);
   });
 
+  it('enforces current account eligibility and moderation on reviews and organizer actions', async () => {
+    const [owner, reviewer, staff] = await Promise.all([createUser(), createUser(), createUser()]);
+    const event = await publishForFeed(owner, {});
+    await manageParticipation.join(reviewer, event.id);
+    const endedAt = Date.now() - 60_000;
+    const events = dataSource.getRepository(EventEntity);
+    await events.update(event.id, {
+      status: 'COMPLETED',
+      firstStartsAt: new Date(endedAt - 3_600_000),
+      firstEndsAt: new Date(endedAt)
+    });
+    const users = dataSource.getRepository(UserEntity);
+    await users.update(staff.id, { role: 'ADMIN' });
+    const api = createEventsTestApi([owner, reviewer, { ...staff, role: 'ADMIN' }]);
+    const path = `/events/${event.id}/reviews`;
+    const submit = () => api.post(path).set('X-Test-User', reviewer.id).send({ rating: 5 });
+    await users.update(reviewer.id, { birthDate: new Date('2020-01-01') });
+    await submit().expect(403);
+    await users.update(reviewer.id, { birthDate: reviewer.birthDate });
+    const { body } = await submit().expect(201);
+    const reviewPath = `${path}/${body.data.id}`;
+    const reply = () => api.post(`${reviewPath}/reply`)
+      .set('X-Test-User', owner.id).send({ text: 'Thanks' });
+    const pin = () => api.put(`${reviewPath}/pin`)
+      .set('X-Test-User', owner.id).send({ isPinned: true });
+
+    await events.update(event.id, { isHiddenByAdmin: true });
+    await api.get(path).set('X-Test-User', owner.id).expect(404);
+    await api.get(path).set('X-Test-User', staff.id).expect(200);
+    await reply().expect(404);
+    await pin().expect(404);
+
+    await events.update(event.id, { isHiddenByAdmin: false });
+    await users.update([owner.id, reviewer.id], { sessionVersion: randomUUID() });
+    await api.patch(reviewPath).set('X-Test-User', reviewer.id).send({ rating: 1 }).expect(403);
+    await reply().expect(403);
+    await pin().expect(403);
+    const reviews = dataSource.getRepository(EventReviewEntity);
+    expect(await reviews.findOneByOrFail({ id: body.data.id })).toMatchObject({
+      rating: 5, organizerReply: null, isPinned: false
+    });
+  });
+
   it('claims notification emails without holding a row lock during SMTP', async () => {
     const [verified, unverified] = await Promise.all([createUser(), createUser()]);
     const users = dataSource.getRepository(UserEntity);
@@ -1830,6 +2031,48 @@ describe('event management and feed with PostgreSQL', () => {
         emailDueAt: null
       });
     }
+  });
+
+  it('counts unread notifications across pages and suppresses hidden event notices', async () => {
+    const [owner, recipient] = await Promise.all([createUser(), createUser()]);
+    const visible = await publishForFeed(owner, {});
+    const hidden = await publishForFeed(owner, {});
+    await dataSource.getRepository(EventEntity).update(hidden.id, { isHiddenByAdmin: true });
+
+    const rows = dataSource.getRepository(NotificationEntity);
+    const [first, , moderated] = await rows.save(
+      [visible, visible, hidden].map((event, i) => rows.create({
+        recipientId: recipient.id,
+        type: 'EVENT_CHANGED',
+        targetType: 'EVENT',
+        targetId: event.id,
+        title: 'Event update',
+        message: event.title,
+        createdAt: new Date(3000 - i * 1000),
+        emailDueAt: event.id === hidden.id ? new Date(0) : null
+      }))
+    );
+    const delivered: string[] = [];
+    const { api, notifications } = createEventsTestContext([recipient], async ({ to }) => {
+      delivered.push(to);
+    });
+    const inbox = () => api.get('/notifications').set('X-Test-User', recipient.id).query({ limit: 1 });
+    const markRead = (id: string) => api.patch(`/notifications/${id}/read`).set('X-Test-User', recipient.id);
+
+    const firstPage = await inbox().expect(200);
+    expect(firstPage.body).toMatchObject({ unreadCount: 2, data: [{ id: first.id }] });
+    expect(firstPage.body.data).toHaveLength(1);
+    await markRead(moderated.id).expect(404);
+    await markRead(first.id).expect(204);
+    const nextPage = await inbox().query({ cursor: first.id }).expect(200);
+    expect(nextPage.body).toMatchObject({ unreadCount: 1, pagination: { hasMore: false } });
+    expect(nextPage.body.data).toHaveLength(1);
+
+    await notifications.startDeliveryWorker()();
+    expect(delivered).not.toContain(recipient.email);
+    expect(await rows.findOneByOrFail({ id: moderated.id })).toMatchObject({
+      isRead: false, emailDueAt: null
+    });
   });
 
   it('queues event notifications transactionally and honors email preferences at delivery', async () => {
@@ -2410,10 +2653,12 @@ describe('event management and feed with PostgreSQL', () => {
     expect(queue.body.data).toMatchObject([{ id: reportId, status: 'IN_PROGRESS' }]);
 
     const visibilityPath = `/admin/content/EVENT/${event.id}/visibility`;
-    const hide = (isHiddenByAdmin: boolean) =>
+    const hide = (isHiddenByAdmin: boolean, linkedReportId?: string) =>
       api.patch(visibilityPath).set('X-Test-User', administrator.id)
-        .send({ isHiddenByAdmin, reason: 'Report investigation' });
-    await hide(true).expect(200);
+        .send({ isHiddenByAdmin, reason: 'Report investigation', reportId: linkedReportId });
+    await hide(true, randomUUID()).expect(404);
+    await api.get(`/events/${event.id}`).expect(200);
+    await hide(true, reportId).expect(200);
     await api.get(`/events/${event.id}`).expect(404);
     await submit('SPAM').expect(404);
     const inspected = await api.get(reportPath).set('X-Test-User', administrator.id).expect(200);
@@ -2421,10 +2666,13 @@ describe('event management and feed with PostgreSQL', () => {
       id: event.id, content: { isHiddenByAdmin: true, title: event.title }
     });
     expect(inspected.body.data.target.content).not.toHaveProperty('onlineUrl');
-    await transition('RESOLVED').expect(200);
+    expect(inspected.body.data.report).toMatchObject({ status: 'RESOLVED' });
+    await hide(true, reportId).expect(200);
     await hide(false).expect(200);
     await api.get(`/events/${event.id}`).expect(200);
     await submit('SPAM').expect(201);
+    await dataSource.getRepository(UserEntity).update(reporter.id, { sessionVersion: randomUUID() });
+    await submit('SPAM').expect(403);
 
     const statusPath = `/admin/users/${organizer.id}/status`;
     const blockedUntil = new Date(Date.now() + 60_000);
@@ -2480,10 +2728,19 @@ describe('event management and feed with PostgreSQL', () => {
     const reversed = [...photoUrls].reverse();
     await putPhotos(reversed).expect(200);
     const profile = await api.get(`/users/${owner.id}`).expect(200);
-    expect(profile.body.data).toMatchObject({ avatarUrl: reversed[0], photoUrls: reversed });
+    expect(profile.body.data).toMatchObject({ avatarUrl: reversed[0] });
+    expect(profile.body.data).not.toHaveProperty('photoUrls');
+    await dataSource.getRepository(UserEntity).update(owner.id, { onboardingCompleted: false });
+    await api.get(`/users/${owner.id}`).expect(404);
+    await dataSource.getRepository(UserEntity).update(owner.id, { onboardingCompleted: true });
     const ownerPhotos = () => api.get('/users/me/photos').set('X-Test-User', owner.id);
     await putPhotos([coverUrl]).expect(422);
     expect((await ownerPhotos().expect(200)).body.data.photoUrls).toEqual(reversed);
+    const { photos } = createUsersModule({ dataSource });
+    expect(await photos.isAttached(owner.id, reversed[1])).toBe(true);
+    await putPhotos([reversed[0]]).expect(200);
+    expect(await photos.isAttached(owner.id, reversed[1])).toBe(false);
+    await putPhotos(reversed).expect(200);
     await dataSource.getRepository(UserEntity).update(owner.id, { emailVerified: false });
     await putPhotos([coverUrl]).expect(403);
     expect((await ownerPhotos().expect(200)).body.data.photoUrls).toEqual(reversed);

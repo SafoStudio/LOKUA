@@ -21,7 +21,9 @@ properties:
   format: { type: string, enum: [OFFLINE, ONLINE] }
   primaryLocationId: { type: [string, 'null'], format: uuid }
   onlineUrl: { type: [string, 'null'] }
-  hideExactAddress: { type: boolean }
+  hideExactAddress:
+    type: boolean
+    description: Legacy venue privacy setting. Exact address access always follows the event participation rules.
   capacityLimit: { type: [integer, 'null'], minimum: 1, maximum: 2147483647 }
   participationMode: { type: string, enum: [FREE, REQUEST] }
   ageRestriction: { type: string, enum: [ALL, SIXTEEN_PLUS, EIGHTEEN_PLUS] }

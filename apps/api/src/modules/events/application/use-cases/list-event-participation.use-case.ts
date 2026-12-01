@@ -34,27 +34,32 @@ export class ListEventParticipationUseCase {
 
     const owner = event.organizerId === user.id;
     const admin = this.access.canAccessAdmin(user, 'ADMIN');
-    const now = this.clock();
     const applications = kind === 'APPLICATIONS';
+    if ((event.isHiddenByAdmin && !admin) || (applications && !owner)) {
+      throw new AppError('Event not found', 404);
+    }
+
+    const now = this.clock();
     let blockedUserIds: string[] = [];
-    if (applications) {
-      if (!owner) throw new AppError('Event not found', 404);
-    } else if (!admin) {
-      if (event.isHiddenByAdmin) throw new AppError('Event not found', 404);
-      if (!owner) {
-        const blockerIds = await this.blocks.listBlockerIds(user.id);
-        if (
-          blockerIds.includes(event.organizerId) ||
-          !this.access.canViewEvent(user, event.ageRestriction, now)
-        ) {
-          throw new AppError('Event not found', 404);
-        }
-        const ownParticipation = await this.events.findParticipation(eventId, user.id);
-        if (ownParticipation?.status !== 'APPROVED') {
-          throw new AppError('Participant access is required', 403);
-        }
-        blockedUserIds = await this.blocks.listRelatedUserIds(user.id);
+    if (applications || (owner && !admin)) {
+      if (!this.access.canPostEventContent(user)) {
+        throw new AppError('Event participation management is not allowed for this account', 403);
       }
+    } else if (!admin) {
+      const blockerIds = await this.blocks.listBlockerIds(user.id);
+      if (
+        blockerIds.includes(event.organizerId) ||
+        !this.access.canViewEvent(user, event.ageRestriction, now)
+      ) {
+        throw new AppError('Event not found', 404);
+      }
+      if (
+        !this.access.canJoinEvent(user, event.ageRestriction, now) ||
+        (await this.events.findParticipation(eventId, user.id))?.status !== 'APPROVED'
+      ) {
+        throw new AppError('Participant access is required', 403);
+      }
+      blockedUserIds = await this.blocks.listRelatedUserIds(user.id);
     }
 
     const rows = await this.events.listParticipations({

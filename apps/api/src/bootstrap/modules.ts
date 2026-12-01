@@ -49,6 +49,7 @@ export function createModules(dataSource: DataSource) {
   const moderationModule = createModerationModule({
     dataSource,
     users: usersModule.users,
+    authUsers: usersModule.authUsers,
     access: usersModule.access,
     blocks: usersModule.blocks,
     notifications: notificationsModule.publisher,

@@ -7,7 +7,7 @@
   get:
     tags: [Reviews]
     summary: List reviews for a completed event
-    description: Pinned reviews come first, then newest reviews. Event visibility and blocking rules apply.
+    description: Pinned reviews come first, then newest reviews. Event visibility and blocking rules apply. Only administrators can read reviews for moderation-hidden events.
     security: &publicReviewSecurity
       - {}
       - CookieAuth: []
@@ -58,7 +58,7 @@
     tags: [Reviews]
     summary: Review a completed event
     description: |
-      An approved participant with verified email and completed onboarding can submit one review
+      An approved participant who still meets the participation requirements can submit one review
       during the seven days after the event ends.
     security: &reviewWriteSecurity
       - CookieAuth: []

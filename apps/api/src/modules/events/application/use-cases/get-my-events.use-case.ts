@@ -20,6 +20,7 @@ export class GetMyEventsUseCase {
       ...query,
       userId: user.id,
       now,
+      includeHidden: this.access.canAccessAdmin(user, 'ADMIN'),
       blockedOrganizerIds: await this.blocks.listBlockerIds(user.id),
       ageRestrictions: restrictions.filter((restriction) =>
         this.access.canViewEvent(user, restriction, now)
