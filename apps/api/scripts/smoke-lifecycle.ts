@@ -33,7 +33,9 @@ async function checkTestStorage() {
       abortSignal: AbortSignal.timeout(5000)
     });
   } catch {
-    throw new Error('The local test bucket is unavailable. Run docker compose up -d minio minio-init.');
+    throw new Error(
+      'The local test bucket is unavailable. Run docker compose -f infra/docker/compose.yml up -d minio minio-init from the repository root.'
+    );
   } finally {
     client.destroy();
   }
