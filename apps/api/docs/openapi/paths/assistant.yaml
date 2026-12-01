@@ -36,7 +36,7 @@
                       type: object
                       properties:
                         title: { type: [string, 'null'] }
-                        description: { type: [string, 'null'] }
+                        description: { type: [string, 'null'], maxLength: 1000 }
                         categoryId: { type: [string, 'null'], format: uuid }
                         format: { enum: [OFFLINE, ONLINE, null] }
                         capacityLimit: { type: [integer, 'null'], minimum: 1 }
@@ -67,4 +67,4 @@
       '502':
         description: Invalid response from the model
       '503':
-        description: Model unavailable
+        description: Model unavailable or the generation concurrency limit is reached

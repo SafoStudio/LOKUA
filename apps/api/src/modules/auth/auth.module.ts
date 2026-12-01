@@ -363,6 +363,7 @@ export function createAuthModule({
         limitRestore: rateLimit('account-restore', 20, 15 * 60_000)
       }),
     sendNotificationEmail: emailService.sendNotificationEmail.bind(emailService),
+    rateLimit,
     router,
     access,
     requireAuth: middleware.requireAuth,
