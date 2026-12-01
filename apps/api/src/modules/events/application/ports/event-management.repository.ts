@@ -1,6 +1,6 @@
 import type { TransactionContext } from '../../../../common/index.js';
 import type { Location } from '../../../geolocation/index.js';
-import type { Event } from '../../domain/index.js';
+import type { Event } from '../../domain/models/event.js';
 import type { EventRepository } from './event.repository.js';
 
 export interface EventManagementRepository {

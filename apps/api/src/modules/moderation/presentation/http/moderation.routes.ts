@@ -1,8 +1,9 @@
 import { Router } from 'express';
 import type { Request, RequestHandler } from 'express';
+import type { UserRole } from '../../../users/index.js';
 import { z } from 'zod';
 import { AppError } from '../../../../common/index.js';
-import { validate } from '../../../../middlewares/index.js';
+import { validateRequest } from '../../../../middlewares/index.js';
 import type { ModerationUseCase } from '../../application/use-cases/moderation.use-case.js';
 import { moderationIdParams as idParams, moderationText } from './admin-users.schema.js';
 
@@ -57,81 +58,89 @@ function actor(req: Request) {
 
 export function createReportsRouter(requireAuth: RequestHandler, moderation: ModerationUseCase) {
   const router = Router();
-  router.post('/', requireAuth, validate({ body: reportInput }), async (req, res) => {
-    const report = await moderation.submit(actor(req), req.body as z.infer<typeof reportInput>);
-    res
-      .status(201)
-      .json({ data: { id: report.id, status: report.status, createdAt: report.createdAt } });
-  });
+  router.post(
+    '/',
+    requireAuth,
+    validateRequest({ body: reportInput }, async (req, res, { body }) => {
+      const report = await moderation.submit(actor(req), body);
+      res
+        .status(201)
+        .json({ data: { id: report.id, status: report.status, createdAt: report.createdAt } });
+    })
+  );
   return router;
 }
 
-export function createAdminModerationRouter(moderation: ModerationUseCase) {
+export function createAdminModerationRouter(
+  moderation: ModerationUseCase,
+  requireAuth: RequestHandler,
+  requireRole: (...roles: UserRole[]) => RequestHandler
+) {
   const router = Router();
+  router.use(requireAuth, requireRole('ADMIN'));
   router.use((_req, res, next) => {
     res.set('Cache-Control', 'private, no-store');
     next();
   });
-  router.get('/reports', validate({ query: reportPage }), async (req, res) => {
-    const query = req.query as unknown as z.infer<typeof reportPage>;
-    const { items, nextCursor } = await moderation.list(query.limit, query.status, query.cursor);
-    res.json({ data: items, pagination: { nextCursor, hasMore: nextCursor !== null } });
-  });
-  router.get('/reports/:id', validate({ params: idParams }), async (req, res) => {
-    const { id } = req.params as z.infer<typeof idParams>;
-    const result = await moderation.inspect(actor(req), id, req.ip ?? null);
-    res.json({ data: result });
-  });
+  router.get(
+    '/reports',
+    validateRequest({ query: reportPage }, async (req, res, { query }) => {
+      const { items, nextCursor } = await moderation.list(query.limit, query.status, query.cursor);
+      res.json({ data: items, pagination: { nextCursor, hasMore: nextCursor !== null } });
+    })
+  );
+  router.get(
+    '/reports/:id',
+    validateRequest({ params: idParams }, async (req, res, { params }) => {
+      const { id } = params;
+      const result = await moderation.inspect(actor(req), id, req.ip ?? null);
+      res.json({ data: result });
+    })
+  );
   router.patch(
     '/reports/:id',
-    validate({ params: idParams, body: transition }),
-    async (req, res) => {
-      const { id } = req.params as z.infer<typeof idParams>;
-      const input = req.body as z.infer<typeof transition>;
+    validateRequest({ params: idParams, body: transition }, async (req, res, { params, body }) => {
       const report = await moderation.transition(
         actor(req),
-        id,
-        input.status,
-        'notes' in input ? (input.notes ?? null) : null,
+        params.id,
+        body.status,
+        'notes' in body ? (body.notes ?? null) : null,
         req.ip ?? null
       );
       res.json({ data: report });
-    }
+    })
   );
   router.patch(
     '/content/:type/:id/visibility',
-    validate({ params: contentParams, body: visibility }),
-    async (req, res) => {
-      const { type, id } = req.params as z.infer<typeof contentParams>;
-      const input = req.body as z.infer<typeof visibility>;
-      const result = await moderation.visibility(
-        actor(req),
-        type,
-        id,
-        input.isHiddenByAdmin,
-        input.reason,
-        req.ip ?? null,
-        input.reportId
-      );
-      res.json({ data: result });
-    }
+    validateRequest(
+      { params: contentParams, body: visibility },
+      async (req, res, { params, body }) => {
+        const result = await moderation.visibility(
+          actor(req),
+          params.type,
+          params.id,
+          body.isHiddenByAdmin,
+          body.reason,
+          req.ip ?? null,
+          body.reportId
+        );
+        res.json({ data: result });
+      }
+    )
   );
   router.patch(
     '/users/:id/status',
-    validate({ params: idParams, body: account }),
-    async (req, res) => {
-      const { id } = req.params as z.infer<typeof idParams>;
-      const input = req.body as z.infer<typeof account>;
+    validateRequest({ params: idParams, body: account }, async (req, res, { params, body }) => {
       const result = await moderation.account(
         actor(req),
-        id,
-        input.status,
-        'blockedUntil' in input ? input.blockedUntil : null,
-        input.reason,
+        params.id,
+        body.status,
+        'blockedUntil' in body ? body.blockedUntil : null,
+        body.reason,
         req.ip ?? null
       );
       res.json({ data: result });
-    }
+    })
   );
   return router;
 }

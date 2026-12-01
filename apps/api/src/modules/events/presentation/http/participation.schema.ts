@@ -1,3 +1,4 @@
+import { EVENT_LIMITS } from '../../domain/event-limits.js';
 import { z } from 'zod';
 import { eventText } from './event-text.schema.js';
 
@@ -5,14 +6,14 @@ export const rejectApplicationBodySchema = z.strictObject({}).default({});
 
 export const participationBodySchema = z
   .object({
-    message: eventText(0, 300).optional()
+    message: eventText(0, EVENT_LIMITS.participationTextMaxLength).optional()
   })
   .strict()
   .default({});
 
 export const participationReasonSchema = z
   .object({
-    reason: eventText(0, 300).optional()
+    reason: eventText(0, EVENT_LIMITS.participationTextMaxLength).optional()
   })
   .strict()
   .default({});

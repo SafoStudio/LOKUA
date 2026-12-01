@@ -1,8 +1,10 @@
+import { EventParticipationRepositoryAdapter } from '../../src/modules/events/infrastructure/persistence/adapters/event-participation.repository.adapter.js';
+import { EventManagementRepositoryAdapter } from '../../src/modules/events/infrastructure/persistence/adapters/event-management.repository.adapter.js';
 import { randomUUID } from 'node:crypto';
 import express from 'express';
 import type { RequestHandler } from 'express';
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AppError, TypeOrmUnitOfWork } from '../../src/common/index.js';
 import { errorHandler } from '../../src/middlewares/index.js';
 import { createDictionariesModule } from '../../src/modules/dictionaries/index.js';
@@ -67,15 +69,14 @@ import {
 } from '../../src/modules/events/presentation/http/event.view.js';
 import { ListEventParticipationUseCase } from '../../src/modules/events/application/use-cases/list-event-participation.use-case.js';
 import { toOwnParticipationView } from '../../src/modules/events/presentation/http/participation.view.js';
-import { ManageParticipationUseCase } from '../../src/modules/events/application/use-cases/manage-participation.use-case.js';
-import { ManageEventUseCase } from '../../src/modules/events/application/use-cases/manage-event.use-case.js';
+import { EventParticipationService } from '../../src/modules/events/application/services/event-participation.service.js';
+import { EventManagementService } from '../../src/modules/events/application/services/event-management.service.js';
 import { AdvanceEventLifecycleUseCase } from '../../src/modules/events/application/use-cases/advance-event-lifecycle.use-case.js';
 import type { CreateEventData } from '../../src/modules/events/application/index.js';
 import {
   DiscussionCommentEntity,
   DiscussionCommentQuotaEntity,
   EventEntity,
-  EventRepositoryAdapter,
   EventReviewEntity
 } from '../../src/modules/events/infrastructure/index.js';
 import { EventLifecycleRepositoryAdapter } from '../../src/modules/events/infrastructure/persistence/adapters/event-lifecycle.repository.adapter.js';
@@ -96,8 +97,8 @@ describe('event management and feed with PostgreSQL', () => {
   const interestIds: string[] = [];
 
   let listParticipation: ListEventParticipationUseCase;
-  let manageParticipation: ManageParticipationUseCase;
-  let manageEvent: ManageEventUseCase;
+  let manageParticipation: EventParticipationService;
+  let manageEvent: EventManagementService;
   let categoryId: string;
   const userIds: string[] = [];
 
@@ -106,14 +107,14 @@ describe('event management and feed with PostgreSQL', () => {
     const { categories, cities, countries } = createDictionariesModule({ dataSource });
     const users = createUsersModule({ dataSource });
     listParticipation = new ListEventParticipationUseCase(
-      new EventRepositoryAdapter(dataSource.getRepository(EventEntity)),
+      new EventParticipationRepositoryAdapter(dataSource.getRepository(EventEntity)),
       users.access,
       users.blocks,
       users.profiles,
       () => now
     );
-    manageParticipation = new ManageParticipationUseCase(
-      new EventRepositoryAdapter(dataSource.getRepository(EventEntity)),
+    manageParticipation = new EventParticipationService(
+      new EventParticipationRepositoryAdapter(dataSource.getRepository(EventEntity)),
       new TypeOrmUnitOfWork(dataSource),
       users.authUsers,
       users.access,
@@ -141,8 +142,8 @@ describe('event management and feed with PostgreSQL', () => {
       () => now
     );
     categoryId = (await categories.listActive())[0].id;
-    manageEvent = new ManageEventUseCase(
-      new EventRepositoryAdapter(dataSource.getRepository(EventEntity)),
+    manageEvent = new EventManagementService(
+      new EventManagementRepositoryAdapter(dataSource.getRepository(EventEntity)),
       new TypeOrmUnitOfWork(dataSource),
       new AccessService(),
       createUsersModule({ dataSource }).authUsers,
@@ -225,7 +226,8 @@ describe('event management and feed with PostgreSQL', () => {
   function createEventsTestContext(
     testUsers: AuthUser[],
     sendEmail?: CreateNotificationsModuleDependencies['sendEmail'],
-    images?: ImageOwnership
+    images?: ImageOwnership,
+    clock?: () => Date
   ) {
     const viewers = new Map<string, AuthUser>(testUsers.map((user) => [user.id, user]));
     const optionalAuth: RequestHandler = (req, _res, next) => {
@@ -275,6 +277,7 @@ describe('event management and feed with PostgreSQL', () => {
         }
     });
     const events = createEventsModule({
+      clock,
       dataSource,
       access: users.access,
       authUsers: users.authUsers,
@@ -1483,6 +1486,17 @@ describe('event management and feed with PostgreSQL', () => {
 
     const first = (await manageParticipation.join(applicant, event.id, 'First')).participation;
     await manageParticipation.cancel(applicant, event.id);
+    const api = createEventsTestContext(
+      [owner, applicant, rejectedApplicant],
+      undefined,
+      undefined,
+      () => now
+    ).api;
+    const cancelledDetail = await api
+      .get(`/events/${event.id}`)
+      .set('X-Test-User', applicant.id)
+      .expect(200);
+    expect(cancelledDetail.body.data.actions).toMatchObject({ canApply: true, canJoin: false });
     const second = (await manageParticipation.join(applicant, event.id, 'Updated')).participation;
     expect(second).toMatchObject({
       id: first.id,
@@ -1492,12 +1506,109 @@ describe('event management and feed with PostgreSQL', () => {
 
     const rejected = (await manageParticipation.join(rejectedApplicant, event.id)).participation;
     await manageParticipation.decide(owner, event.id, rejected.id, 'REJECTED');
+    const rejectedDetail = await api
+      .get(`/events/${event.id}`)
+      .set('X-Test-User', rejectedApplicant.id)
+      .expect(200);
+    expect(rejectedDetail.body.data.actions).toMatchObject({ canApply: false, canJoin: false });
     await expect(manageParticipation.join(rejectedApplicant, event.id)).rejects.toMatchObject({
       statusCode: 409
     });
     expect(
       await dataSource.getRepository(EventParticipationEntity).countBy({ eventId: event.id })
     ).toBe(2);
+  });
+
+  it.each(['FREE', 'REQUEST'] as const)(
+    'keeps detail action flags consistent with %s participation transitions',
+    async (mode) => {
+      const owner = await createUser();
+      const viewer = await createUser();
+      const event = await publishForFeed(owner, { participationMode: mode, capacityLimit: 3 });
+      const api = createEventsTestContext([owner, viewer], undefined, undefined, () => now).api;
+      for (const status of [
+        null,
+        'CANCELLED_BY_USER',
+        'REJECTED',
+        'REMOVED_BY_ORGANIZER',
+        'NOT_CONSIDERED',
+        'PENDING',
+        'APPROVED'
+      ] as const) {
+        const repo = dataSource.getRepository(EventParticipationEntity);
+        await repo.delete({ eventId: event.id, userId: viewer.id });
+        if (status)
+          await repo.save({ eventId: event.id, userId: viewer.id, status, entryMode: mode });
+        const res = await api.get(`/events/${event.id}`).set('X-Test-User', viewer.id).expect(200);
+        const canStart = status === null || status === 'CANCELLED_BY_USER';
+        expect(res.body.data.actions).toMatchObject({
+          canJoin: canStart && mode === 'FREE',
+          canApply: canStart && mode === 'REQUEST'
+        });
+        if (canStart || status === 'PENDING' || status === 'APPROVED') {
+          await expect(manageParticipation.join(viewer, event.id)).resolves.toHaveProperty(
+            'participation'
+          );
+        } else {
+          await expect(manageParticipation.join(viewer, event.id)).rejects.toMatchObject({
+            statusCode: 409
+          });
+        }
+      }
+    }
+  );
+
+  it('uses one profile query for participant lists, detail previews, discussion authors and review authors', async () => {
+    const owner = await createUser();
+    const first = await createUser();
+    const second = await createUser();
+    const event = await publishForFeed(owner, {});
+    await manageParticipation.join(first, event.id);
+    await manageParticipation.join(second, event.id);
+    await dataSource.getRepository(DiscussionCommentEntity).save([
+      { eventId: event.id, authorId: first.id, text: 'First' },
+      { eventId: event.id, authorId: second.id, text: 'Second' },
+      { eventId: event.id, authorId: first.id, text: 'Again' }
+    ]);
+    const api = createEventsTestContext(
+      [owner, first, second],
+      undefined,
+      undefined,
+      () => now
+    ).api;
+    const query = vi.spyOn(dataSource.manager, 'query');
+    try {
+      for (const path of [
+        `/events/${event.id}`,
+        `/events/${event.id}/participants`,
+        `/events/${event.id}/comments`
+      ]) {
+        query.mockClear();
+        const response = await api.get(path).set('X-Test-User', first.id).expect(200);
+        expect(query.mock.calls.filter(([sql]) => sql.includes('photo.urls'))).toHaveLength(1);
+        for (const user of [owner, first, second])
+          expect(JSON.stringify(response.body)).not.toContain(user.email);
+      }
+      await dataSource.getRepository(EventEntity).update(event.id, {
+        status: 'COMPLETED',
+        firstStartsAt: new Date(now.getTime() - 7200_000),
+        firstEndsAt: new Date(now.getTime() - 3600_000)
+      });
+      await dataSource.getRepository(EventReviewEntity).save([
+        { eventId: event.id, authorId: first.id, rating: 4, text: 'First' },
+        { eventId: event.id, authorId: second.id, rating: 5, text: 'Second' }
+      ]);
+      query.mockClear();
+      const response = await api
+        .get(`/events/${event.id}/reviews`)
+        .set('X-Test-User', first.id)
+        .expect(200);
+      expect(query.mock.calls.filter(([sql]) => sql.includes('photo.urls'))).toHaveLength(1);
+      for (const user of [owner, first, second])
+        expect(JSON.stringify(response.body)).not.toContain(user.email);
+    } finally {
+      query.mockRestore();
+    }
   });
 
   it('rejects participation writes authorized before the session was revoked', async () => {
@@ -1808,7 +1919,9 @@ describe('event management and feed with PostgreSQL', () => {
     const cutoff = new Date('2026-11-26T14:00:00Z');
     const unitOfWork = new TypeOrmUnitOfWork(dataSource);
     const repository = new EventLifecycleRepositoryAdapter();
-    const eventRepository = new EventRepositoryAdapter(dataSource.getRepository(EventEntity));
+    const eventRepository = new EventParticipationRepositoryAdapter(
+      dataSource.getRepository(EventEntity)
+    );
     const lifecycle = new AdvanceEventLifecycleUseCase(repository, unitOfWork, () => cutoff);
     const events = dataSource.getRepository(EventEntity);
     const occurrences = dataSource.getRepository(EventOccurrenceEntity);

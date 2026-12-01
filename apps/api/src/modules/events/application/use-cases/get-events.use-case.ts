@@ -6,7 +6,6 @@ import type {
   UserBlockProvider,
   UserProfileProvider
 } from '../../../users/index.js';
-import type { AgeRestriction } from '../../domain/index.js';
 import type { EventFeedRepository } from '../ports/event.repository.js';
 import type { GetEventsQuery } from '../types/get-events-query.js';
 
@@ -40,7 +39,6 @@ export class GetEventsUseCase {
     ]);
     const city = await this.resolveCity(query.cityId, profile?.cityId);
     const now = this.clock();
-    const restrictions: AgeRestriction[] = ['ALL', 'SIXTEEN_PLUS', 'EIGHTEEN_PLUS'];
     return this.eventRepository.findPublished({
       ...query,
       cityId: query.bounds && !query.cityId ? undefined : city.id,
@@ -48,9 +46,7 @@ export class GetEventsUseCase {
       interestIds: query.byInterests ? (profile?.interestIds ?? []) : undefined,
       now,
       blockedOrganizerIds,
-      ageRestrictions: restrictions.filter((restriction) =>
-        this.access.canViewEvent(user, restriction, now)
-      )
+      ageRestrictions: this.access.visibleEventAgeRestrictions(user, now)
     });
   }
 

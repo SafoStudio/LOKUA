@@ -2,6 +2,7 @@ import type { Repository, SelectQueryBuilder } from 'typeorm';
 import { AppError } from '../../../../../common/index.js';
 import type {
   EventFeedRepository,
+  EventRepository,
   FindPublishedEventsQuery,
   FindPublishedEventsResult
 } from '../../../application/ports/event.repository.js';
@@ -26,7 +27,9 @@ const feedDistance = `ST_Distance(
   CAST(ST_SetSRID(ST_MakePoint(:originLongitude, :originLatitude), 4326) AS geography)
 )`;
 
-export class EventFeedRepositoryAdapter implements EventFeedRepository {
+export class EventFeedRepositoryAdapter
+  implements EventFeedRepository, Pick<EventRepository, 'findOrganizerHistory'>
+{
   constructor(private readonly repository: Repository<EventEntity>) {}
 
   async findPublished(query: FindPublishedEventsQuery): Promise<FindPublishedEventsResult> {
@@ -123,15 +126,16 @@ export class EventFeedRepositoryAdapter implements EventFeedRepository {
     if (query.to) builder.andWhere('event.first_starts_at < :to', { to: query.to });
     if (query.period) this.applyFeedPeriod(builder, query);
     if (query.search) {
+      const searchPattern = `%${query.search.replace(/[\\%_]/g, (character) => `\\${character}`)}%`;
       builder.andWhere(
         `(
-          strpos(lower(event.title), lower(:search)) > 0 OR
-          strpos(lower(event.description), lower(:search)) > 0 OR EXISTS (
+          event.title ILIKE :searchPattern OR
+          event.description ILIKE :searchPattern OR EXISTS (
             SELECT 1 FROM event_tags link JOIN tags tag ON tag.id = link.tag_id
-            WHERE link.event_id = event.id AND strpos(lower(tag.name), lower(:search)) > 0
+            WHERE link.event_id = event.id AND tag.name ILIKE :searchPattern
           )
         )`,
-        { search: query.search }
+        { searchPattern }
       );
     }
     if (cursor && !query.origin) {
@@ -255,5 +259,35 @@ export class EventFeedRepositoryAdapter implements EventFeedRepository {
         dayOffset: offset
       });
     }
+  }
+
+  async findOrganizerHistory(query: Parameters<EventRepository['findOrganizerHistory']>[0]) {
+    const { organizerId, ageRestrictions, limit, cursor } = query;
+    if (ageRestrictions?.length === 0) return { items: [], nextCursor: null };
+
+    const builder = this.repository
+      .createQueryBuilder('event')
+      .where('event.organizer_id = :organizerId', { organizerId })
+      .andWhere("event.status = 'COMPLETED' AND event.first_ends_at IS NOT NULL")
+      .andWhere('event.is_hidden_by_admin = false');
+    if (ageRestrictions) {
+      builder.andWhere('event.age_restriction IN (:...ageRestrictions)', { ageRestrictions });
+    }
+    if (cursor) {
+      const anchor = this.repository
+        .createQueryBuilder('anchor')
+        .select('anchor.first_ends_at, anchor.id')
+        .where('anchor.id = :cursor AND anchor.organizer_id = :organizerId')
+        .andWhere("anchor.status = 'COMPLETED' AND anchor.is_hidden_by_admin = false");
+      if (ageRestrictions) anchor.andWhere('anchor.age_restriction IN (:...ageRestrictions)');
+      builder.andWhere(`(event.first_ends_at, event.id) < (${anchor.getQuery()})`, { cursor });
+    }
+    const rows = await builder
+      .orderBy('event.first_ends_at', 'DESC')
+      .addOrderBy('event.id', 'DESC')
+      .limit(limit + 1)
+      .getMany();
+    const items = rows.slice(0, limit).map((row) => toEvent(row));
+    return { items, nextCursor: rows.length > limit ? (items.at(-1)?.id ?? null) : null };
   }
 }

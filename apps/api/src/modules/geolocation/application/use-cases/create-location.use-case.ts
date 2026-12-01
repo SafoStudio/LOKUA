@@ -1,13 +1,11 @@
 import type { LocationRepository } from '../ports/location.repository.js';
-import type { Location } from '../../domain/index.js';
+import type { Location } from '../../domain/models/location.js';
 import type { CityProvider, CountryProvider } from '../../../dictionaries/index.js';
 import type { UserProvider } from '../../../users/index.js';
-import {
-  isValidCoordinates,
-  obfuscateCoordinates,
-  InvalidCoordinatesError,
-  LocationValidationError
-} from '../../domain/index.js';
+import { isValidCoordinates } from '../../domain/utils/coordinates.js';
+import { obfuscateCoordinates } from '../../domain/utils/coordinates.js';
+import { InvalidCoordinatesError } from '../../domain/errors.js';
+import { LocationValidationError } from '../../domain/errors.js';
 
 export interface CreateLocationUseCaseInput {
   name: string;

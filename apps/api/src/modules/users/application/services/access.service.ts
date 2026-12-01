@@ -5,8 +5,13 @@ import { hasActiveCompletedProfile } from '../../domain/utils/profile-access.js'
 import type { AgeRestriction } from '../../../../common/index.js';
 
 const minimumAge: Record<AgeRestriction, number> = { ALL: 14, SIXTEEN_PLUS: 16, EIGHTEEN_PLUS: 18 };
+const eventAgeRestrictions: AgeRestriction[] = ['ALL', 'SIXTEEN_PLUS', 'EIGHTEEN_PLUS'];
 
 export class AccessService {
+  visibleEventAgeRestrictions(user: AuthUser | null, now: Date): AgeRestriction[] {
+    return eventAgeRestrictions.filter((restriction) => this.canViewEvent(user, restriction, now));
+  }
+
   canPostEventContent(user: AuthUser): boolean {
     return user.role === 'USER' && hasActiveCompletedProfile(user);
   }

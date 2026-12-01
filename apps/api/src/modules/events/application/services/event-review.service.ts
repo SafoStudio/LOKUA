@@ -1,3 +1,6 @@
+import { EVENT_LIMITS } from '../../domain/event-limits.js';
+import { isReviewWindowOpen } from '../../domain/rules/event-review.rules.js';
+import { findCurrentAccountForUpdate } from '../../../users/index.js';
 import { AppError } from '../../../../common/index.js';
 import { calculateAge } from '../../../users/index.js';
 import type { TransactionContext, UnitOfWork } from '../../../../common/index.js';
@@ -8,7 +11,7 @@ import type {
   UserBlockProvider,
   UserProfileProvider
 } from '../../../users/index.js';
-import type { AgeRestriction, Event } from '../../domain/index.js';
+import type { Event } from '../../domain/models/event.js';
 import type { EventReview } from '../../domain/models/event-review.js';
 import type { EventManagementRepository } from '../ports/event-management.repository.js';
 import type { EventRepository } from '../ports/event.repository.js';
@@ -22,20 +25,13 @@ import type {
   ReviewPageQuery
 } from '../ports/event-review.repository.js';
 
-const reviewWindowMs = 7 * 24 * 60 * 60 * 1000;
-const pinLimit = 3;
 const previewLimit = 3;
-const reviewAgeRestrictions: AgeRestriction[] = ['ALL', 'SIXTEEN_PLUS', 'EIGHTEEN_PLUS'];
 
-export class EventReviewsUseCase {
+export class EventReviewService {
   constructor(
-    private readonly events: Pick<EventParticipationRepository, 'findEvent'> &
-      Pick<EventRepository, 'findOrganizerHistory'> & {
-        inTransaction(
-          tx: TransactionContext
-        ): Pick<EventParticipationRepository, 'lockEvent' | 'findParticipation'> &
-          Pick<EventManagementRepository, 'lockOrganizer'>;
-      },
+    private readonly events: Pick<EventParticipationRepository, 'findEvent' | 'inTransaction'>,
+    private readonly history: Pick<EventRepository, 'findOrganizerHistory'>,
+    private readonly management: Pick<EventManagementRepository, 'inTransaction'>,
     private readonly reviews: EventReviewRepository,
     private readonly unitOfWork: UnitOfWork,
     private readonly access: AccessService,
@@ -75,7 +71,7 @@ export class EventReviewsUseCase {
   async canReview(event: Event, authorId: string, now: Date): Promise<boolean> {
     return (
       event.organizerId !== authorId &&
-      this.isReviewWindowOpen(event, now) &&
+      isReviewWindowOpen(event, now) &&
       !(await this.reviews.findByAuthor(event.id, authorId))
     );
   }
@@ -98,7 +94,7 @@ export class EventReviewsUseCase {
     const [rating, reviews, history] = await Promise.all([
       this.rating(organizerId),
       this.page({ ...filters, limit: previewLimit }),
-      this.events.findOrganizerHistory({
+      this.history.findOrganizerHistory({
         organizerId,
         ageRestrictions: filters.ageRestrictions,
         limit: previewLimit
@@ -110,7 +106,7 @@ export class EventReviewsUseCase {
 
   async listOrganizerHistory(organizerId: string, user: AuthUser | null, query: ReviewPageQuery) {
     const { filters } = await this.profileContext(organizerId, user);
-    return this.events.findOrganizerHistory({
+    return this.history.findOrganizerHistory({
       ...query,
       organizerId,
       ageRestrictions: filters.ageRestrictions
@@ -178,10 +174,10 @@ export class EventReviewsUseCase {
 
   async pin(user: AuthUser, eventId: string, reviewId: string, isPinned: boolean) {
     const review = await this.unitOfWork.run(async (tx) => {
-      await this.events.inTransaction(tx).lockOrganizer(user.id);
+      await this.management.inTransaction(tx).lockOrganizer(user.id);
       const { reviews, current } = await this.lockOwnedReview(user, eventId, reviewId, tx);
       if (current.isPinned === isPinned) return current;
-      if (isPinned && (await reviews.countPinned(user.id)) >= pinLimit) {
+      if (isPinned && (await reviews.countPinned(user.id)) >= EVENT_LIMITS.pinnedReviews) {
         throw new AppError('The organizer can pin at most three reviews', 409);
       }
       return reviews.save({ ...current, isPinned });
@@ -192,17 +188,11 @@ export class EventReviewsUseCase {
   private async page(query: ReviewListQuery) {
     const rows = await this.reviews.list({ ...query, limit: query.limit + 1 });
     const page = rows.slice(0, query.limit);
-    const authors = new Map<string, ReturnType<EventReviewsUseCase['author']>>();
-    const items = await Promise.all(
-      page.map(async (review) => {
-        let author = authors.get(review.authorId);
-        if (!author) {
-          author = this.author(review.authorId);
-          authors.set(review.authorId, author);
-        }
-        return { review, author: await author };
-      })
-    );
+    const profiles = await this.profiles.findByUserIds(page.map(({ authorId }) => authorId));
+    const items = page.map((review) => ({
+      review,
+      author: eventPerson(review.authorId, profiles.get(review.authorId) ?? null)
+    }));
     return {
       items,
       nextCursor: rows.length > query.limit ? (page.at(-1)?.id ?? null) : null
@@ -223,9 +213,7 @@ export class EventReviewsUseCase {
   private visibleAgeRestrictions(organizerId: string, user: AuthUser | null, now: Date) {
     return user?.id === organizerId || (user && this.access.canAccessAdmin(user, 'ADMIN'))
       ? undefined
-      : reviewAgeRestrictions.filter((restriction) =>
-          this.access.canViewEvent(user, restriction, now)
-        );
+      : this.access.visibleEventAgeRestrictions(user, now);
   }
 
   private async reviewContext(user: AuthUser, eventId: string, tx: TransactionContext) {
@@ -244,8 +232,7 @@ export class EventReviewsUseCase {
         403
       );
     }
-    if (!this.isReviewWindowOpen(event, now))
-      throw new AppError('The review period is closed', 409);
+    if (!isReviewWindowOpen(event, now)) throw new AppError('The review period is closed', 409);
     return { event, reviews: this.reviews.inTransaction(tx) };
   }
 
@@ -266,23 +253,9 @@ export class EventReviewsUseCase {
     }
   }
 
-  private isReviewWindowOpen(event: Event, now: Date): boolean {
-    const endsAt = event.firstEndsAt?.getTime();
-    return (
-      event.status === 'COMPLETED' &&
-      endsAt !== undefined &&
-      now.getTime() >= endsAt &&
-      now.getTime() < endsAt + reviewWindowMs
-    );
-  }
-
   private async lockReviewAccount(user: AuthUser, tx: TransactionContext): Promise<AuthUser> {
-    const account = await this.users.findById(user.id, tx, true);
-    if (
-      !account ||
-      account.sessionVersion !== user.sessionVersion ||
-      !this.access.canPostEventContent(account)
-    ) {
+    const account = await findCurrentAccountForUpdate(this.users, user, tx);
+    if (!account || !this.access.canPostEventContent(account)) {
       throw new AppError('The account is not eligible to manage reviews', 403);
     }
     return account;

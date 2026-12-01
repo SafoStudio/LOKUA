@@ -6,6 +6,40 @@ import type {
 } from '../../../../src/modules/geolocation/application/index.js';
 
 describe('GeocodeAddressUseCase', () => {
+  it.each([-1, 0, 1])(
+    'checks cache expiry against the injected clock (offset %i ms)',
+    async (offset) => {
+      const now = new Date('2030-01-01T00:00:00Z');
+      const provider: GeocodingProvider = {
+        providerName: 'test-provider',
+        geocode: vi.fn().mockResolvedValue(null)
+      };
+      const cache: GeocodingCacheRepository = {
+        findByQueryHash: vi.fn().mockResolvedValue({
+          expiresAt: new Date(now.getTime() + offset),
+          formattedAddress: 'Cached address',
+          coordinates: { latitude: 50, longitude: 30 }
+        }),
+        save: vi.fn(),
+        deleteExpired: vi.fn()
+      };
+      const useCase = new GeocodeAddressUseCase(
+        provider,
+        cache,
+        { cacheTtlSeconds: 86400 },
+        () => now
+      );
+      const result = await useCase.execute({ address: 'Address' });
+      if (offset > 0) {
+        expect(result?.formattedAddress).toBe('Cached address');
+        expect(provider.geocode).not.toHaveBeenCalled();
+      } else {
+        expect(result).toBeNull();
+        expect(provider.geocode).toHaveBeenCalledOnce();
+      }
+    }
+  );
+
   it('should return cached geocoding result without calling provider if valid cache exists', async () => {
     const mockProvider: GeocodingProvider = {
       providerName: 'test-provider',
