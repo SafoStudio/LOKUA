@@ -112,7 +112,7 @@
             minProperties: 1
             additionalProperties: false
             properties:
-              name: { type: string, minLength: 1, maxLength: 100 }
+              name: { type: string, minLength: 2, maxLength: 50 }
               cityId: { type: string, format: uuid }
               interestIds:
                 type: array

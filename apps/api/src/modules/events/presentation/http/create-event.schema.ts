@@ -12,13 +12,13 @@ const optionalNullableUrl = z
 
 export const createEventSchema = z
   .object({
-    title: eventText(3, 100),
+    title: eventText(5, 100),
     categoryId: z.uuid(),
     tags: z
       .array(eventText(1, 30).transform((value) => value.toLowerCase()))
       .max(10)
       .optional(),
-    description: eventText(1, 10_000),
+    description: eventText(1, 3000),
 
     coverUrl: optionalNullableUrl,
     mediaUrls: z.array(z.url()).max(5).optional(),

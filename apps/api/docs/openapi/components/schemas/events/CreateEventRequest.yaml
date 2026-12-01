@@ -2,14 +2,14 @@ type: object
 additionalProperties: false
 required: [title, categoryId, description, format, participationMode, ageRestriction, isFree]
 properties:
-  title: { type: string, minLength: 3, maxLength: 100 }
+  title: { type: string, minLength: 5, maxLength: 100 }
   categoryId: { type: string, format: uuid }
   tags:
     type: array
     maxItems: 10
     items: { type: string, minLength: 1, maxLength: 30 }
     description: Tags are trimmed, lowercased, and deduplicated.
-  description: { type: string, minLength: 1, maxLength: 10000 }
+  description: { type: string, minLength: 1, maxLength: 3000 }
   coverUrl:
     type: [string, 'null']
     description: URL from an EVENT image upload by the current user.

@@ -8,6 +8,6 @@ properties:
     example: user@example.com
   name:
     type: string
-    minLength: 1
-    maxLength: 100
+    minLength: 2
+    maxLength: 50
     example: John Doe

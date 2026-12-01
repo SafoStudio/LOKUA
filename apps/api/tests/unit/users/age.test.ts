@@ -37,4 +37,13 @@ describe('calculateAge', () => {
     it('accepts string birthDate (Postgres date column returns string)', () => {
         expect(calculateAge('1995-06-15' as unknown as Date, NOW)).toBe(30);
     });
+
+    it('uses the current calendar date in Europe/Kyiv', () => {
+        expect(
+            calculateAge(new Date('2012-06-15T00:00:00.000Z'), new Date('2026-06-14T21:30:00.000Z'))
+        ).toBe(14);
+        expect(
+            calculateAge(new Date('2012-06-16T00:00:00.000Z'), new Date('2026-06-15T21:30:00.000Z'))
+        ).toBe(14);
+    });
 });

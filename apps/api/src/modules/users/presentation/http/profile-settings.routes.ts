@@ -9,7 +9,7 @@ import { createPrivateUsersRouter, requireCurrentUserId } from './private-users-
 
 const settingsBody = z
   .strictObject({
-    name: z.string().trim().min(1).max(100).optional(),
+    name: z.string().trim().min(2).max(50).optional(),
     cityId: z
       .uuid()
       .transform((id) => id.toLowerCase())

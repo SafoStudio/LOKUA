@@ -10,7 +10,7 @@ export const dateOfBirthSchema = z.object({
 });
 
 export const profileSchema = z.object({
-  name: z.string().trim().min(1).max(100),
+  name: z.string().trim().min(2).max(50),
   mainPhotoUrl: z.url().max(2048)
 });
 
