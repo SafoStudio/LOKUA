@@ -1,3 +1,4 @@
+import { EVENT_LIMITS } from '../../domain/event-limits.js';
 import { z } from 'zod';
 import { eventText } from './event-text.schema.js';
 
@@ -57,7 +58,10 @@ export const getEventsMapQuerySchema = feedFilters
   })
   .refine(
     ({ minLat, minLng, maxLat, maxLng }) =>
-      minLat < maxLat && minLng < maxLng && maxLat - minLat <= 5 && maxLng - minLng <= 5,
+      minLat < maxLat &&
+      minLng < maxLng &&
+      maxLat - minLat <= EVENT_LIMITS.mapSpanDegrees &&
+      maxLng - minLng <= EVENT_LIMITS.mapSpanDegrees,
     { message: 'Map bounds must be ordered and span no more than five degrees per axis' }
   )
   .transform(({ minLat, minLng, maxLat, maxLng, ...filters }) => ({

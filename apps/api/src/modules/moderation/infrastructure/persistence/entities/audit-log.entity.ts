@@ -9,6 +9,8 @@ import {
 } from 'typeorm';
 
 @Entity({ name: 'audit_logs' })
+@Index('idx_audit_before_image_key', { synchronize: false })
+@Index('idx_audit_after_image_key', { synchronize: false })
 export class AuditLogEntity {
   @PrimaryGeneratedColumn('uuid')
   id!: string;

@@ -17,3 +17,4 @@ export type { UserOnboardingProvider } from './application/index.js';
 
 export type { UserProfile, UserProfileProvider } from './application/index.js';
 export type { UserBlockProvider } from './application/ports/user-block.provider.js';
+export { findCurrentAccountForUpdate } from './application/services/current-account.js';

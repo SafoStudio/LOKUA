@@ -7,7 +7,7 @@ import { clearAuthCookies } from './cookies.js';
 import type { AccountRecoveryLinkProvider } from '../../application/index.js';
 
 export interface AccountDeletion {
-  request(userId: string): Promise<Date>;
+  request(userId: string, sessionVersion: string | null): Promise<Date>;
   restore(userId: string, requestedAt: Date): Promise<void>;
 }
 
@@ -30,7 +30,7 @@ export function createAccountDeletionRouter(
   router.post('/account/deletion-code', requireAuth, proof.limitCode, proof.requestCode);
   router.delete('/account', requireAuth, proof.limitProof, proof.authorize, async (req, res) => {
     if (!req.user) throw new AppError('Потрібна авторизація', 401);
-    const recoverUntil = await accounts.request(req.user.id);
+    const recoverUntil = await accounts.request(req.user.id, req.user.sessionVersion ?? null);
     clearAuthCookies(res);
     res.set('Cache-Control', 'no-store').status(202).json({ data: { recoverUntil } });
   });

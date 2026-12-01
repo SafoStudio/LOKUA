@@ -1,18 +1,22 @@
+import { MyEventsRepositoryAdapter } from './infrastructure/persistence/adapters/my-events.repository.adapter.js';
+import { EventParticipationRepositoryAdapter } from './infrastructure/persistence/adapters/event-participation.repository.adapter.js';
+import { EventManagementRepositoryAdapter } from './infrastructure/persistence/adapters/event-management.repository.adapter.js';
 import type { DataSource } from 'typeorm';
 import type { RequestHandler } from 'express';
+import type { RequestRateLimitFactory } from '../../middlewares/request-rate-limit.js';
 import { TypeOrmUnitOfWork } from '../../common/index.js';
 import type { TransactionContext } from '../../common/index.js';
 import type { CategoryProvider, CityProvider } from '../dictionaries/index.js';
 import type { LocationProvider } from '../geolocation/index.js';
 import type { NotificationPublisher } from '../notifications/index.js';
 import type { ImageOwnership } from '../storage/index.js';
-import { ManageEventUseCase } from './application/use-cases/manage-event.use-case.js';
-import { ManageParticipationUseCase } from './application/use-cases/manage-participation.use-case.js';
+import { EventManagementService } from './application/services/event-management.service.js';
+import { EventParticipationService } from './application/services/event-participation.service.js';
 import { ListEventParticipationUseCase } from './application/use-cases/list-event-participation.use-case.js';
 import { GetMyEventsUseCase } from './application/use-cases/get-my-events.use-case.js';
 import { AdvanceEventLifecycleUseCase } from './application/use-cases/advance-event-lifecycle.use-case.js';
-import { EventDiscussionUseCase } from './application/use-cases/event-discussion.use-case.js';
-import { EventReviewsUseCase } from './application/use-cases/event-reviews.use-case.js';
+import { EventDiscussionService } from './application/services/event-discussion.service.js';
+import { EventReviewService } from './application/services/event-review.service.js';
 import { startEventLifecycleWorker } from './infrastructure/event-lifecycle.worker.js';
 import { EventLifecycleRepositoryAdapter } from './infrastructure/persistence/adapters/event-lifecycle.repository.adapter.js';
 import { DiscussionCommentRepositoryAdapter } from './infrastructure/persistence/adapters/discussion-comment.repository.adapter.js';
@@ -24,13 +28,11 @@ import type {
   UserBlockProvider,
   UserProfileProvider
 } from '../users/index.js';
-import {
-  DiscussionCommentEntity,
-  EventEntity,
-  EventRepositoryAdapter,
-  EventReviewEntity
-} from './infrastructure/index.js';
-import { GetEventsUseCase, GetEventByIdUseCase } from './application/index.js';
+import { DiscussionCommentEntity } from './infrastructure/persistence/entities/discussion-comment.entity.js';
+import { EventEntity } from './infrastructure/persistence/entities/event.entity.js';
+import { EventReviewEntity } from './infrastructure/persistence/entities/event-review.entity.js';
+import { GetEventsUseCase } from './application/use-cases/get-events.use-case.js';
+import { GetEventByIdUseCase } from './application/use-cases/get-event-by-id.use-case.js';
 import { createEventsController } from './presentation/http/events.controller.js';
 import { createDiscussionController } from './presentation/http/discussion.controller.js';
 import { createEventReviewController } from './presentation/http/event-review.controller.js';
@@ -38,6 +40,7 @@ import { createEventsRouter } from './presentation/http/events.routes.js';
 import { createOrganizerProfilesRouter } from './presentation/http/organizer-profiles.routes.js';
 
 export interface CreateEventsModuleDependencies {
+  clock?: () => Date;
   dataSource: DataSource;
   access: AccessService;
   cities: CityProvider;
@@ -50,9 +53,11 @@ export interface CreateEventsModuleDependencies {
   requireAuth: RequestHandler;
   notifications?: NotificationPublisher;
   images?: ImageOwnership;
+  rateLimit?: RequestRateLimitFactory;
 }
 
 export function createEventsModule({
+  clock = () => new Date(),
   dataSource,
   access,
   categories,
@@ -64,14 +69,18 @@ export function createEventsModule({
   optionalAuth,
   requireAuth,
   notifications,
-  images
+  images,
+  rateLimit
 }: CreateEventsModuleDependencies) {
   const eventRows = dataSource.getRepository(EventEntity);
-  const eventRepository = new EventRepositoryAdapter(eventRows);
+  const eventRepository = new EventManagementRepositoryAdapter(eventRows);
+  const participationRepository = new EventParticipationRepositoryAdapter(eventRows);
+  const feedRepository = new EventFeedRepositoryAdapter(eventRows);
 
   const unitOfWork = new TypeOrmUnitOfWork(dataSource);
-  const clock = () => new Date();
-  const reviews = new EventReviewsUseCase(
+  const reviews = new EventReviewService(
+    participationRepository,
+    feedRepository,
     eventRepository,
     new EventReviewRepositoryAdapter(dataSource.getRepository(EventReviewEntity)),
     unitOfWork,
@@ -82,8 +91,8 @@ export function createEventsModule({
     clock,
     notifications
   );
-  const discussion = new EventDiscussionUseCase(
-    eventRepository,
+  const discussion = new EventDiscussionService(
+    participationRepository,
     new DiscussionCommentRepositoryAdapter(dataSource.getRepository(DiscussionCommentEntity)),
     unitOfWork,
     access,
@@ -98,8 +107,8 @@ export function createEventsModule({
     unitOfWork,
     clock
   );
-  const manageParticipation = new ManageParticipationUseCase(
-    eventRepository,
+  const manageParticipation = new EventParticipationService(
+    participationRepository,
     unitOfWork,
     authUsers,
     access,
@@ -107,7 +116,7 @@ export function createEventsModule({
     clock,
     notifications
   );
-  const manageEvent = new ManageEventUseCase(
+  const manageEvent = new EventManagementService(
     eventRepository,
     unitOfWork,
     access,
@@ -118,16 +127,15 @@ export function createEventsModule({
     notifications,
     images
   );
-  const getEvents = new GetEventsUseCase(
-    new EventFeedRepositoryAdapter(eventRows),
+  const getEvents = new GetEventsUseCase(feedRepository, access, cities, profiles, blocks, clock);
+  const getMyEvents = new GetMyEventsUseCase(
+    new MyEventsRepositoryAdapter(eventRows),
     access,
-    cities,
-    profiles,
     blocks,
     clock
   );
-  const getMyEvents = new GetMyEventsUseCase(eventRepository, access, blocks, clock);
   const getEventById = new GetEventByIdUseCase(
+    participationRepository,
     eventRepository,
     access,
     blocks,
@@ -138,7 +146,7 @@ export function createEventsModule({
   );
 
   const listParticipation = new ListEventParticipationUseCase(
-    eventRepository,
+    participationRepository,
     access,
     blocks,
     profiles,
@@ -159,7 +167,8 @@ export function createEventsModule({
     optionalAuth,
     controller,
     discussion: createDiscussionController(discussion),
-    reviews: reviewController
+    reviews: reviewController,
+    rateLimit
   });
 
   return {

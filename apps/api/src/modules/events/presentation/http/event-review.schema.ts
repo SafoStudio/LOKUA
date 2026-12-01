@@ -1,7 +1,8 @@
+import { EVENT_LIMITS } from '../../domain/event-limits.js';
 import { z } from 'zod';
 import { eventText } from './event-text.schema.js';
 
-const reviewText = eventText(1, 1000);
+const reviewText = eventText(1, EVENT_LIMITS.reviewMaxLength);
 
 export const createReviewSchema = z.strictObject({
   rating: z.number().int().min(1).max(5),

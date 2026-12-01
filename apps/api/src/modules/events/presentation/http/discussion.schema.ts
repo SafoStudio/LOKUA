@@ -1,7 +1,8 @@
+import { EVENT_LIMITS } from '../../domain/event-limits.js';
 import { z } from 'zod';
 import { eventText } from './event-text.schema.js';
 
-const commentText = eventText(1, 1000);
+const commentText = eventText(1, EVENT_LIMITS.commentMaxLength);
 
 export const createCommentSchema = z.strictObject({
   text: commentText,

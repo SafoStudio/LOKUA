@@ -1,6 +1,7 @@
-import type { FeedEvent, GetEventByIdUseCase } from '../../application/index.js';
+import type { FeedEvent } from '../../application/ports/event.repository.js';
+import type { GetEventByIdUseCase } from '../../application/use-cases/get-event-by-id.use-case.js';
 import type { MyEventItem } from '../../application/ports/my-events.repository.js';
-import type { Event } from '../../domain/index.js';
+import type { Event } from '../../domain/models/event.js';
 import { toReviewPageView } from './event-review.view.js';
 
 export function toEventView(event: Event) {

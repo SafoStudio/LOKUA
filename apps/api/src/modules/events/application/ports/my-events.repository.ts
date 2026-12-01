@@ -1,4 +1,6 @@
-import type { AgeRestriction, Event, ParticipationStatus } from '../../domain/index.js';
+import type { AgeRestriction } from '../../../../common/index.js';
+import type { Event } from '../../domain/models/event.js';
+import type { ParticipationStatus } from '../../domain/types/participation-status.js';
 
 export const myEventTabs = ['GOING', 'APPLICATIONS', 'ORGANIZING', 'DRAFTS', 'PAST'] as const;
 

@@ -9,6 +9,7 @@ import {
 } from 'typeorm';
 
 @Entity({ name: 'user_photos' })
+@Index('idx_photo_image_key', { synchronize: false })
 export class UserPhotoEntity {
   @PrimaryGeneratedColumn('uuid')
   id!: string;

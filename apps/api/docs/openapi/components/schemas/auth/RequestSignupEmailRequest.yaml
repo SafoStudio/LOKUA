@@ -1,0 +1,9 @@
+type: object
+additionalProperties: false
+required: [email]
+properties:
+  email:
+    type: string
+    format: email
+    maxLength: 255
+    description: Trimmed and normalized to lowercase before processing.

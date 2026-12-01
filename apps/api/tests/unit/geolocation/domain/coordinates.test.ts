@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   isValidCoordinates,
   obfuscateCoordinates,
-  toLocationView
+  toLocationProjection
 } from '../../../../src/modules/geolocation/domain/index.js';
 import type { Location } from '../../../../src/modules/geolocation/index.js';
 
@@ -47,15 +47,24 @@ describe('Geolocation Domain - Coordinates & Views', () => {
       updatedAt: new Date()
     };
 
-    const exactView = toLocationView(mockLocation, 'EXACT');
+    const exactView = toLocationProjection(mockLocation, 'EXACT');
     expect(exactView.isExact).toBe(true);
     expect(exactView.address).toBe('вулиця Саксаганського, 101, кв. 5');
     expect(exactView.coordinates).toEqual(mockLocation.exactCoordinates);
 
-    const publicView = toLocationView(mockLocation, 'PUBLIC');
+    const publicView = toLocationProjection(mockLocation, 'PUBLIC');
     expect(publicView.isExact).toBe(false);
     expect(publicView.address).toBeUndefined();
     expect(publicView.coordinates).toEqual(mockLocation.publicCoordinates);
     expect(publicView.districtId).toBe('district-holosiyivskyi');
+    expect(Object.keys(publicView).sort()).toEqual([
+      'cityId',
+      'coordinates',
+      'countryCode',
+      'districtId',
+      'id',
+      'isExact',
+      'name'
+    ]);
   });
 });

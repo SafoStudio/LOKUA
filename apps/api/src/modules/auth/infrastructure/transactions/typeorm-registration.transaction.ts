@@ -1,4 +1,4 @@
-import type { TransactionContext } from '../../../../common/index.js';
+import { completeEmailSignup } from './complete-email-signup.js';
 import type { DataSource } from 'typeorm';
 import type { AuthUser, AuthUserProvider } from '../../../users/index.js';
 import type { RegistrationTransaction } from '../../application/index.js';
@@ -16,6 +16,7 @@ export class TypeOrmRegistrationTransaction implements RegistrationTransaction {
     name: string;
     termsAcceptedAt?: Date;
     passwordHash: string;
+    verificationToken: string;
   }): Promise<AuthUser> {
     try {
       return await this.dataSource.transaction(async (manager) => {
@@ -23,14 +24,7 @@ export class TypeOrmRegistrationTransaction implements RegistrationTransaction {
           manager.getRepository(PasswordCredentialEntity)
         );
 
-        const user = await this.users.create(
-          {
-            email: data.email,
-            termsAcceptedAt: data.termsAcceptedAt,
-            name: data.name
-          },
-          manager as unknown as TransactionContext
-        );
+        const user = await completeEmailSignup(manager, this.users, data);
 
         await credentialRepository.create({
           userId: user.id,

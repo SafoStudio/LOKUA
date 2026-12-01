@@ -64,7 +64,7 @@ describe('Auth Password API', () => {
         id: 'usr-123',
         email: 'test@example.com',
         name: 'Test User',
-        emailVerified: false
+        emailVerified: true
       });
 
       vi.mocked(mocks.register.execute).mockResolvedValueOnce(mockUser);
@@ -74,11 +74,14 @@ describe('Auth Password API', () => {
         refreshToken: 'refresh.jwt.token'
       });
 
-      const res = await request(app).post('/api/v1/auth/register').send({
-        email: 'test@example.com',
-        password: 'Password123!',
-        termsAccepted: true
-      });
+      const res = await request(app)
+        .post('/api/v1/auth/register')
+        .send({
+          email: 'test@example.com',
+          password: 'Password123!',
+          verificationToken: 'v'.repeat(43),
+          termsAccepted: true
+        });
 
       expect(res.status).toBe(201);
       expect(res.body).toEqual({ user: mockUser });
@@ -123,12 +126,15 @@ describe('Auth Password API', () => {
         new AppError('Email already registered', 409)
       );
 
-      const res = await request(app).post('/api/v1/auth/register').send({
-        email: 'duplicate@example.com',
-        name: 'Duplicate',
-        password: 'Password123!',
-        termsAccepted: true
-      });
+      const res = await request(app)
+        .post('/api/v1/auth/register')
+        .send({
+          email: 'duplicate@example.com',
+          name: 'Duplicate',
+          password: 'Password123!',
+          verificationToken: 'v'.repeat(43),
+          termsAccepted: true
+        });
 
       expect(res.status).toBe(409);
       expect(res.body).toEqual({

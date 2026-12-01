@@ -13,6 +13,7 @@ const hashOf = (value: string): string => createHash('sha256').update(value).dig
 
 describe('RefreshTokensUseCase', () => {
   const users: AuthUserProvider = {
+    findByIdForUpdate: vi.fn(),
     findById: vi.fn(),
     findByEmail: vi.fn(),
     create: vi.fn(),

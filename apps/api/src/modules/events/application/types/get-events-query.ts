@@ -1,5 +1,6 @@
 import type { Coordinates } from '../../../../common/index.js';
-import type { EventFormat, ParticipationMode } from '../../domain/index.js';
+import type { EventFormat } from '../../domain/types/event-format.js';
+import type { ParticipationMode } from '../../domain/types/participation-mode.js';
 
 export interface EventMapBounds {
   minLat: number;

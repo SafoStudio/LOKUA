@@ -16,7 +16,8 @@ export class GeocodeAddressUseCase {
   constructor(
     private readonly geocodingProvider: GeocodingProvider,
     private readonly cacheRepository: GeocodingCacheRepository,
-    private readonly config: GeocodeAddressUseCaseConfig
+    private readonly config: GeocodeAddressUseCaseConfig,
+    private readonly clock: () => Date = () => new Date()
   ) {}
 
   async execute(input: GeocodeAddressInput): Promise<GeocodingResult | null> {
@@ -32,7 +33,7 @@ export class GeocodeAddressUseCase {
     const queryHash = createHash('sha256').update(normalized).digest('hex');
 
     const cached = await this.cacheRepository.findByQueryHash(queryHash);
-    if (cached && cached.expiresAt > new Date()) {
+    if (cached && cached.expiresAt > this.clock()) {
       return {
         formattedAddress: cached.formattedAddress,
         city: cached.city,

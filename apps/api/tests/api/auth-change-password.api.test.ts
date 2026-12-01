@@ -33,6 +33,7 @@ describe('Auth Change Password API', () => {
         {
           userId: 'user-1',
           currentPassword: 'OldPassword123',
+          sessionVersion: null,
           newPassword: 'NewPassword123'
         },
         expect.objectContaining({ ip: expect.any(String) })

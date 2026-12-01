@@ -1,7 +1,9 @@
 import type { LocationRepository, NearbyLocationResult } from '../ports/location.repository.js';
 import type { Coordinates } from '../../../../common/index.js';
-import type { PublicLocationView } from '../../domain/index.js';
-import { isValidCoordinates, InvalidCoordinatesError, toLocationView } from '../../domain/index.js';
+import type { PublicLocationView } from '../../domain/models/location.js';
+import { isValidCoordinates } from '../../domain/utils/coordinates.js';
+import { InvalidCoordinatesError } from '../../domain/errors.js';
+import { toLocationProjection } from '../../domain/models/location.js';
 
 export interface SearchNearbyInput {
   coordinates: Coordinates;
@@ -50,7 +52,7 @@ export class SearchLocationsNearbyUseCase {
     );
 
     return results.map((item) => ({
-      location: toLocationView(item.location, 'PUBLIC'),
+      location: toLocationProjection(item.location, 'PUBLIC'),
       distanceMeters: Math.round(item.distanceMeters)
     }));
   }

@@ -1,12 +1,11 @@
-import type {
-  GeocodingProvider,
-  GeocodingResult,
-  ReverseGeocodingProvider,
-  GeocodeOptions
-} from '../../application/index.js';
+import type { GeocodingProvider } from '../../application/ports/geocoding.provider.js';
+import type { GeocodingResult } from '../../application/ports/geocoding.provider.js';
+import type { ReverseGeocodingProvider } from '../../application/ports/reverse-geocoding.provider.js';
+import type { GeocodeOptions } from '../../application/ports/geocoding.provider.js';
 import type { Coordinates } from '../../../../common/index.js';
 import { AppError } from '../../../../common/index.js';
-import { GeocodingProviderError, isValidCoordinates } from '../../domain/index.js';
+import { GeocodingProviderError } from '../../domain/errors.js';
+import { isValidCoordinates } from '../../domain/utils/coordinates.js';
 import { z } from 'zod';
 
 const nominatimItem = z.object({

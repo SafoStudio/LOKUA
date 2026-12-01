@@ -15,6 +15,29 @@ describe('BrevoEmailService', () => {
     sendMailMock.mockResolvedValue(undefined);
   });
 
+  it.each([undefined, 1025])('configures transport security for local port %s', async (port) => {
+    const { default: nodemailer } = await import('nodemailer');
+    const { env } = await import('../../../../src/config/env.js');
+    const { BrevoEmailService } =
+      await import('../../../../src/modules/auth/infrastructure/providers/brevo-email.service.js');
+    const original = env.LOCAL_SMTP_PORT;
+    try {
+      env.LOCAL_SMTP_PORT = port;
+      new BrevoEmailService();
+      expect(nodemailer.createTransport).toHaveBeenCalledWith(
+        expect.objectContaining({
+          host: port ? '127.0.0.1' : 'smtp-relay.brevo.com',
+          port: port ?? 587,
+          secure: false,
+          requireTLS: !port,
+          auth: port ? undefined : { user: env.BREVO_SMTP_USER, pass: env.BREVO_SMTP_KEY }
+        })
+      );
+    } finally {
+      env.LOCAL_SMTP_PORT = original;
+    }
+  });
+
   it('sends verification email with expected fields', async () => {
     const { BrevoEmailService } =
       await import('../../../../src/modules/auth/infrastructure/index.js');

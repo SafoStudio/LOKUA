@@ -20,3 +20,28 @@
                 timestamp:
                   type: string
                   format: date-time
+
+/ready:
+  get:
+    tags: [Health]
+    summary: PostgreSQL readiness probe
+    description: A single shared DB probe with a 1500 ms response deadline. External providers are not required for readiness.
+    responses:
+      '200':
+        description: PostgreSQL is reachable
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, const: ok }
+      '503':
+        description: PostgreSQL is unavailable, the probe timed out, or shutdown has started
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, const: unavailable }

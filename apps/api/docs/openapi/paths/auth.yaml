@@ -1,13 +1,50 @@
+/api/v1/auth/registration/email:
+  post:
+    tags: [Auth / Email Verification]
+    summary: Start Email-first registration for Password or Passkey
+    description: >
+      Sends a one-time 256-bit verificationToken to the email owner. Creates no account
+      or permanent credential. The token expires after 15 minutes; its proof is stored as
+      a purpose-specific hash and its pending delivery payload is encrypted. Pass it in the
+      completion request to prove email ownership
+      before account creation. Final consumption and account creation are atomic.
+      Every valid address follows the same encrypted enqueue path without account lookups
+      or SMTP. The worker checks eligibility and atomically creates the proof before sending.
+      Returns the same 202 for existing accounts and SMTP failures. Each request creates
+      a separate process; requesting another email does not invalidate earlier proofs.
+      Links target CLIENT_URL/register with email and verificationToken in the URL fragment.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/RequestSignupEmailRequest'
+    responses:
+      '202':
+        description: Request accepted; no auth cookies are set
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MessageResponse'
+      '400': { description: Invalid email }
+      '429':
+        description: More than 10 requests per IP or 3 per normalized email per 15 minutes
+        headers:
+          Retry-After:
+            schema: { type: integer, minimum: 1 }
+
 /api/v1/auth/register:
   post:
     tags:
       - Auth / Password
     summary: Register with email and password
     description: |
-      Creates a new user and password credentials, then sends a verification email
-      (best-effort: SMTP failures do not fail registration). Issues HttpOnly cookies
-      (accessToken and refreshToken). The user's `emailVerified` is `false` until the
-      email is confirmed via `GET /api/v1/auth/verify-email`.
+      First request a signup email using POST /api/v1/auth/registration/email.
+      Requires the verificationToken from that email. Consumes the proof and creates
+      the account and password credential atomically. Returns emailVerified=true and
+      HttpOnly cookies. A legacy active unverified USER identity can be reclaimed;
+      its previous credentials, sessions and recovery links are removed. Other existing
+      accounts are never replaced.
     requestBody:
       required: true
       content:
@@ -108,6 +145,7 @@
       and rotates the token pair: the previous refresh session is revoked and a new one is created.
       If a rotated token is presented again, its refresh-session family is revoked.
       Clients should serialize refresh requests and share the result across callers.
+      Limited to 60 requests per IP per minute. A 429 response includes Retry-After.
     security:
       - RefreshCookieAuth: []
     responses:
@@ -128,6 +166,12 @@
           application/json:
             schema:
               $ref: '#/components/schemas/ErrorResponse'
+      '429':
+        description: Too many refresh attempts (60 per IP per minute)
+        headers:
+          Retry-After:
+            description: Seconds until a retry is allowed
+            schema: { type: integer }
 
 /api/v1/auth/logout:
   post:
@@ -213,62 +257,34 @@
 
 /api/v1/auth/verify-email:
   get:
-    tags:
-      - Auth / Email Verification
-    summary: Verify email by token
-    description: Consumes the one-time verification token from the query string, marks the user's email as verified, and records a security event. The token is valid for 24 hours and can be used only once.
+    tags: [Auth / Email Verification]
+    deprecated: true
+    summary: Legacy verification is retired
+    description: Old links cannot activate credentials created before email ownership was proven. Restart registration using POST /api/v1/auth/registration/email.
     parameters:
       - name: token
         in: query
         required: true
-        description: Verification token from the email link
-        schema:
-          type: string
-          minLength: 1
+        schema: { type: string, minLength: 1 }
     responses:
-      '200':
-        description: Email verified successfully
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/MessageResponse'
-      '400':
-        description: Missing, invalid, or expired verification token
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ErrorResponse'
+      '410': { description: Restart Email-first registration }
+      '400': { description: Missing token }
+      '429': { description: Too many attempts }
 
 /api/v1/auth/verify-email/resend:
   post:
-    tags:
-      - Auth / Email Verification
-    summary: Resend verification email
-    description: Sends a new verification email to the authenticated user. If the email is already verified, the request succeeds without sending anything (email enumeration protection).
+    tags: [Auth / Email Verification]
+    deprecated: true
+    summary: Legacy resend is retired
     security:
       - CookieAuth: []
       - BearerAuth: []
     responses:
-      '200':
-        description: Verification email sent (or silently skipped if already verified)
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/MessageResponse'
-      '401':
-        description: Authentication required
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ErrorResponse'
-      '403':
-        description: Account is blocked
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ForbiddenResponse'
-
-      '429': { description: Too many verification email requests }
+      '410':
+        { description: Restart Email-first registration using POST /api/v1/auth/registration/email }
+      '401': { description: Authentication required }
+      '403': { description: Account is blocked }
+      '429': { description: Too many attempts }
 
 /api/v1/auth/password-reset/request:
   post:
@@ -279,7 +295,10 @@
       Sends a password reset email if the account exists and has a password credential.
       Within the rate limits, returns the same 200 response regardless of whether the email exists,
       the user has no password (e.g. Google/Passkey-only account), or SMTP delivery fails.
-      This prevents email enumeration.
+      Every valid address follows the same encrypted enqueue path without account lookups
+      or SMTP. The worker checks eligibility and atomically creates the reset proof before
+      sending. This removes account-dependent HTTP branches; constant network latency is
+      not guaranteed. Newer requests supersede older queued reset requests.
     requestBody:
       required: true
       content:
@@ -309,7 +328,7 @@
     summary: Reset password with token
     description: |
       Consumes the one-time reset token (valid for 1 hour), sets a new password, invalidates existing
-      access and refresh tokens, and records a security event. The user is not logged in automatically.
+      access and refresh tokens and all Passkeys, and records a security event. The user is not logged in automatically.
     requestBody:
       required: true
       content:
@@ -329,6 +348,12 @@
           application/json:
             schema:
               $ref: '#/components/schemas/ErrorResponse'
+      '429':
+        description: Too many password reset attempts (20 per IP per 15 minutes)
+        headers:
+          Retry-After:
+            description: Seconds until a retry is allowed
+            schema: { type: integer }
 
 /api/v1/auth/change-password:
   post:
@@ -449,9 +474,9 @@
       - Auth / Passkey
     summary: 'Passkey Signup: Generate options'
     description: >
-      Checks email uniqueness, generates a user UUID and WebAuthn
+      Requires verificationToken from the signup email before generating a user UUID and WebAuthn
       PublicKeyCredentialCreationOptions. The challenge is stored in the DB with type
-      SIGNUP for 5 minutes. The response wraps these options as `{ options }`;
+      SIGNUP for at most 5 minutes, bounded by the email proof TTL and bound to its exact process. No user or credential is created yet. The response wraps these options as `{ options }`;
       pass `options` to `startRegistration({ optionsJSON: options })` from
       `@simplewebauthn/browser` in response to a user action.
     requestBody:
@@ -489,9 +514,9 @@
     description: >
       Send the original options.challenge and the result returned by
       `startRegistration({ optionsJSON: options })` as `response`, together with
-      `termsAccepted: true`. Do not send the whole `{ options }` wrapper as options.
+      `termsAccepted: true` and the same `verificationToken` used for options. Do not send the whole `{ options }` wrapper as options.
       Verification consumes the challenge, creates the account and credential in one transaction,
-      issues auth cookies and sends an email verification link.
+      atomically consumes the email proof and issues auth cookies with emailVerified=true.
     requestBody:
       required: true
       content:
@@ -500,8 +525,10 @@
             allOf:
               - $ref: '#/components/schemas/PasskeyVerifyRequest'
               - type: object
-                required: [termsAccepted]
+                required: [termsAccepted, verificationToken]
                 properties:
+                  verificationToken:
+                    $ref: '#/components/schemas/SignupVerificationToken'
                   termsAccepted:
                     type: boolean
                     const: true

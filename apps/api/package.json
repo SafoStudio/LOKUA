@@ -4,13 +4,16 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=20.11"
+    "node": ">=24 <25"
   },
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "build": "tsc && node scripts/copy-docs.mjs",
+    "build": "node scripts/clean-dist.mjs && tsc && node scripts/copy-docs.mjs",
     "start": "node dist/server.js",
     "test": "vitest run",
+    "test:unit": "vitest run --project unit",
+    "test:api": "vitest run --project api",
+    "test:integration": "vitest run --project integration",
     "test:watch": "vitest",
     "smoke:onboarding": "tsx scripts/smoke-lifecycle.ts --onboarding",
     "smoke:events": "tsx scripts/smoke-lifecycle.ts --events",
@@ -62,7 +65,7 @@
     "@types/cookie-parser": "^1.4.10",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
-    "@types/node": "^26.6.6",
+    "@types/node": "^24.0.0",
     "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
     "@types/supertest": "^7.2.1",

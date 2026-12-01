@@ -223,8 +223,8 @@ async function verificationToken(mailpit: URL, email: string) {
     const [message] = messages ?? [];
     if (!message) return;
     const url = new URL(`/api/v1/message/${encodeURIComponent(message.ID)}`, mailpit);
-    const mail = z.object({ HTML: z.string() }).parse(await mailJson(url));
-    return /\/api\/v1\/auth\/verify-email\?token=([a-f0-9]{64})\b/i.exec(mail.HTML)?.[1];
+    const mail = z.object({ Text: z.string() }).parse(await mailJson(url));
+    return /verificationToken=([a-zA-Z0-9_-]{43})\b/.exec(mail.Text)?.[1];
   });
 }
 
@@ -238,11 +238,14 @@ async function register(
 ) {
   const email = `lifecycle-${randomUUID()}@example.test`;
   const name = 'Smoke test';
+  await session.call('/auth/registration/email', 202, 'POST', { email });
+  const token = await verificationToken(mailpit, email);
   const { user } = z.object({ user: z.object({ id: uuid }) }).parse(
     await session.json('/auth/register', 201, 'POST', {
       email,
       name,
       password: randomUUID(),
+      verificationToken: token,
       termsAccepted: true
     })
   );
@@ -251,8 +254,6 @@ async function register(
     email
   ]);
   assert.equal(registration.rowCount, 1, 'The test API registration is missing from lokua_test');
-  const token = await verificationToken(mailpit, email);
-  await session.call(`/auth/verify-email?token=${token}`, 200);
   const upload = z
     .object({ data: z.object({ url: z.url() }) })
     .parse(await session.json('/media/images?scope=PROFILE', 201, 'POST', image));

@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
-import type { GetEventsUseCase, GetEventByIdUseCase } from '../../application/index.js';
+import type { GetEventsUseCase } from '../../application/use-cases/get-events.use-case.js';
+import type { GetEventByIdUseCase } from '../../application/use-cases/get-event-by-id.use-case.js';
 import type { CreateEventSchema } from './create-event.schema.js';
 import { toEventContext } from './event-context.js';
 import {
@@ -9,11 +10,11 @@ import {
   toMapEventView,
   toMyEventView
 } from './event.view.js';
-import type { GetEventsQuery } from '../../application/index.js';
+import type { GetEventsQuery } from '../../application/types/get-events-query.js';
 import type { MyEventsQuery } from '../../application/ports/my-events.repository.js';
 import type { GetMyEventsUseCase } from '../../application/use-cases/get-my-events.use-case.js';
 
-import type { ManageParticipationUseCase } from '../../application/use-cases/manage-participation.use-case.js';
+import type { EventParticipationService } from '../../application/services/event-participation.service.js';
 import type {
   ListEventParticipationUseCase,
   ParticipationPageQuery
@@ -24,7 +25,7 @@ import type {
   ParticipationReason
 } from './participation.schema.js';
 import { toOwnParticipationView } from './participation.view.js';
-import type { ManageEventUseCase } from '../../application/use-cases/manage-event.use-case.js';
+import type { EventManagementService } from '../../application/services/event-management.service.js';
 import type { CancelEventBody, UpdateEventBody } from './manage-event.schema.js';
 
 function eventId(req: Request): string {
@@ -32,9 +33,9 @@ function eventId(req: Request): string {
 }
 
 interface EventsControllerDependencies {
-  manageParticipation: ManageParticipationUseCase;
+  manageParticipation: EventParticipationService;
   listParticipation: ListEventParticipationUseCase;
-  manageEvent: ManageEventUseCase;
+  manageEvent: EventManagementService;
   getEvents: GetEventsUseCase;
   getMyEvents: GetMyEventsUseCase;
   getEventById: GetEventByIdUseCase;
@@ -50,8 +51,7 @@ export function createEventsController({
 }: EventsControllerDependencies) {
   const getPage =
     (view: typeof toFeedEventView | typeof toMapEventView) =>
-    async (req: Request, res: Response): Promise<void> => {
-      const query = req.query as unknown as GetEventsQuery;
+    async (req: Request, res: Response, query: GetEventsQuery): Promise<void> => {
       const result = await getEvents.execute(query, req.user ?? null);
       res.set('Cache-Control', 'private, no-store');
 
@@ -79,8 +79,7 @@ export function createEventsController({
 
   const list =
     (kind: 'APPLICATIONS' | 'PARTICIPANTS') =>
-    async (req: Request, res: Response): Promise<void> => {
-      const query = req.query as unknown as ParticipationPageQuery;
+    async (req: Request, res: Response, query: ParticipationPageQuery): Promise<void> => {
       const result = await listParticipation.execute(
         toEventContext(req).user,
         eventId(req),
@@ -182,8 +181,7 @@ export function createEventsController({
     getAll: getPage(toFeedEventView),
     getMap: getPage(toMapEventView),
 
-    async getMine(req: Request, res: Response): Promise<void> {
-      const query = req.query as unknown as MyEventsQuery;
+    async getMine(req: Request, res: Response, query: MyEventsQuery): Promise<void> {
       res.set('Cache-Control', 'private, no-store');
       const { items, nextCursor } = await getMyEvents.execute(toEventContext(req).user, query);
       res.status(200).json({

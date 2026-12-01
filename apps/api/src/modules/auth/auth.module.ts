@@ -1,5 +1,8 @@
 import type { DataSource } from 'typeorm';
-import type { TransactionContext } from '../../common/index.js';
+import { PasswordManagementService } from './application/services/password-management.service.js';
+import { TypeOrmPasswordManagementStore } from './infrastructure/persistence/adapters/password-management.store.js';
+import { createAccountEmails } from './infrastructure/providers/account-emails.js';
+import { TypeOrmUnitOfWork } from '../../common/index.js';
 import type { AuthUserProvider, AccessService, UserProfileProvider } from '../users/index.js';
 import {
   RegisterWithPasswordUseCase,
@@ -13,11 +16,7 @@ import {
   CompletePasskeyRegistrationUseCase,
   StartPasskeyLoginUseCase,
   CompletePasskeyLoginUseCase,
-  SendVerificationEmailUseCase,
-  VerifyEmailUseCase,
   RequestPasswordResetUseCase,
-  ResetPasswordUseCase,
-  ChangePasswordUseCase,
   LogoutUseCase,
   LogoutAllUseCase,
   GetAuthUserProfileUseCase
@@ -39,11 +38,7 @@ import {
   TypeOrmRegistrationTransaction,
   TypeOrmGoogleLoginTransaction,
   TypeOrmPasskeySignupTransaction,
-  EmailVerificationTokenEntity,
-  EmailVerificationTokenRepositoryAdapter,
   BrevoEmailService,
-  PasswordResetTokenEntity,
-  PasswordResetTokenRepositoryAdapter,
   RefreshSessionEntity,
   RefreshSessionRepositoryAdapter,
   SecurityEventEntity,
@@ -66,6 +61,12 @@ import { createAccountDeletionRouter } from './presentation/http/account-deletio
 import type { AccountDeletion } from './presentation/http/account-deletion.routes.js';
 import { parseTtlToMs } from './application/use-cases/parse-ttl.js';
 import { env } from '../../config/env.js';
+import { startAuthCleanupWorker } from './infrastructure/auth-cleanup.worker.js';
+import { AuthCleanupStore } from './infrastructure/persistence/adapters/auth-cleanup.store.js';
+import { RequestSignupEmailUseCase } from './application/use-cases/request-signup-email.use-case.js';
+import { AuthEmailStore } from './infrastructure/auth-email.store.js';
+import { AuthEmailCipher } from './infrastructure/crypto/auth-email-cipher.js';
+import { startBatchWorker } from '../../common/start-batch-worker.js';
 
 interface CreateAuthModuleDependencies {
   dataSource: DataSource;
@@ -81,6 +82,7 @@ export function createAuthModule({
   profiles
 }: CreateAuthModuleDependencies) {
   const roleMiddleware = createRequireRole();
+  const cleanup = new AuthCleanupStore(dataSource);
   const recoveryLinks = new JwtAccountRecoveryLinkProvider(env.JWT_REFRESH_SECRET, env.CLIENT_URL);
 
   const passwordCredentials = new PasswordCredentialRepositoryAdapter(
@@ -99,14 +101,6 @@ export function createAuthModule({
     dataSource.getRepository(PasskeyChallengeEntity)
   );
 
-  const emailVerificationTokens = new EmailVerificationTokenRepositoryAdapter(
-    dataSource.getRepository(EmailVerificationTokenEntity)
-  );
-
-  const passwordResetTokens = new PasswordResetTokenRepositoryAdapter(
-    dataSource.getRepository(PasswordResetTokenEntity)
-  );
-
   const refreshSessions = new RefreshSessionRepositoryAdapter(
     dataSource.getRepository(RefreshSessionEntity)
   );
@@ -122,6 +116,19 @@ export function createAuthModule({
   const passwordHasher = new BcryptPasswordHasher();
   const tokenService = new JwtTokenService();
   const emailService = new BrevoEmailService();
+  const accountEmails = createAccountEmails(emailService, env.CLIENT_URL);
+  const authEmails = new AuthEmailStore(
+    dataSource,
+    new AuthEmailCipher(env.JWT_REFRESH_SECRET),
+    accountEmails.sendSignup,
+    emailService.sendPasswordResetEmail.bind(emailService)
+  );
+  const passwords = new PasswordManagementService(
+    new TypeOrmUnitOfWork(dataSource),
+    new TypeOrmPasswordManagementStore(),
+    passwordHasher,
+    users
+  );
 
   const googleOAuth = new GoogleOAuthProviderAdapter();
   const passkeyProvider = new SimpleWebAuthnVerificationProvider({
@@ -133,30 +140,10 @@ export function createAuthModule({
   const refreshTtlMs = parseTtlToMs(env.JWT_REFRESH_TTL);
   const issueTokens = new IssueAuthTokensUseCase(tokenService, refreshSessions, refreshTtlMs);
 
-  const sendVerificationEmail = new SendVerificationEmailUseCase(
-    users,
-    emailVerificationTokens,
-    emailService
-  );
-
-  const verifyEmail: Pick<VerifyEmailUseCase, 'execute'> = {
-    execute: (token, context) =>
-      dataSource.transaction((manager) =>
-        new VerifyEmailUseCase(
-          new EmailVerificationTokenRepositoryAdapter(
-            manager.getRepository(EmailVerificationTokenEntity)
-          ),
-          users,
-          new SecurityEventRepositoryAdapter(manager.getRepository(SecurityEventEntity))
-        ).execute(token, context, manager as unknown as TransactionContext)
-      )
-  };
-
   const register = new RegisterWithPasswordUseCase(
-    users,
+    passkeyChallenges,
     passwordHasher,
     registrationTransaction,
-    sendVerificationEmail,
     securityEvents
   );
 
@@ -183,40 +170,10 @@ export function createAuthModule({
     refreshTtlMs
   );
 
-  const requestPasswordReset = new RequestPasswordResetUseCase(
-    users,
-    passwordCredentials,
-    passwordResetTokens,
-    emailService,
-    securityEvents
-  );
+  const requestPasswordReset = new RequestPasswordResetUseCase(authEmails);
 
-  const resetPassword: Pick<ResetPasswordUseCase, 'execute'> = {
-    execute: (input, context) =>
-      dataSource.transaction(async (manager) => {
-        const useCase = new ResetPasswordUseCase(
-          new PasswordResetTokenRepositoryAdapter(manager.getRepository(PasswordResetTokenEntity)),
-          new PasswordCredentialRepositoryAdapter(manager.getRepository(PasswordCredentialEntity)),
-          passwordHasher,
-          new RefreshSessionRepositoryAdapter(manager.getRepository(RefreshSessionEntity)),
-          new SecurityEventRepositoryAdapter(manager.getRepository(SecurityEventEntity))
-        );
-        await useCase.execute(input, context);
-      })
-  };
-
-  const changePassword: Pick<ChangePasswordUseCase, 'execute'> = {
-    execute: (input, context) =>
-      dataSource.transaction(async (manager) => {
-        const useCase = new ChangePasswordUseCase(
-          new PasswordCredentialRepositoryAdapter(manager.getRepository(PasswordCredentialEntity)),
-          passwordHasher,
-          new RefreshSessionRepositoryAdapter(manager.getRepository(RefreshSessionEntity)),
-          new SecurityEventRepositoryAdapter(manager.getRepository(SecurityEventEntity))
-        );
-        await useCase.execute(input, context);
-      })
-  };
+  const resetPassword = { execute: passwords.resetPassword.bind(passwords) };
+  const changePassword = { execute: passwords.changePassword.bind(passwords) };
 
   const logout = new LogoutUseCase(refreshSessions, securityEvents);
   const logoutAll = new LogoutAllUseCase(refreshSessions, securityEvents);
@@ -232,8 +189,7 @@ export function createAuthModule({
     passkeyProvider,
     passkeySignupTransaction,
     issueTokens,
-    securityEvents,
-    sendVerificationEmail
+    securityEvents
   );
 
   const startPasskeyRegistration = new StartPasskeyRegistrationUseCase(
@@ -244,6 +200,7 @@ export function createAuthModule({
   );
 
   const completePasskeyRegistration = new CompletePasskeyRegistrationUseCase(
+    users,
     passkeyChallenges,
     passkeyCredentials,
     passkeyProvider
@@ -263,14 +220,13 @@ export function createAuthModule({
   const getAuthUserProfile = new GetAuthUserProfileUseCase(profiles);
 
   const controller = createAuthController({
+    requestSignupEmail: new RequestSignupEmailUseCase(authEmails),
     register,
     login,
     loginGoogle,
     refresh,
     issueTokens,
     googleOAuth,
-    sendVerificationEmail,
-    verifyEmail,
     requestPasswordReset,
     resetPassword,
     changePassword,
@@ -296,55 +252,29 @@ export function createAuthModule({
   const enrollment = new AccountEmailCodeUseCase(
     passkeyChallenges,
     'ENROLLMENT_EMAIL',
-    (to, code) =>
-      emailService.sendNotificationEmail({
-        to,
-        title: 'Підтвердження додавання ключа доступу LOKUA',
-        message: `Код підтвердження: ${code}. Він дійсний 10 хвилин.`
-      })
+    accountEmails.sendEnrollmentCode
   );
   const enrollmentHandlers = createAccountProofHandlers(enrollment, reauthenticate);
-  const deletion = new AccountEmailCodeUseCase(passkeyChallenges, 'DELETION_EMAIL', (to, code) =>
-    emailService.sendNotificationEmail({
-      to,
-      title: 'Підтвердження видалення акаунта LOKUA',
-      message: `Код підтвердження видалення: ${code}. Він дійсний 10 хвилин.`
-    })
+  const deletion = new AccountEmailCodeUseCase(
+    passkeyChallenges,
+    'DELETION_EMAIL',
+    accountEmails.sendDeletionCode
   );
   const deletionProof = createAccountProofHandlers(deletion, reauthenticate);
   const router = createAuthRouter(
     controller,
     {
       ...middleware,
-      authorizePasskeyEnrollment: enrollmentHandlers.authorize
+      authorizePasskeyEnrollment: enrollmentHandlers.authorize,
+      requestPasskeyEnrollmentCode: enrollmentHandlers.requestCode
     },
     rateLimit
-  );
-  router.post(
-    '/passkey/registration/email-code',
-    middleware.requireAuth,
-    rateLimit('enrollment-email', 3, 15 * 60_000, (req) => req.user?.id ?? 'unknown'),
-    enrollmentHandlers.requestCode
   );
   const changeEmail = new ChangeEmailUseCase(
     new TypeOrmEmailChangeStore(dataSource),
     new JwtEmailChangeTokens(env.JWT_REFRESH_SECRET),
-    async (to, token) => {
-      const url = new URL('/account/confirm-email', env.CLIENT_URL);
-      url.hash = new URLSearchParams({ token }).toString();
-      await emailService.sendNotificationEmail({
-        to,
-        title: 'Підтвердження нової email-адреси',
-        message: `Підтвердьте нову email-адресу протягом години: ${url}`
-      });
-    },
-    (to) =>
-      emailService.sendNotificationEmail({
-        to,
-        title: 'Вашу email-адресу змінено',
-        message:
-          'Email-адресу вашого акаунта LOKUA змінено. Якщо це були не ви, зверніться до підтримки.'
-      })
+    accountEmails.sendEmailChange,
+    accountEmails.sendEmailChanged
   );
   router.use(
     createEmailChangeRouter(
@@ -367,6 +297,9 @@ export function createAuthModule({
     createAccountRecoveryLink: recoveryLinks.createLink.bind(recoveryLinks),
     sendNotificationEmail: emailService.sendNotificationEmail.bind(emailService),
     rateLimit,
+    startCleanupWorker: () => startAuthCleanupWorker(passkeyChallenges, cleanup),
+    startEmailDeliveryWorker: () =>
+      startBatchWorker(() => authEmails.processDelivery(), 5000, 'Auth email delivery failed'),
     router,
     access,
     requireAuth: middleware.requireAuth,

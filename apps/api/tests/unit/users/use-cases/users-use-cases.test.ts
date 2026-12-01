@@ -30,6 +30,7 @@ describe('Users Use Cases', () => {
   };
 
   const mockRepo: UserRepository = {
+    findByIdForUpdate: vi.fn(),
     findById: vi.fn(),
     findByEmail: vi.fn(),
     create: vi.fn(),

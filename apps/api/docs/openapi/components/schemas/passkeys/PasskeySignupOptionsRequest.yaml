@@ -1,10 +1,14 @@
 type: object
 required:
   - email
+  - verificationToken
 properties:
+  verificationToken:
+    $ref: '#/components/schemas/SignupVerificationToken'
   email:
     type: string
     format: email
+    maxLength: 255
     example: user@example.com
   name:
     type: string

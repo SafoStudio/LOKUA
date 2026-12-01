@@ -12,8 +12,10 @@ import { createMockAuthUser } from '../../../fixtures/users.fixture.js';
 
 describe('CompletePasskeySignupUseCase', () => {
   const challenges: PasskeyChallengeRepository = {
+    find: vi.fn(),
     create: vi.fn(),
-    consume: vi.fn()
+    consume: vi.fn(),
+    deleteExpiredBatch: vi.fn()
   };
 
   const passkey: PasskeyVerificationService = {
@@ -53,21 +55,20 @@ describe('CompletePasskeySignupUseCase', () => {
   );
 
   const context = { ip: '127.0.0.1', userAgent: 'vitest' };
-  const verification = { execute: vi.fn() };
 
   const useCase = new CompletePasskeySignupUseCase(
     challenges,
     passkey,
     signupTransaction,
     issueAuthTokens,
-    securityEvents,
-    verification
+    securityEvents
   );
 
   const mockChallenge = {
     id: 'ch-id-1',
     challenge: 'ch-val-123',
     type: 'SIGNUP' as const,
+    signupVerificationId: 'verification-id',
     userId: 'pre-generated-uuid',
     email: 'bob@example.com',
     name: 'Bob',
@@ -84,7 +85,7 @@ describe('CompletePasskeySignupUseCase', () => {
   };
 
   it('completes passkey signup atomically and issues tokens', async () => {
-    vi.mocked(challenges.consume).mockResolvedValueOnce(mockChallenge);
+    vi.mocked(challenges.find).mockResolvedValueOnce(mockChallenge);
     vi.mocked(passkey.verifyRegistration).mockResolvedValueOnce(mockCredentialData);
 
     const createdUser = createMockAuthUser({
@@ -100,6 +101,7 @@ describe('CompletePasskeySignupUseCase', () => {
       {
         challenge: 'ch-val-123',
         termsAccepted: true,
+        verificationToken: 'v'.repeat(43),
         response: { id: 'cred-bob-1' }
       },
       context
@@ -108,9 +110,8 @@ describe('CompletePasskeySignupUseCase', () => {
     expect(result.user).toEqual(createdUser);
     expect(result.accessToken).toBe('access-token');
     expect(result.refreshToken).toBe('refresh-token');
-    expect(verification.execute).toHaveBeenCalledWith(createdUser.id);
 
-    expect(challenges.consume).toHaveBeenCalledWith({
+    expect(challenges.find).toHaveBeenCalledWith({
       challenge: 'ch-val-123',
       type: 'SIGNUP'
     });
@@ -125,7 +126,9 @@ describe('CompletePasskeySignupUseCase', () => {
       email: 'bob@example.com',
       name: 'Bob',
       credential: mockCredentialData,
-      termsAcceptedAt: expect.any(Date)
+      termsAcceptedAt: expect.any(Date),
+      verificationToken: 'v'.repeat(43),
+      challenge: 'ch-val-123'
     });
 
     expect(securityEvents.record).toHaveBeenCalledWith(
@@ -138,13 +141,14 @@ describe('CompletePasskeySignupUseCase', () => {
   });
 
   it('throws AppError 400 when challenge is invalid or expired', async () => {
-    vi.mocked(challenges.consume).mockResolvedValueOnce(null);
+    vi.mocked(challenges.find).mockResolvedValueOnce(null);
 
     await expect(
       useCase.execute(
         {
           challenge: 'non-existing-ch',
           termsAccepted: true,
+          verificationToken: 'v'.repeat(43),
           response: { id: 'cred' }
         },
         context
@@ -158,7 +162,7 @@ describe('CompletePasskeySignupUseCase', () => {
   });
 
   it('throws AppError 400 when challenge is missing signup fields', async () => {
-    vi.mocked(challenges.consume).mockResolvedValueOnce({
+    vi.mocked(challenges.find).mockResolvedValueOnce({
       ...mockChallenge,
       userId: null,
       email: null
@@ -169,6 +173,7 @@ describe('CompletePasskeySignupUseCase', () => {
         {
           challenge: 'ch-val-123',
           termsAccepted: true,
+          verificationToken: 'v'.repeat(43),
           response: { id: 'cred' }
         },
         context
@@ -180,7 +185,7 @@ describe('CompletePasskeySignupUseCase', () => {
   });
 
   it('throws AppError 400 when passkey verification returns null', async () => {
-    vi.mocked(challenges.consume).mockResolvedValueOnce(mockChallenge);
+    vi.mocked(challenges.find).mockResolvedValueOnce(mockChallenge);
     vi.mocked(passkey.verifyRegistration).mockResolvedValueOnce(null);
 
     await expect(
@@ -188,6 +193,7 @@ describe('CompletePasskeySignupUseCase', () => {
         {
           challenge: 'ch-val-123',
           termsAccepted: true,
+          verificationToken: 'v'.repeat(43),
           response: { id: 'bad-response' }
         },
         context

@@ -1,7 +1,7 @@
 import type { Coordinates } from '../../../../common/index.js';
-import type { Event } from '../../domain/index.js';
+import type { Event } from '../../domain/models/event.js';
 import type { CreateEventData } from '../types/create-event-data.js';
-import type { AgeRestriction } from '../../domain/index.js';
+import type { AgeRestriction } from '../../../../common/index.js';
 import type { GetEventsQuery } from '../types/get-events-query.js';
 
 export interface FindPublishedEventsQuery extends GetEventsQuery {

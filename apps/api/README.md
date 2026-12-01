@@ -21,8 +21,8 @@ LOKUA is a modular monolith with Clean Architecture layers and ports and adapter
 
 ## Requirements
 
-- Node.js 24+
-- pnpm 9+
+- Node.js 24.x LTS (including matching `@types/node` 24)
+- pnpm 12.16.1 (pinned in the workspace `packageManager` contract)
 - Docker + Docker Compose
 
 ## Environment variables
@@ -180,6 +180,13 @@ docker compose -f infra/docker/compose.yml up -d db-test
 # Run all tests
 pnpm --filter api test
 
+# These suites do not initialize or connect to PostgreSQL
+pnpm --filter api test:unit
+pnpm --filter api test:api
+
+# Serial PostgreSQL suites with dedicated test database validation and migrations
+pnpm --filter api test:integration
+
 # Watch mode
 pnpm --filter api test:watch
 
@@ -279,7 +286,7 @@ In Render set:
 
 Use distinct production JWT secrets and a stable image signing secret. Verify the sender domain
 with Brevo (including its SPF/DKIM records) before sending account emails. Confirm the Render
-health check at `/health`. In a staging deployment, verify that requests from different clients
+health check at `/ready`. In a staging deployment, verify that requests from different clients
 produce distinct `req.ip` values and that a caller-supplied `X-Forwarded-For` value cannot replace
 the address added by Render.
 
@@ -315,7 +322,52 @@ Render
 - Build: pnpm install && pnpm --filter api build
 - Start: pnpm --filter api start (runs dist/server.js)
 
-_Health check path: /health_
+_Render Health Check Path: /ready_
+
+`/health` remains a lightweight liveness probe. `/ready` checks PostgreSQL using one shared,
+bounded connection probe (1000 ms connect/query limits, 750 ms statement limit, 1500 ms HTTP
+deadline). It returns 503 on failure, timeout or shutdown. SMTP, S3 and Ollama are not mandatory
+readiness dependencies. Set Render's Health Check Path to `/ready` before rollout; use `/health`
+only for process liveness checks. During a database outage `/ready` must return 503 and the
+hosting monitor must stop treating that instance as ready.
+
+Image uploads use a PostgreSQL limit of 10 requests per user per minute and two active uploads
+per process, with no waiting queue. These are provisional limits: each 20-million-pixel RGBA
+input alone can occupy roughly 80 MB, excluding Sharp working memory and encoded buffers.
+Measure peak RSS and latency on the target instance before increasing concurrency.
+
+Image cleanup scans at most 100 objects per minute and preserves all profile, onboarding,
+event cover and media references, including drafts and copies. The provisional grace period is
+24 hours. Historical `audit_logs.before_state/after_state.mainPhotoUrl` references also retain
+objects conservatively until the owner specifies a different audit-retention policy.
+`STORAGE_IMAGE_CLEANUP_DRY_RUN=true` is the default and only reports counts.
+Set it to `false` after reviewing dry-run results in the intended environment. Cleanup commits
+a per-key tombstone before S3 deletion; attachment triggers share its advisory lock. Retained
+tombstones prevent late attachment even after successful or partially failed deletion. Failed
+deletions are retried. Only managed `images/.../*.webp` keys are eligible; other bucket content
+is outside this lifecycle. No S3 lifecycle age rule is required.
+
+Signup and password reset requests always append an encrypted job to the same PostgreSQL outbox,
+without account lookups or SMTP in the HTTP path. The worker checks eligibility and atomically
+creates the proof and prepares that job before sending. Ineligible requests are completed with
+their ciphertext erased. Newer reset requests supersede older queued requests; an opaque keyed
+recipient identifier lets workers order them without storing plaintext addresses.
+Requests accepted before a subsequent session revocation, email change or account status change
+cannot create a new reset proof after that security change.
+Emails are delivered with
+8 attempts, exponential backoff capped at one hour, and a five-minute lease. HTTP does not wait
+for SMTP. Payloads use AES-256-GCM with a domain-separated HKDF key derived from
+`JWT_REFRESH_SECRET`; rotating that root makes pending ciphertext unreadable, so allow the
+one-hour maximum proof lifetime to drain before a planned rotation. Payloads are erased on
+completion, expiry, revocation or terminal failure. Delivery is at-least-once; a revocation
+concurrent with an already-started SMTP operation may still deliver an unusable link. Proof
+consumption always validates current state. This removes account-dependent HTTP branches;
+network latency is not promised to be constant. Deploy migrations 1795784659668–1795784659669 with old workers
+stopped: they cannot process intake-only jobs. Existing prepared deliveries retain their proofs
+and ciphertext. Rolling this migration back discards unprepared requests, which users can retry.
+
+`DB_LOGGING=true` enables opaque per-process query-operation hashes at debug level (`LOG_LEVEL=debug`).
+SQL text, parameters, exception messages/details and stacks are excluded from error logging.
 
 _Graceful shutdown: server.ts handles SIGTERM/SIGINT — closes the HTTP server, waits for in-flight requests, closes DataSource, and forces exit after 10 s._
 

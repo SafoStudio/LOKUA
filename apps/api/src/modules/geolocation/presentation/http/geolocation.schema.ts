@@ -1,3 +1,4 @@
+import { NEARBY_SEARCH_LIMITS, BBOX_SEARCH_LIMITS } from '../../domain/location-limits.js';
 import { z } from 'zod';
 
 const latitude = z.number().min(-90).max(90);
@@ -43,8 +44,10 @@ export const getLocationQuerySchema = z.object({
 export const searchNearbyQuerySchema = z.object({
   latitude: queryNumber.pipe(latitude),
   longitude: queryNumber.pipe(longitude),
-  radiusMeters: queryNumber.pipe(z.number().positive().max(100_000)).optional(),
-  limit: queryNumber.pipe(z.number().int().positive().max(200)).optional()
+  radiusMeters: queryNumber
+    .pipe(z.number().positive().max(NEARBY_SEARCH_LIMITS.maxRadiusMeters))
+    .optional(),
+  limit: queryNumber.pipe(z.number().int().positive().max(NEARBY_SEARCH_LIMITS.maxLimit)).optional()
 });
 
 export const searchBBoxQuerySchema = z.object({
@@ -52,7 +55,7 @@ export const searchBBoxQuerySchema = z.object({
   minLng: queryNumber.pipe(longitude),
   maxLat: queryNumber.pipe(latitude),
   maxLng: queryNumber.pipe(longitude),
-  limit: queryNumber.pipe(z.number().int().positive().max(500)).optional()
+  limit: queryNumber.pipe(z.number().int().positive().max(BBOX_SEARCH_LIMITS.maxLimit)).optional()
 });
 
 export const geocodeAddressSchema = z.object({

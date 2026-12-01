@@ -3,7 +3,8 @@ import { ChangePasswordUseCase } from '../../../../src/modules/auth/application/
 import type {
   PasswordHasher,
   RefreshSessionRepository,
-  SecurityEventRepository
+  SecurityEventRepository,
+  PasswordResetTokenRepository
 } from '../../../../src/modules/auth/application/index.js';
 
 describe('ChangePasswordUseCase', () => {
@@ -31,12 +32,19 @@ describe('ChangePasswordUseCase', () => {
     record: vi.fn()
   };
 
+  const resetTokens: PasswordResetTokenRepository = {
+    create: vi.fn(),
+    consumeByHash: vi.fn(),
+    invalidateForUser: vi.fn()
+  };
+
   const context = { ip: '127.0.0.1', userAgent: 'vitest' };
 
   const useCase = new ChangePasswordUseCase(
     passwordCredentials,
     passwordHasher,
     refreshSessions,
+    resetTokens,
     securityEvents
   );
 
@@ -55,6 +63,7 @@ describe('ChangePasswordUseCase', () => {
     await useCase.execute(
       {
         userId: 'user-1',
+        sessionVersion: null,
         currentPassword: 'OldPassword123',
         newPassword: 'NewPassword123'
       },
@@ -68,6 +77,7 @@ describe('ChangePasswordUseCase', () => {
       'new-hash'
     );
     expect(refreshSessions.revokeAllByUserId).toHaveBeenCalledWith('user-1');
+    expect(resetTokens.invalidateForUser).toHaveBeenCalledWith('user-1');
     expect(securityEvents.record).toHaveBeenCalledWith(
       expect.objectContaining({
         userId: 'user-1',
@@ -89,6 +99,7 @@ describe('ChangePasswordUseCase', () => {
       useCase.execute(
         {
           userId: 'user-1',
+          sessionVersion: null,
           currentPassword: 'OldPassword123',
           newPassword: 'NewPassword123'
         },
@@ -106,6 +117,7 @@ describe('ChangePasswordUseCase', () => {
       useCase.execute(
         {
           userId: 'google-user',
+          sessionVersion: null,
           currentPassword: 'OldPassword123',
           newPassword: 'NewPassword123'
         },
@@ -131,6 +143,7 @@ describe('ChangePasswordUseCase', () => {
       useCase.execute(
         {
           userId: 'user-1',
+          sessionVersion: null,
           currentPassword: 'WrongPassword',
           newPassword: 'NewPassword123'
         },
@@ -156,6 +169,7 @@ describe('ChangePasswordUseCase', () => {
       useCase.execute(
         {
           userId: 'user-1',
+          sessionVersion: null,
           currentPassword: 'SamePassword123',
           newPassword: 'SamePassword123'
         },
@@ -182,6 +196,7 @@ describe('ChangePasswordUseCase', () => {
       useCase.execute(
         {
           userId: 'user-1',
+          sessionVersion: null,
           currentPassword: 'OldPassword123',
           newPassword: 'a'.repeat(73)
         },

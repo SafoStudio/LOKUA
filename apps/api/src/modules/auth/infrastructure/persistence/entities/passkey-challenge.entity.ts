@@ -22,6 +22,12 @@ export class PasskeyChallengeEntity {
   @Column({ type: 'varchar', length: 100, nullable: true })
   name!: string | null;
 
+  @Column({ type: 'uuid', name: 'session_version', nullable: true })
+  sessionVersion!: string | null;
+
+  @Column({ type: 'uuid', name: 'signup_verification_id', nullable: true })
+  signupVerificationId!: string | null;
+
   @Column({ type: 'timestamptz', name: 'expires_at' })
   expiresAt!: Date;
 

@@ -32,6 +32,8 @@ export class S3StorageService implements StorageService {
       endpoint: options.endpoint,
       region: options.region,
       forcePathStyle: options.forcePathStyle,
+      maxAttempts: 2,
+      requestHandler: { connectionTimeout: 3000, requestTimeout: 10_000 },
       credentials: {
         accessKeyId: options.accessKeyId,
         secretAccessKey: options.secretAccessKey
@@ -53,6 +55,31 @@ export class S3StorageService implements StorageService {
 
   async delete(key: string): Promise<void> {
     await this.client.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: key }));
+  }
+
+  async listImagePage(cursor: string | undefined, limit: number) {
+    const page = await this.client.send(
+      new ListObjectsV2Command({
+        Bucket: this.bucket,
+        Prefix: 'images/',
+        MaxKeys: limit,
+        ContinuationToken: cursor
+      })
+    );
+    if (
+      page.IsTruncated &&
+      (!page.NextContinuationToken || page.NextContinuationToken === cursor)
+    ) {
+      throw new Error('Invalid image inventory cursor');
+    }
+    return {
+      objects: (page.Contents ?? []).flatMap((object) =>
+        object.Key && object.LastModified
+          ? [{ key: object.Key, lastModified: object.LastModified }]
+          : []
+      ),
+      nextCursor: page.IsTruncated ? page.NextContinuationToken : undefined
+    };
   }
 
   async deleteAccountImages(ownerId: string): Promise<void> {

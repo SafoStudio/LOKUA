@@ -11,13 +11,15 @@ import type { NotificationType } from '../../../domain/index.js';
 
 @Entity({ name: 'notifications' })
 @Index('idx_notifications_is_read', ['recipientId', 'isRead'])
+@Index('idx_notifications_recipient_feed', ['recipientId', 'createdAt', 'id'])
 @Index('idx_notifications_deduplication', ['deduplicationKey'], { unique: true })
-@Index('idx_notifications_email_due', ['emailDueAt'])
+@Index('idx_notifications_email_due', ['emailDueAt', 'id'], {
+  where: '"email_due_at" IS NOT NULL AND "email_failed_at" IS NULL'
+})
 export class NotificationEntity {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 
-  @Index('idx_notifications_recipient_id')
   @Column({ type: 'uuid', name: 'recipient_id' })
   recipientId!: string;
 
@@ -51,6 +53,12 @@ export class NotificationEntity {
 
   @Column({ type: 'integer', name: 'email_attempts', default: 0 })
   emailAttempts!: number;
+
+  @Column({ type: 'timestamptz', name: 'email_failed_at', nullable: true })
+  emailFailedAt!: Date | null;
+
+  @Column({ type: 'varchar', length: 80, name: 'email_last_error_code', nullable: true })
+  emailLastErrorCode!: string | null;
 
   @CreateDateColumn({ type: 'timestamptz', name: 'created_at' })
   createdAt!: Date;

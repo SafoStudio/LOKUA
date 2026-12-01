@@ -5,7 +5,12 @@ import type { NotificationPublisher } from '../../../notifications/index.js';
 export const accountRecoveryPeriodMs = 30 * 24 * 60 * 60 * 1000;
 
 export interface AccountDeletionStore {
-  request(userId: string, now: Date, tx: TransactionContext): Promise<boolean>;
+  request(
+    userId: string,
+    now: Date,
+    tx: TransactionContext,
+    sessionVersion: string | null
+  ): Promise<boolean>;
   restore(
     userId: string,
     requestedAt: Date,
@@ -36,11 +41,11 @@ export class AccountDeletionService {
     private readonly clock: () => Date = () => new Date()
   ) {}
 
-  request(userId: string): Promise<Date> {
+  request(userId: string, sessionVersion: string | null): Promise<Date> {
     return this.unitOfWork.run(async (tx) => {
       await this.events.lockOrganizerForAccountChange(userId, tx);
       const now = this.clock();
-      if (!(await this.store.request(userId, now, tx))) {
+      if (!(await this.store.request(userId, now, tx, sessionVersion))) {
         throw new AppError('Акаунт недоступний для видалення', 409);
       }
 

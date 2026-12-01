@@ -90,6 +90,32 @@ describe.skipIf(!dbAvailable)('RefreshSessionRepositoryAdapter', () => {
     expect(found!.revokedAt).not.toBeNull();
   });
 
+  it('revokes the entire rotated family when logout races with refresh', async () => {
+    const oldTokenHash = 'r'.repeat(64);
+    await repository.create({
+      id: SESSION_1,
+      userId: USER_1,
+      tokenHash: oldTokenHash,
+      expiresAt: new Date(Date.now() + 60_000)
+    });
+
+    const [rotated] = await Promise.all([
+      repository.rotate(SESSION_1, {
+        id: SESSION_2,
+        userId: USER_1,
+        tokenHash: 's'.repeat(64),
+        expiresAt: new Date(Date.now() + 60_000)
+      }),
+      repository.revokeByTokenHash(oldTokenHash)
+    ]);
+
+    const previous = await repository.findById(SESSION_1);
+    const replacement = await repository.findById(SESSION_2);
+    expect(previous!.revokedAt).not.toBeNull();
+    if (rotated) expect(replacement!.revokedAt).not.toBeNull();
+    else expect(replacement).toBeNull();
+  });
+
   it('revokeByTokenHash is idempotent and does not overwrite revokedAt', async () => {
     await repository.create({
       id: SESSION_1,
