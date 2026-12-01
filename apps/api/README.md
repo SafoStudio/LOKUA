@@ -123,7 +123,7 @@ From the repository root, run:
 pnpm dev:local
 ```
 
-This prepares the workspace and starts the API in watch mode. Use `pnpm setup:local` for setup alone or `pnpm api` to restart the API against prepared local services. Setup preserves an existing `apps/api/.env` and applies migrations to both local databases.
+This installs dependencies, builds and starts the Docker services including Ollama, initializes the storage buckets, and applies migrations to both local databases before starting the API in watch mode. The first Ollama build downloads the model weights. Use `pnpm setup:local` for setup alone or `pnpm api` to restart the API against prepared local services. Setup preserves an existing `apps/api/.env`.
 
 | Local service        | Address                                                                          |
 | -------------------- | -------------------------------------------------------------------------------- |
@@ -132,6 +132,7 @@ This prepares the workspace and starts the API in watch mode. Use `pnpm setup:lo
 | pgAdmin              | http://localhost:5050                                                            |
 | MinIO                | Port 9000 for S3, port 9001 for the console                                      |
 | Mailpit              | Port 1025 for SMTP, http://localhost:8025 for the inbox                          |
+| Ollama               | http://127.0.0.1:11434                                                           |
 
 The Compose initializer creates `lokua-uploads` and `lokua-uploads-test`. Keep `LOCAL_SMTP_PORT=1025` for local delivery to Mailpit. Docker runs the infrastructure services and Node.js runs the API on the host.
 
@@ -155,7 +156,7 @@ Test database is lokua_test (container lokua-db-test, port 5433), separate from 
 
 ```
 # Start the test database (if not running)
-docker compose up -d db-test
+docker compose -f infra/docker/compose.yml up -d db-test
 
 # Run all tests
 pnpm --filter api test
@@ -285,3 +286,76 @@ _Graceful shutdown: server.ts handles SIGTERM/SIGINT — closes the HTTP server,
 | `m:drop`       | Drop the schema (dev only!)                   |
 | `m:show`       | List applied/pending migrations (dev)         |
 | `m:run:prod`   | Apply migrations in production (from `dist/`) |
+
+## Local event draft assistant
+
+The quick start builds and starts Ollama. To start Ollama on its own, run
+`docker compose -f infra/docker/compose.yml --profile assistant up -d --build --wait ollama`
+from the repository root.
+The build downloads the quantized Qwen3 weights into the `lokua-ollama:qwen3-1.7b` image.
+The local environment template sets `ASSISTANT_OLLAMA_URL=http://127.0.0.1:11434`.
+If you already have an `apps/api/.env`, add that setting there and restart the API.
+Use `http://ollama:11434` for an API on the same Compose network.
+
+### Connect the event form
+
+Add a «Заповнити з опису» action to the event creation screen. Enable it for users eligible to create events (active user account, verified email, completed onboarding, age 16+). The browser calls the LOKUA API. Keep the Ollama URL in the backend configuration.
+
+Send `POST /api/v1/assistant/event-draft` with a single `text` property (1–2000 characters after trimming). For browser sessions, reuse the existing API client with cookies enabled. In local development use `localhost` for both the frontend and the API, and set `CLIENT_URL` to the frontend's exact origin, including its port. For Postman, Bearer authentication is also supported.
+
+```js
+async function suggestEventDraft(apiBaseUrl, description) {
+  const response = await fetch(`${apiBaseUrl}/api/v1/assistant/event-draft`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text: description.trim() })
+  });
+
+  if (!response.ok) {
+    return { status: response.status, retryAfter: response.headers.get('Retry-After') };
+  }
+
+  const { data } = await response.json();
+  return { status: response.status, ...data };
+}
+```
+
+For example, given «Настільні ігри у Києві в суботу о 17:00, 5 місць, безкоштовно, за заявкою», a response may look like this.
+
+```json
+{
+  "data": {
+    "fields": {
+      "title": "Настільні ігри у Києві",
+      "description": "Зустріч для любителів настільних ігор.",
+      "categoryId": null,
+      "format": null,
+      "capacityLimit": 5,
+      "participationMode": "REQUEST",
+      "ageRestriction": null,
+      "isFree": true,
+      "priceText": null,
+      "itemsToBring": null
+    },
+    "hints": { "when": "в суботу о 17:00", "where": "у Києві" }
+  }
+}
+```
+
+1. While waiting, show a loading state and disable repeat submission. The API makes one model call with a 60-second timeout and returns JSON at the end.
+2. Use non-null fields as editable suggestions. Preserve user edits, including edits made while the request was pending. Treat `false` as a valid suggestion. Validate the final form normally. The category ID comes from the active dictionary, and an age restriction the organizer cannot set is returned as `null`.
+3. Display `hints.when` and `hints.where` next to the date and location controls. They contain phrases from the input. Let the organizer confirm dates in the form and select a location through the existing geolocation flow. A location UUID is required for offline events, and an HTTP(S) URL is required for online events. Supply both dates as ISO 8601 timestamps with offsets, or omit both while saving a draft. Clear `priceText` when `isFree` is true and require it when the event is paid.
+4. Save the reviewed form with `POST /api/v1/events`. The request requires `title`, `description`, `categoryId`, `format`, `participationMode`, `ageRestriction`, and `isFree`, alongside the location or URL required by the selected format. Send these fields from the reviewed form. The API returns `201` with the saved draft. Publish only after the organizer chooses to do so, using `POST /api/v1/events/{id}/publish`.
+
+| Status | Frontend behavior                                                                                                      |
+| ------ | ---------------------------------------------------------------------------------------------------------------------- |
+| 400    | Ask the organizer to enter a description of 1–2000 characters.                                                         |
+| 401    | Use the existing session refresh or sign-in flow.                                                                      |
+| 403    | Explain that the account cannot use event creation or show the API access error.                                       |
+| 404    | Treat the assistant as unavailable and keep the manual form usable.                                                    |
+| 429    | The route allows 10 requests per minute per account. Use `Retry-After` when accessible, or show a retry-later message. |
+| 502    | Keep the description and form entries. Let the organizer retry manually.                                               |
+| 503    | Show that the assistant is temporarily unavailable and keep manual entry usable.                                       |
+
+The current contract returns a single set of suggestions. Conversation history and a dedicated off-topic response are outside this endpoint's contract. See the [assistant API schema](docs/openapi/paths/assistant.yaml), [geolocation API](docs/openapi/paths/geolocation.yaml), and [event creation API](docs/openapi/paths/events.yaml).

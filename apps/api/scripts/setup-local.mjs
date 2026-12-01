@@ -3,6 +3,7 @@ import { constants, copyFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
+const compose = ['compose', '-f', 'infra/docker/compose.yml', '--profile', 'assistant'];
 
 function run(command, args, env = process.env) {
   const result = spawnSync(command, args, {
@@ -26,10 +27,24 @@ try {
 }
 
 run('pnpm', ['install', '--frozen-lockfile']);
-run('docker', ['compose', 'up', '-d', '--wait', 'db', 'db-test', 'pgadmin', 'minio', 'mailpit']);
-run('docker', ['compose', 'run', '--rm', 'minio-init']);
+run('docker', [
+  ...compose,
+  'up',
+  '-d',
+  '--wait',
+  'db',
+  'db-test',
+  'pgadmin',
+  'minio',
+  'mailpit',
+  'ollama'
+]);
+run('docker', [...compose, 'run', '--rm', 'minio-init']);
 
-for (const [port, database] of [[5432, 'lokua'], [5433, 'lokua_test']]) {
+for (const [port, database] of [
+  [5432, 'lokua'],
+  [5433, 'lokua_test']
+]) {
   const url = `postgres://lokua:lokua@127.0.0.1:${port}/${database}`;
   console.log(`Applying migrations to local ${database} on port ${port}`);
   run('pnpm', ['--filter', 'api', 'm:run'], {
