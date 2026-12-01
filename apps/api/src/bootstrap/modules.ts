@@ -29,7 +29,9 @@ export function createModules(dataSource: DataSource) {
   });
 
   const storageModule = createStorageModule();
-  const imageMedia = storageModule.createImageMedia(authModule.requireAuth);
+  const imageMedia = storageModule.createImageMedia(authModule.requireAuth, (ownerId, url) =>
+    usersModule.photos.isAttached(ownerId, url)
+  );
   const profilePhotosRouter = createProfilePhotosRouter(
     authModule.requireAuth,
     new ProfilePhotosService(usersModule.photos, (url, userId) =>

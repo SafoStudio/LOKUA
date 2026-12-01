@@ -46,13 +46,17 @@ export function createStorageModule() {
   return {
     storage: facade,
     deleteAccountImages: storage.deleteAccountImages.bind(storage),
-    createImageMedia(requireAuth: RequestHandler) {
+    createImageMedia(
+      requireAuth: RequestHandler,
+      isAttachedProfilePhoto: (ownerId: string, url: string) => Promise<boolean>
+    ) {
       const limit = Math.min(maxImageUploadBytes, env.STORAGE_MAX_UPLOAD_BYTES);
       const images = new ImageMediaService(
         facade,
         processImage,
         env.APP_URL,
         env.STORAGE_IMAGE_SIGNING_SECRET ?? env.JWT_ACCESS_SECRET,
+        isAttachedProfilePhoto,
         limit
       );
       return { images, router: createImageMediaRouter(requireAuth, images, limit) };

@@ -54,7 +54,12 @@ describe('image processing', () => {
 
   it('authenticates uploads and restricts attachment URLs to their owner and scope', async () => {
     const storage = mockStorage();
-    const images = new ImageMediaService(storage, processImage, appUrl, signingSecret, 1024);
+    const attachedUrls = new Set<string>();
+    const images = new ImageMediaService(
+      storage, processImage, appUrl, signingSecret,
+      async (id, url) => id === ownerId && attachedUrls.has(url),
+      1024
+    );
     const owner: AuthUser = {
       id: ownerId, email: 'example@example.com', name: 'Photo owner', role: 'USER',
       status: 'ACTIVE', emailVerified: true, onboardingCompleted: true, birthDate: new Date('2000-01-01')
@@ -83,7 +88,21 @@ describe('image processing', () => {
     expect(() => images.assertOwnedUrl(url, otherId, 'PROFILE')).toThrow();
     expect(() => images.assertOwnedUrl(url, ownerId, 'EVENT')).toThrow();
     const imagePath = new URL(url).pathname;
+    expect(created.body.data.previewUrl).toBe('https://storage.example.com/signed');
+    expect(storage.getSignedDownloadUrl).toHaveBeenLastCalledWith(
+      expect.any(String), { expiresInSeconds: 300 }
+    );
+    await api.get(imagePath).expect(404);
+
+    attachedUrls.add(url);
     await api.get(imagePath).expect(302).expect('Location', 'https://storage.example.com/signed');
+    expect(storage.getSignedDownloadUrl).toHaveBeenLastCalledWith(
+      expect.any(String), { expiresInSeconds: 60 }
+    );
     await api.get(`${imagePath}x`).expect(404);
+
+    attachedUrls.delete(url);
+    await api.get(imagePath).expect(404);
+    expect(storage.getSignedDownloadUrl).toHaveBeenCalledTimes(2);
   });
 });

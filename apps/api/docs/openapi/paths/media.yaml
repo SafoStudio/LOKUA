@@ -36,6 +36,10 @@
                   properties:
                     url: { type: string, format: uri }
                     contentType: { const: image/webp }
+                    previewUrl:
+                      type: string
+                      format: uri
+                      description: For PROFILE uploads only. Preview before attaching the image. Expires in 5 minutes.
       '400':
         description: Missing body or invalid scope
       '401':
@@ -63,7 +67,7 @@
           Location:
             schema: { type: string, format: uri }
       '404':
-        description: Invalid image URL
+        description: Invalid image URL or a profile photo that is no longer attached
 
 /api/v1/users/me/photos:
   get:
