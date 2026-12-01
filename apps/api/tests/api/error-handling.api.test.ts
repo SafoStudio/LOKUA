@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import request from 'supertest';
 import { createTestApp } from './helpers/test-app.js';
 import { env } from '../../src/config/env.js';
+import { logger } from '../../src/common/logger.js';
 
 describe('API Infrastructure, Security & Error Handling', () => {
   it('GET /health returns 200 with service status', async () => {
@@ -30,16 +31,19 @@ describe('API Infrastructure, Security & Error Handling', () => {
   it('returns 400 when client sends malformed JSON body', async () => {
     const { app } = createTestApp();
 
-    const res = await request(app)
-      .post('/api/v1/auth/login')
-      .set('Content-Type', 'application/json')
-      .send('{ "email": "invalid json');
+    const warn = vi.spyOn(logger, 'warn');
+    try {
+      const res = await request(app)
+        .post('/api/v1/auth/login')
+        .set('Content-Type', 'application/json')
+        .send('{ "password": "test credential",');
 
-    expect(res.status).toBe(400);
-    expect(res.body).toEqual({
-      status: 'error',
-      message: 'Malformed JSON payload'
-    });
+      expect(res.status).toBe(400);
+      expect(res.body).toEqual({ status: 'error', message: 'Malformed JSON payload' });
+      expect(warn).toHaveBeenCalledWith({ statusCode: 400 }, 'Malformed JSON request');
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   it('includes Helmet security headers in responses', async () => {

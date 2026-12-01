@@ -2,6 +2,11 @@ import 'dotenv/config';
 import { z } from 'zod';
 import { logger } from '../common/index.js';
 
+const localJwtSecrets = new Set([
+  'dev_access_secret_change_me_at_least_32_chars',
+  'dev_refresh_secret_change_me_at_least_32_chars'
+]);
+
 const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
@@ -74,6 +79,28 @@ const envSchema = z
   .refine((value) => value.NODE_ENV !== 'production' || value.STORAGE_IMAGE_SIGNING_SECRET, {
     path: ['STORAGE_IMAGE_SIGNING_SECRET'],
     message: 'A stable image signing secret is required in production'
+  })
+  .superRefine((value, context) => {
+    if (value.NODE_ENV !== 'production') return;
+
+    for (const key of ['JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET'] as const) {
+      const secret = value[key].trim();
+      if (secret.length < 32 || localJwtSecrets.has(secret)) {
+        context.addIssue({
+          code: 'custom',
+          path: [key],
+          message: 'Set a dedicated production JWT secret of at least 32 characters'
+        });
+      }
+    }
+
+    if (value.JWT_ACCESS_SECRET.trim() === value.JWT_REFRESH_SECRET.trim()) {
+      context.addIssue({
+        code: 'custom',
+        path: ['JWT_REFRESH_SECRET'],
+        message: 'JWT access and refresh secrets must differ in production'
+      });
+    }
   });
 
 const parsedEnv = envSchema.safeParse(process.env);

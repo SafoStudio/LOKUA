@@ -48,8 +48,8 @@ export class AuthUserProviderAdapter implements AuthUserProvider {
     return this.toAuthUser(user);
   }
 
-  async markEmailVerified(id: string): Promise<void> {
-    await this.repository.markEmailVerified(id);
+  async markEmailVerified(id: string, tx?: TransactionContext): Promise<void> {
+    await this.repository.markEmailVerified(id, tx);
   }
 
   private toAuthUser(user: User): AuthUser {

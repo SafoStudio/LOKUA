@@ -11,7 +11,7 @@ import { validatePasswordLength } from '../validation/password.validation.js';
 
 export interface RegisterWithPasswordInput {
   email: string;
-  name: string;
+  name?: string;
   password: string;
   termsAccepted: true;
 }
@@ -39,7 +39,7 @@ export class RegisterWithPasswordUseCase {
 
     const user = await this.registrationTransaction.createUserWithPasswordCredential({
       email,
-      name: input.name.trim(),
+      name: input.name?.trim() ?? '',
       passwordHash,
       termsAcceptedAt: new Date()
     });

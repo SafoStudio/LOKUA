@@ -64,6 +64,8 @@ The API coordinates a one-request-per-second upstream limit across replicas. See
 
 #### JWT_ACCESS_SECRET / JWT_REFRESH_SECRET _Secrets (≥ 32 chars)_
 
+Generate two independent secrets for production. The API rejects matching values and the development values from `.env.example` at production startup.
+
 #### JWT_ACCESS_TTL / JWT_REFRESH_TTL _Token TTLs (15m / 7d)_
 
 #### GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET / GOOGLE_REDIRECT_URI / GOOGLE_SUCCESS_REDIRECT _Google OAuth_

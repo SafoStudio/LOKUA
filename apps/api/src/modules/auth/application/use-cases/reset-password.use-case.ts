@@ -22,6 +22,7 @@ export class ResetPasswordUseCase {
     context: SecurityContext
   ): Promise<void> {
     if (!input.token) throw new AppError('Reset token is required', 400);
+    validatePasswordLength(input.password);
 
     const tokenHash = createHash('sha256').update(input.token).digest('hex');
 
@@ -29,7 +30,6 @@ export class ResetPasswordUseCase {
 
     if (!consumed) throw new AppError('Invalid or expired reset token', 400);
 
-    validatePasswordLength(input.password);
     const passwordHash = await this.passwordHasher.hash(input.password);
 
     await this.passwordCredentials.updatePasswordHash(consumed.userId, passwordHash);

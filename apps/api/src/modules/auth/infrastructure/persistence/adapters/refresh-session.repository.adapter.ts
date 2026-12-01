@@ -78,7 +78,7 @@ export class RefreshSessionRepositoryAdapter implements RefreshSessionRepository
   }
 
   async revokeAllByUserId(userId: string): Promise<void> {
-    await this.repository.manager.transaction(async (manager) => {
+    const revoke = async (manager: EntityManager) => {
       await manager.query('UPDATE users SET session_version = $2 WHERE id = $1', [
         userId,
         randomUUID()
@@ -86,7 +86,13 @@ export class RefreshSessionRepositoryAdapter implements RefreshSessionRepository
       await manager
         .getRepository(RefreshSessionEntity)
         .update({ userId, revokedAt: IsNull() }, { revokedAt: new Date() });
-    });
+    };
+    const manager = this.repository.manager;
+    if (manager.queryRunner?.isTransactionActive) {
+      await revoke(manager);
+      return;
+    }
+    await manager.transaction(revoke);
   }
 
   async revokeFamily(userId: string, familyId: string): Promise<void> {
