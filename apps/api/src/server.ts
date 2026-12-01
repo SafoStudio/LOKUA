@@ -28,7 +28,8 @@ try {
     accountDeletionRouter: modules.accountDeletionRouter
   });
 
-  const server = createServer(app).listen({ port: env.PORT, host: env.BIND_HOST }, () => {
+  const host = env.BIND_HOST ?? (env.NODE_ENV === 'production' ? '0.0.0.0' : '127.0.0.1');
+  const server = createServer(app).listen({ port: env.PORT, host }, () => {
     logger.info(`API running at http://localhost:${env.PORT}`);
     logger.info(`Docs available at http://localhost:${env.PORT}/docs`);
     if (process.connected) process.send?.({ type: 'ready' });
@@ -56,7 +57,7 @@ try {
       stopGeocodingCacheCleanup()
     ]);
 
-    server.close(async (closeErr) => {
+    const finishShutdown = async (closeErr?: Error): Promise<void> => {
       if (closeErr) {
         logger.error({ err: closeErr }, 'HTTP server close failed');
       }
@@ -70,6 +71,10 @@ try {
         logger.error({ err: dbErr }, 'Database close failed');
         process.exit(1);
       }
+    };
+
+    server.close((closeErr) => {
+      void finishShutdown(closeErr);
     });
 
     setTimeout(() => {

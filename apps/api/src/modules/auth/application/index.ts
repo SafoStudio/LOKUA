@@ -73,3 +73,7 @@ export { LogoutAllUseCase } from './use-cases/logout-all.use-case.js';
 
 export type { SecurityContext } from './security-context.js';
 export type { SecurityEventRepository } from './ports/security-event.repository.js';
+export type {
+  AccountRecoveryClaims,
+  AccountRecoveryLinkProvider
+} from './ports/account-recovery-link.provider.js';

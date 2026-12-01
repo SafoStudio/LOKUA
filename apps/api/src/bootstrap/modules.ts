@@ -11,7 +11,7 @@ import {
   createUsersModule,
   ProfileSettingsService
 } from '../modules/users/index.js';
-import { createAccountRecoveryLink, createAuthModule } from '../modules/auth/index.js';
+import { createAuthModule } from '../modules/auth/index.js';
 import { createStorageModule } from '../modules/storage/index.js';
 import { createGeolocationModule } from '../modules/geolocation/index.js';
 import { createEventsModule } from '../modules/events/index.js';
@@ -45,7 +45,7 @@ export function createModules(dataSource: DataSource) {
     dataSource,
     requireAuth: authModule.requireAuth,
     sendEmail: authModule.sendNotificationEmail,
-    accountRecoveryLink: createAccountRecoveryLink
+    accountRecoveryLink: authModule.createAccountRecoveryLink
   });
 
   const moderationModule = createModerationModule({

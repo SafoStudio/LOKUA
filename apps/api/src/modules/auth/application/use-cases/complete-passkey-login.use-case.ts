@@ -8,17 +8,13 @@ import type { SecurityEventRepository } from '../ports/security-event.repository
 import type { SecurityContext } from '../security-context.js';
 
 function getCredentialId(response: unknown): string {
-  if (
-    typeof response !== 'object' ||
-    response === null ||
-    !('id' in response) ||
-    typeof response.id !== 'string' ||
-    response.id.length === 0
-  ) {
+  const id = response && typeof response === 'object' && 'id' in response ? response.id : undefined;
+
+  if (typeof id !== 'string' || !id) {
     throw new AppError('Invalid Passkey response', 400);
   }
 
-  return response.id;
+  return id;
 }
 
 export class CompletePasskeyLoginUseCase {

@@ -26,7 +26,7 @@ export class RegisterWithPasswordUseCase {
   ) {}
 
   async execute(input: RegisterWithPasswordInput, context: SecurityContext): Promise<AuthUser> {
-    if (input.termsAccepted !== true)
+    if (!input.termsAccepted)
       throw new AppError('Потрібно прийняти умови та політику конфіденційності', 400);
     const email = input.email.trim().toLowerCase();
 

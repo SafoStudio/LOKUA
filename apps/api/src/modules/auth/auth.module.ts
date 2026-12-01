@@ -29,6 +29,7 @@ import {
   PasskeyChallengeRepositoryAdapter,
   BcryptPasswordHasher,
   JwtTokenService,
+  JwtAccountRecoveryLinkProvider,
   GoogleOAuthProviderAdapter,
   SimpleWebAuthnVerificationProvider,
   PasswordCredentialEntity,
@@ -80,6 +81,7 @@ export function createAuthModule({
   profiles
 }: CreateAuthModuleDependencies) {
   const roleMiddleware = createRequireRole();
+  const recoveryLinks = new JwtAccountRecoveryLinkProvider(env.JWT_REFRESH_SECRET, env.CLIENT_URL);
 
   const passwordCredentials = new PasswordCredentialRepositoryAdapter(
     dataSource.getRepository(PasswordCredentialEntity)
@@ -356,12 +358,13 @@ export function createAuthModule({
 
   return {
     createAccountDeletionRouter: (accounts: AccountDeletion) =>
-      createAccountDeletionRouter(middleware.requireAuth, accounts, {
+      createAccountDeletionRouter(middleware.requireAuth, accounts, recoveryLinks, {
         ...deletionProof,
         limitCode: rateLimit('deletion-code', 3, 15 * 60_000, (req) => req.user?.id ?? 'unknown'),
         limitProof: rateLimit('deletion-proof', 5, 15 * 60_000, (req) => req.user?.id ?? 'unknown'),
         limitRestore: rateLimit('account-restore', 20, 15 * 60_000)
       }),
+    createAccountRecoveryLink: recoveryLinks.createLink.bind(recoveryLinks),
     sendNotificationEmail: emailService.sendNotificationEmail.bind(emailService),
     rateLimit,
     router,

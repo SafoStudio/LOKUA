@@ -41,13 +41,18 @@ export function createAuthRouter(
   const loginEmailLimit = rateLimit('login-email', 10, 15 * 60_000, (req) =>
     (req.body.email as string).trim().toLowerCase()
   );
-  const mailWindowMs = 15 * 60_000;
-  const resetIpLimit = rateLimit('reset-ip', 10, mailWindowMs);
-  const resetEmailLimit = rateLimit('reset-email', 3, mailWindowMs, (req) =>
+  const fifteenMinuteWindowMs = 15 * 60_000;
+  const resetIpLimit = rateLimit('reset-ip', 10, fifteenMinuteWindowMs);
+  const resetEmailLimit = rateLimit('reset-email', 3, fifteenMinuteWindowMs, (req) =>
     (req.body.email as string).trim().toLowerCase()
   );
-  const resendLimit = rateLimit('resend', 3, mailWindowMs, (req) => req.user?.id ?? 'unknown');
-  const resendIpLimit = rateLimit('resend-ip', 10, mailWindowMs);
+  const resendLimit = rateLimit(
+    'resend',
+    3,
+    fifteenMinuteWindowMs,
+    (req) => req.user?.id ?? 'unknown'
+  );
+  const resendIpLimit = rateLimit('resend-ip', 10, fifteenMinuteWindowMs);
 
   router.post(
     '/register',
@@ -99,7 +104,7 @@ export function createAuthRouter(
   router.post(
     '/change-password',
     middleware.requireAuth,
-    rateLimit('change-password', 8, mailWindowMs, (req) => req.user?.id ?? 'unknown'),
+    rateLimit('change-password', 8, fifteenMinuteWindowMs, (req) => req.user?.id ?? 'unknown'),
     validate({ body: changePasswordSchema }),
     controller.changePassword
   );
@@ -121,7 +126,7 @@ export function createAuthRouter(
   router.post(
     '/passkey/registration/options',
     middleware.requireAuth,
-    rateLimit('enrollment-proof', 8, mailWindowMs, (req) => req.user?.id ?? 'unknown'),
+    rateLimit('enrollment-proof', 8, fifteenMinuteWindowMs, (req) => req.user?.id ?? 'unknown'),
     middleware.authorizePasskeyEnrollment,
     controller.startPasskeyRegistration
   );
@@ -129,6 +134,7 @@ export function createAuthRouter(
   router.post(
     '/passkey/registration/verify',
     middleware.requireAuth,
+    rateLimit('enrollment-verify', 8, fifteenMinuteWindowMs, (req) => req.user?.id ?? 'unknown'),
     validate({ body: passkeyRegistrationVerifySchema }),
     controller.completePasskeyRegistration
   );

@@ -4,7 +4,7 @@ import type {
   TokenService,
   RefreshSessionRepository
 } from '../../../../src/modules/auth/application/index.js';
-import {createMockAuthUser} from "../../../fixtures/users.fixture.js";
+import { createMockAuthUser } from '../../../fixtures/users.fixture.js';
 
 describe('IssueAuthTokensUseCase', () => {
   const tokenService: TokenService = {
@@ -24,7 +24,11 @@ describe('IssueAuthTokensUseCase', () => {
     revokeFamily: vi.fn()
   };
 
-  const useCase = new IssueAuthTokensUseCase(tokenService, refreshSessions, 7 * 24 * 60 * 60 * 1000);
+  const useCase = new IssueAuthTokensUseCase(
+    tokenService,
+    refreshSessions,
+    7 * 24 * 60 * 60 * 1000
+  );
 
   it('issues both access and refresh tokens for user', async () => {
     const mockUser = createMockAuthUser({
@@ -47,14 +51,14 @@ describe('IssueAuthTokensUseCase', () => {
 
     expect(tokenService.signAccessToken).toHaveBeenCalledWith({ userId: 'user-1' });
     expect(tokenService.signRefreshToken).toHaveBeenCalledWith(
-        expect.objectContaining({ userId: 'user-1', jti: expect.any(String) })
+      expect.objectContaining({ userId: 'user-1', jti: expect.any(String) })
     );
     expect(refreshSessions.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          userId: 'user-1',
-          tokenHash: expect.any(String),
-          expiresAt: expect.any(Date)
-        })
+      expect.objectContaining({
+        userId: 'user-1',
+        tokenHash: expect.any(String),
+        expiresAt: expect.any(Date)
+      })
     );
   });
 });

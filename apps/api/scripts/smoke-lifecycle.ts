@@ -101,7 +101,10 @@ function launchTestApi(databaseUrl: string, origin: string): ChildProcess {
 
 async function waitForTestApi(child: ChildProcess, origin: string) {
   await new Promise<void>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error(`Test API startup timed out at ${origin}`)), 25_000);
+    const timer = setTimeout(
+      () => reject(new Error(`Test API startup timed out at ${origin}`)),
+      25_000
+    );
     function ready(message: unknown) {
       if (z.object({ type: z.literal('ready') }).safeParse(message).success) {
         cleanup();
@@ -110,7 +113,9 @@ async function waitForTestApi(child: ChildProcess, origin: string) {
     }
     function exited() {
       cleanup();
-      reject(new Error(`Test API exited before it could listen at ${origin}. Check the startup log.`));
+      reject(
+        new Error(`Test API exited before it could listen at ${origin}. Check the startup log.`)
+      );
     }
     function cleanup() {
       clearTimeout(timer);
@@ -133,7 +138,10 @@ async function stopTestApi(child: ChildProcess) {
 
 function localUrl(raw: string, protocols: string[]) {
   const url = new URL(raw);
-  assert(['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname), 'Use a loopback test endpoint');
+  assert(
+    ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname),
+    'Use a loopback test endpoint'
+  );
   assert(protocols.includes(url.protocol), 'Unexpected test endpoint protocol');
   return url;
 }
@@ -143,7 +151,12 @@ class SmokeSession {
 
   constructor(private readonly origin: string) {}
 
-  async call(path: string, expected: number, method = 'GET', body?: object | Uint8Array<ArrayBuffer>) {
+  async call(
+    path: string,
+    expected: number,
+    method = 'GET',
+    body?: object | Uint8Array<ArrayBuffer>
+  ) {
     const bytes = body instanceof Uint8Array;
     const response = await fetch(`${this.origin}/api/v1${path}`, {
       method,
@@ -162,11 +175,20 @@ class SmokeSession {
       const separator = pair.indexOf('=');
       if (separator > 0) this.cookies.set(pair.slice(0, separator), pair.slice(separator + 1));
     }
-    assert.equal(response.status, expected, `${method} ${path.split('?')[0]} returned ${response.status}`);
+    assert.equal(
+      response.status,
+      expected,
+      `${method} ${path.split('?')[0]} returned ${response.status}`
+    );
     return response;
   }
 
-  async json(path: string, expected: number, method?: string, body?: object | Uint8Array<ArrayBuffer>): Promise<unknown> {
+  async json(
+    path: string,
+    expected: number,
+    method?: string,
+    body?: object | Uint8Array<ArrayBuffer>
+  ): Promise<unknown> {
     return (await this.call(path, expected, method, body)).json();
   }
 }
@@ -182,8 +204,11 @@ async function waitFor<T>(label: string, timeoutMs: number, attempt: () => Promi
 }
 
 async function mailJson(url: URL): Promise<unknown> {
-  const response = await fetch(url, { signal: AbortSignal.timeout(5000), redirect: 'error' })
-    .catch(() => { throw new Error(`Mailpit request failed at ${url.origin}`); });
+  const response = await fetch(url, { signal: AbortSignal.timeout(5000), redirect: 'error' }).catch(
+    () => {
+      throw new Error(`Mailpit request failed at ${url.origin}`);
+    }
+  );
   assert(response.ok, `Mailpit ${url.pathname} returned ${response.status}`);
   return response.json();
 }
@@ -192,7 +217,8 @@ async function verificationToken(mailpit: URL, email: string) {
   const search = new URL('/api/v1/search', mailpit);
   search.searchParams.set('query', `to:${email}`);
   return waitFor('verification email', 20_000, async () => {
-    const { messages } = z.object({ messages: z.array(z.object({ ID: z.string() })).nullable() })
+    const { messages } = z
+      .object({ messages: z.array(z.object({ ID: z.string() })).nullable() })
       .parse(await mailJson(search));
     const [message] = messages ?? [];
     if (!message) return;
@@ -214,22 +240,22 @@ async function register(
   const name = 'Smoke test';
   const { user } = z.object({ user: z.object({ id: uuid }) }).parse(
     await session.json('/auth/register', 201, 'POST', {
-      email, name, password: randomUUID(), termsAccepted: true
+      email,
+      name,
+      password: randomUUID(),
+      termsAccepted: true
     })
   );
   const registration = await database.query('SELECT 1 FROM users WHERE id = $1 AND email = $2', [
-    user.id, email
+    user.id,
+    email
   ]);
-  assert.equal(
-    registration.rowCount,
-    1,
-    'The test API registration is missing from lokua_test'
-  );
+  assert.equal(registration.rowCount, 1, 'The test API registration is missing from lokua_test');
   const token = await verificationToken(mailpit, email);
   await session.call(`/auth/verify-email?token=${token}`, 200);
-  const upload = z.object({ data: z.object({ url: z.url() }) }).parse(
-    await session.json('/media/images?scope=PROFILE', 201, 'POST', image)
-  );
+  const upload = z
+    .object({ data: z.object({ url: z.url() }) })
+    .parse(await session.json('/media/images?scope=PROFILE', 201, 'POST', image));
   await session.call('/onboarding/date-of-birth', 200, 'POST', { birthDate: '1995-06-15' });
   await session.call('/onboarding/profile', 200, 'POST', { name, mainPhotoUrl: upload.data.url });
   await session.call('/onboarding/city', 200, 'POST', { cityId });
@@ -271,15 +297,27 @@ async function main() {
   if (process.argv.includes('--help')) {
     console.log('Usage: pnpm --filter api smoke:lifecycle | smoke:onboarding | smoke:events');
     console.log('Starts its own local API on port 3004. Start db-test, Mailpit and MinIO first.');
-    console.log('Use SMOKE_LIFECYCLE_PORT if 3004 is occupied. Database defaults to localhost:5433/lokua_test.');
+    console.log(
+      'Use SMOKE_LIFECYCLE_PORT if 3004 is occupied. Database defaults to localhost:5433/lokua_test.'
+    );
     console.log('Override the connection with SMOKE_LIFECYCLE_DATABASE_URL or TEST_DATABASE_URL.');
     return;
   }
-  assert(args.length === 0 || (args.length === 1 && (eventsOnly || onboardingOnly)), 'Unknown smoke option');
-  const port = z.coerce.number().int().min(1).max(65535)
+  assert(
+    args.length === 0 || (args.length === 1 && (eventsOnly || onboardingOnly)),
+    'Unknown smoke option'
+  );
+  const port = z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(65535)
     .parse(process.env.SMOKE_LIFECYCLE_PORT ?? 3004);
   const origin = `http://127.0.0.1:${port}`;
-  const mailpit = localUrl(process.env.SMOKE_MAILPIT_URL ?? 'http://127.0.0.1:8025', ['http:', 'https:']);
+  const mailpit = localUrl(process.env.SMOKE_MAILPIT_URL ?? 'http://127.0.0.1:8025', [
+    'http:',
+    'https:'
+  ]);
   const connectionString =
     process.env.SMOKE_LIFECYCLE_DATABASE_URL ??
     process.env.TEST_DATABASE_URL ??
@@ -303,7 +341,10 @@ async function main() {
           AND column_name = 'entry_mode'
       ) AS migrated`
     );
-    assert(schema.rows[0]?.migrated, 'Apply TrackParticipationEntryMode to lokua_test before running this smoke');
+    assert(
+      schema.rows[0]?.migrated,
+      'Apply TrackParticipationEntryMode to lokua_test before running this smoke'
+    );
     if (!eventsOnly) {
       await mailJson(new URL('/api/v1/info', mailpit));
       await checkTestStorage();
@@ -322,15 +363,27 @@ async function main() {
     const categories = catalog.parse(await guest.json('/dictionaries/categories', 200)).data;
     const interests = catalog.parse(await guest.json('/dictionaries/interests', 200)).data;
     assert(categories.length > 0 && interests.length >= 3, 'Seed the test dictionaries');
-    const image = new Uint8Array(await sharp({
-      create: { width: 24, height: 24, channels: 3, background: '#8473a0' }
-    }).png().toBuffer());
-    const options = [mailpit, db, city.rows[0].id, interests.slice(0, 3).map(({ id }) => id), image] as const;
+    const image = new Uint8Array(
+      await sharp({
+        create: { width: 24, height: 24, channels: 3, background: '#8473a0' }
+      })
+        .png()
+        .toBuffer()
+    );
+    const options = [
+      mailpit,
+      db,
+      city.rows[0].id,
+      interests.slice(0, 3).map(({ id }) => id),
+      image
+    ] as const;
     const organizerId = await register(organizer, ...options);
     if (onboardingOnly) {
-      const profile = z.object({
-        user: z.object({ id: uuid, onboardingCompleted: z.literal(true), avatarUrl: z.url() })
-      }).parse(await organizer.json('/auth/me', 200));
+      const profile = z
+        .object({
+          user: z.object({ id: uuid, onboardingCompleted: z.literal(true), avatarUrl: z.url() })
+        })
+        .parse(await organizer.json('/auth/me', 200));
       assert.equal(profile.user.id, organizerId);
       await organizer.call('/auth/logout', 200, 'POST');
       await organizer.call('/auth/me', 401);
@@ -342,12 +395,23 @@ async function main() {
 
     const startsAt = new Date(Date.now() + 2 * 3_600_000);
     const onlineUrl = 'https://example.test/smoke-meeting';
-    const { data: { id } } = idData.parse(await organizer.json('/events', 201, 'POST', {
-      title: 'Lokua lifecycle smoke', description: 'Local smoke fixture',
-      categoryId: categories[0].id, format: 'ONLINE', onlineUrl,
-      participationMode: 'REQUEST', ageRestriction: 'ALL', capacityLimit: 2, isFree: true,
-      firstStartsAt: startsAt, firstEndsAt: new Date(startsAt.getTime() + 3_600_000)
-    }));
+    const {
+      data: { id }
+    } = idData.parse(
+      await organizer.json('/events', 201, 'POST', {
+        title: 'Lokua lifecycle smoke',
+        description: 'Local smoke fixture',
+        categoryId: categories[0].id,
+        format: 'ONLINE',
+        onlineUrl,
+        participationMode: 'REQUEST',
+        ageRestriction: 'ALL',
+        capacityLimit: 2,
+        isFree: true,
+        firstStartsAt: startsAt,
+        firstEndsAt: new Date(startsAt.getTime() + 3_600_000)
+      })
+    );
     const event = `/events/${id}`;
     console.log(`Created smoke event ${id}`);
     await organizer.call(`${event}/publish`, 200, 'POST');
@@ -355,28 +419,47 @@ async function main() {
       data: z.object({ status: z.string(), onlineUrl: z.string().nullable() })
     });
     assert.equal(card.parse(await guest.json(event, 200)).data.onlineUrl, null);
-    const join = z.object({
-      data: z.object({ participation: z.object({ id: uuid, status: z.literal('PENDING') }) })
-    }).parse(await participant.json(`${event}/participations`, 200, 'POST', { message: 'Smoke request' }));
-    await organizer.call(`${event}/applications/${join.data.participation.id}/approve`, 200, 'POST');
+    const join = z
+      .object({
+        data: z.object({ participation: z.object({ id: uuid, status: z.literal('PENDING') }) })
+      })
+      .parse(
+        await participant.json(`${event}/participations`, 200, 'POST', { message: 'Smoke request' })
+      );
+    await organizer.call(
+      `${event}/applications/${join.data.participation.id}/approve`,
+      200,
+      'POST'
+    );
     assert.equal(card.parse(await participant.json(event, 200)).data.onlineUrl, onlineUrl);
-    const inbox = async () => notificationList.parse(await participant.json('/notifications', 200)).data;
-    assert((await inbox()).some((item) => item.type === 'APPLICATION_APPROVED' && item.targetId === id));
+    const inbox = async () =>
+      notificationList.parse(await participant.json('/notifications', 200)).data;
+    assert(
+      (await inbox()).some((item) => item.type === 'APPLICATION_APPROVED' && item.targetId === id)
+    );
 
     await makeEventDue(db, id, organizerId, startsAt);
     await waitFor('the lifecycle worker to complete the event', 85_000, async () => {
       if (card.parse(await participant.json(event, 200)).data.status === 'COMPLETED') return true;
     });
     assert((await inbox()).some((item) => item.type === 'REVIEW_REMINDER' && item.targetId === id));
-    const review = idData.parse(await participant.json(`${event}/reviews`, 201, 'POST', {
-      rating: 5, text: 'Smoke review'
-    }));
+    const review = idData.parse(
+      await participant.json(`${event}/reviews`, 201, 'POST', {
+        rating: 5,
+        text: 'Smoke review'
+      })
+    );
     const reviews = z.object({ data: z.array(z.object({ id: uuid, rating: z.number() })) });
-    assert(reviews.parse(await guest.json(`${event}/reviews`, 200)).data
-      .some((item) => item.id === review.data.id && item.rating === 5));
+    assert(
+      reviews
+        .parse(await guest.json(`${event}/reviews`, 200))
+        .data.some((item) => item.id === review.data.id && item.rating === 5)
+    );
     await organizer.call('/auth/logout', 200, 'POST');
     await participant.call('/auth/logout', 200, 'POST');
-    console.log('PASS: registration, onboarding, publication, approval, completion and public review');
+    console.log(
+      'PASS: registration, onboarding, publication, approval, completion and public review'
+    );
   } finally {
     await Promise.all([db.end(), child ? stopTestApi(child) : undefined]);
   }

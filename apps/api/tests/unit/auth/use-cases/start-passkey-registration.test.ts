@@ -6,8 +6,7 @@ import type {
   PasskeyVerificationService,
   PasskeyCredentialRepository
 } from '../../../../src/modules/auth/application/index.js';
-import {createMockAuthUser} from "../../../fixtures/users.fixture.js";
-
+import { createMockAuthUser } from '../../../fixtures/users.fixture.js';
 
 describe('StartPasskeyRegistrationUseCase', () => {
   const users: AuthUserProvider = {

@@ -3,7 +3,8 @@ import { ok as assert } from 'node:assert/strict';
 import { readdir } from 'node:fs/promises';
 import { Client } from 'pg';
 
-const usage = 'Usage: pnpm --filter api check:db [--test]\n' +
+const usage =
+  'Usage: pnpm --filter api check:db [--test]\n' +
   'Reads DATABASE_URL by default. --test uses TEST_DATABASE_URL or the local lokua_test database.';
 
 const requiredColumns = [
@@ -31,7 +32,10 @@ const requiredIndexes = [
 
 async function main() {
   const args = process.argv.slice(2);
-  if (args.includes('--help')) { console.log(usage); return; }
+  if (args.includes('--help')) {
+    console.log(usage);
+    return;
+  }
   assert(args.length === 0 || (args.length === 1 && args[0] === '--test'), usage);
   const test = args[0] === '--test';
   console.log(`🚀 Checking ${test ? 'test' : 'configured'} PostgreSQL database...`);
@@ -42,7 +46,8 @@ async function main() {
   if (test) {
     const target = new URL(url);
     assert(
-      target.pathname === '/lokua_test' && ['localhost', '127.0.0.1', '[::1]'].includes(target.hostname),
+      target.pathname === '/lokua_test' &&
+        ['localhost', '127.0.0.1', '[::1]'].includes(target.hostname),
       '--test requires a loopback connection to lokua_test'
     );
   }
@@ -58,9 +63,7 @@ async function main() {
     connectionString: url,
     connectionTimeoutMillis: 5000,
     statement_timeout: 8000,
-    ...(process.env.NODE_ENV === 'production' && !test
-      ? { ssl: { rejectUnauthorized: true } }
-      : {})
+    ...(process.env.NODE_ENV === 'production' && !test ? { ssl: { rejectUnauthorized: true } } : {})
   });
   try {
     await client.connect();
@@ -74,7 +77,9 @@ async function main() {
     );
     const installed = new Set(extensions.rows.map(({ extname }) => extname));
     const missingExtensions = ['postgis', 'uuid-ossp'].filter((name) => !installed.has(name));
-    const catalog = await client.query<{ name: string | null }>("SELECT to_regclass('migrations')::text AS name");
+    const catalog = await client.query<{ name: string | null }>(
+      "SELECT to_regclass('migrations')::text AS name"
+    );
     const applied = catalog.rows[0]?.name
       ? await client.query<{ name: string }>('SELECT name FROM migrations')
       : { rows: [] };
@@ -103,7 +108,9 @@ async function main() {
       for (const problem of problems) console.error(`❌ FAIL: ${problem}`);
       process.exitCode = 1;
     } else {
-      console.log(`✅ PASS: PostgreSQL readiness (${appliedNames.size} migrations, ${installed.size} extensions)`);
+      console.log(
+        `✅ PASS: PostgreSQL readiness (${appliedNames.size} migrations, ${installed.size} extensions)`
+      );
     }
   } catch (error) {
     failDatabase('PostgreSQL readiness query', error);
@@ -113,9 +120,10 @@ async function main() {
 }
 
 function failDatabase(operation: string, error: unknown) {
-  const code = error instanceof Error && 'code' in error && typeof error.code === 'string'
-    ? error.code
-    : 'unknown';
+  const code =
+    error instanceof Error && 'code' in error && typeof error.code === 'string'
+      ? error.code
+      : 'unknown';
   console.error(`❌ FAIL: ${operation} (${code})`);
   process.exitCode = 1;
 }

@@ -25,7 +25,7 @@ export class CompletePasskeySignupUseCase {
   ) {}
 
   async execute(input: CompletePasskeySignupInput, context: SecurityContext): Promise<AuthResult> {
-    if (input.termsAccepted !== true)
+    if (!input.termsAccepted)
       throw new AppError('Потрібно прийняти умови та політику конфіденційності', 400);
     const challenge = await this.challenges.consume({
       challenge: input.challenge,

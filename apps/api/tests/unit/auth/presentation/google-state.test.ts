@@ -47,7 +47,10 @@ describe('google.state', () => {
     });
 
     clearGoogleStateCookie(resMock);
-    expect(clearCalls.map(({ name }) => name)).toEqual([GOOGLE_STATE_COOKIE, 'googleOAuthVerifier']);
+    expect(clearCalls.map(({ name }) => name)).toEqual([
+      GOOGLE_STATE_COOKIE,
+      'googleOAuthVerifier'
+    ]);
   });
 
   it('verifies state successfully when cookie matches received state', () => {

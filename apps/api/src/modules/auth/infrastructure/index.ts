@@ -18,6 +18,8 @@ export { BcryptPasswordHasher } from './crypto/bcrypt-password-hasher.js';
 
 export { JwtTokenService } from './crypto/jwt-token.service.js';
 
+export { JwtAccountRecoveryLinkProvider } from './crypto/jwt-account-recovery-link.provider.js';
+
 export { GoogleOAuthProviderAdapter } from './providers/google-oauth.provider.js';
 
 export { SimpleWebAuthnVerificationProvider } from './providers/simple-webauthn-verification.provider.js';
