@@ -7,10 +7,7 @@ export class ReverseGeocodeUseCase {
   constructor(private readonly reverseGeocodingProvider: ReverseGeocodingProvider) {}
 
   async execute(coordinates: Coordinates): Promise<GeocodingResult | null> {
-    if (!isValidCoordinates(coordinates)) {
-      throw new InvalidCoordinatesError();
-    }
-
+    if (!isValidCoordinates(coordinates)) throw new InvalidCoordinatesError();
     return this.reverseGeocodingProvider.reverseGeocode(coordinates);
   }
 }

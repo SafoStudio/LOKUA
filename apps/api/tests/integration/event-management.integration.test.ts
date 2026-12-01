@@ -6,11 +6,20 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppError, TypeOrmUnitOfWork } from '../../src/common/index.js';
 import { errorHandler } from '../../src/middlewares/index.js';
 import { createDictionariesModule } from '../../src/modules/dictionaries/index.js';
-import { CityEntity, CityRepositoryAdapter } from '../../src/modules/dictionaries/infrastructure/index.js';
-import { createGeolocationModule, obfuscateCoordinates } from '../../src/modules/geolocation/index.js';
+import {
+  CityEntity,
+  CityRepositoryAdapter
+} from '../../src/modules/dictionaries/infrastructure/index.js';
+import {
+  createGeolocationModule,
+  obfuscateCoordinates
+} from '../../src/modules/geolocation/index.js';
 import type { LocationProvider } from '../../src/modules/geolocation/index.js';
 import { GeocodeAddressUseCase } from '../../src/modules/geolocation/application/index.js';
-import { GeocodingCacheEntity, GeocodingCacheRepositoryAdapter } from '../../src/modules/geolocation/infrastructure/index.js';
+import {
+  GeocodingCacheEntity,
+  GeocodingCacheRepositoryAdapter
+} from '../../src/modules/geolocation/infrastructure/index.js';
 import { reserveGeocodingSlot } from '../../src/modules/geolocation/infrastructure/persistence/adapters/geocoding-request-slot.js';
 import {
   AccessService,
@@ -21,8 +30,15 @@ import {
   createUserBlocksRouter,
   createUsersModule
 } from '../../src/modules/users/index.js';
-import { createAuthModule, createAccountRecoveryLink } from '../../src/modules/auth/index.js';
-import { BcryptPasswordHasher, PasskeyChallengeEntity, PasskeyChallengeRepositoryAdapter, PasswordCredentialEntity } from '../../src/modules/auth/infrastructure/index.js';
+import { createAuthModule } from '../../src/modules/auth/index.js';
+import { env } from '../../src/config/env.js';
+import {
+  BcryptPasswordHasher,
+  JwtAccountRecoveryLinkProvider,
+  PasskeyChallengeEntity,
+  PasskeyChallengeRepositoryAdapter,
+  PasswordCredentialEntity
+} from '../../src/modules/auth/infrastructure/index.js';
 import { AccountEmailCodeUseCase } from '../../src/modules/auth/application/use-cases/account-email-code.use-case.js';
 import { JwtTokenService } from '../../src/modules/auth/infrastructure/crypto/jwt-token.service.js';
 import { createAuthMiddleware } from '../../src/modules/auth/presentation/http/auth.middleware.js';
@@ -32,7 +48,11 @@ import { TypeOrmEmailChangeStore } from '../../src/modules/auth/infrastructure/p
 import { createEmailChangeRouter } from '../../src/modules/auth/presentation/http/email-change.routes.js';
 import type { ImageOwnership } from '../../src/modules/storage/index.js';
 import type { AuthUser } from '../../src/modules/users/index.js';
-import { UserBlockEntity, UserEntity, UserRepositoryAdapter } from '../../src/modules/users/infrastructure/index.js';
+import {
+  UserBlockEntity,
+  UserEntity,
+  UserRepositoryAdapter
+} from '../../src/modules/users/infrastructure/index.js';
 import { GetEventsUseCase } from '../../src/modules/events/application/index.js';
 import { EventFeedRepositoryAdapter } from '../../src/modules/events/infrastructure/persistence/adapters/event-feed.repository.adapter.js';
 import { createEventsModule } from '../../src/modules/events/index.js';
@@ -41,7 +61,10 @@ import type { CreateNotificationsModuleDependencies } from '../../src/modules/no
 import { NotificationEntity } from '../../src/modules/notifications/infrastructure/index.js';
 import { createModerationModule } from '../../src/modules/moderation/index.js';
 import { AuditLogEntity } from '../../src/modules/moderation/infrastructure/index.js';
-import { toFeedEventView, toMapEventView } from '../../src/modules/events/presentation/http/event.view.js';
+import {
+  toFeedEventView,
+  toMapEventView
+} from '../../src/modules/events/presentation/http/event.view.js';
 import { ListEventParticipationUseCase } from '../../src/modules/events/application/use-cases/list-event-participation.use-case.js';
 import { toOwnParticipationView } from '../../src/modules/events/presentation/http/participation.view.js';
 import { ManageParticipationUseCase } from '../../src/modules/events/application/use-cases/manage-participation.use-case.js';
@@ -133,8 +156,12 @@ describe('event management and feed with PostgreSQL', () => {
     if (!dataSource.isInitialized) return;
     try {
       if (userIds.length) {
-        await dataSource.query('DELETE FROM events WHERE organizer_id = ANY($1::uuid[])', [userIds]);
-        await dataSource.query('DELETE FROM audit_logs WHERE actor_id = ANY($1::uuid[])', [userIds]);
+        await dataSource.query('DELETE FROM events WHERE organizer_id = ANY($1::uuid[])', [
+          userIds
+        ]);
+        await dataSource.query('DELETE FROM audit_logs WHERE actor_id = ANY($1::uuid[])', [
+          userIds
+        ]);
         await dataSource.query('DELETE FROM users WHERE id = ANY($1::uuid[])', [userIds]);
       }
       if (locationIds.length) {
@@ -200,9 +227,7 @@ describe('event management and feed with PostgreSQL', () => {
     sendEmail?: CreateNotificationsModuleDependencies['sendEmail'],
     images?: ImageOwnership
   ) {
-    const viewers = new Map<string, AuthUser>(
-      testUsers.map((user) => [user.id, user])
-    );
+    const viewers = new Map<string, AuthUser>(testUsers.map((user) => [user.id, user]));
     const optionalAuth: RequestHandler = (req, _res, next) => {
       const user = viewers.get(req.get('X-Test-User') ?? '');
       if (user) req.user = user;
@@ -224,11 +249,15 @@ describe('event management and feed with PostgreSQL', () => {
       users: users.users,
       requireAuth
     });
+    const accountRecoveryLinks = new JwtAccountRecoveryLinkProvider(
+      env.JWT_REFRESH_SECRET,
+      env.CLIENT_URL
+    );
     const notifications = createNotificationsModule({
       dataSource,
       requireAuth,
       sendEmail: sendEmail ?? (async () => {}),
-      accountRecoveryLink: createAccountRecoveryLink
+      accountRecoveryLink: accountRecoveryLinks.createLink.bind(accountRecoveryLinks)
     });
     const moderation = createModerationModule({
       dataSource,
@@ -238,10 +267,12 @@ describe('event management and feed with PostgreSQL', () => {
       blocks: users.blocks,
       notifications: notifications.publisher,
       requireAuth,
-      requireRole: (...roles) => (req, res, next) => {
-        if (req.user && roles.includes(req.user.role)) next();
-        else res.sendStatus(403);
-      }
+      requireRole:
+        (...roles) =>
+        (req, res, next) => {
+          if (req.user && roles.includes(req.user.role)) next();
+          else res.sendStatus(403);
+        }
     });
     const events = createEventsModule({
       dataSource,
@@ -264,23 +295,31 @@ describe('event management and feed with PostgreSQL', () => {
     app.use('/events', events.router);
     app.use('/users', events.profilesRouter);
     app.use('/users/me/blocks', createUserBlocksRouter(requireAuth, users.blockSettings));
-    app.use('/users/me/profile', createProfileSettingsRouter(
-      requireAuth,
-      users.profiles,
-      new ProfileSettingsService(users.profileSettings, cities, interests)
-    ));
-    if (images) {
-      app.use('/users/me/photos', createProfilePhotosRouter(
+    app.use(
+      '/users/me/profile',
+      createProfileSettingsRouter(
         requireAuth,
-        new ProfilePhotosService(users.photos, (url, userId) => images.assertOwnedUrl(url, userId, 'PROFILE'))
-      ));
+        users.profiles,
+        new ProfileSettingsService(users.profileSettings, cities, interests)
+      )
+    );
+    if (images) {
+      app.use(
+        '/users/me/photos',
+        createProfilePhotosRouter(
+          requireAuth,
+          new ProfilePhotosService(users.photos, (url, userId) =>
+            images.assertOwnedUrl(url, userId, 'PROFILE')
+          )
+        )
+      );
     }
     app.use('/notifications', notifications.router);
     app.use('/admin', moderation.adminUsersRouter);
     app.use('/reports', moderation.reportsRouter);
     app.use('/geo', geo.router);
     app.use(errorHandler);
-    return { api: request(app), notifications, moderation, events };
+    return { api: request(app), app, notifications, moderation, events };
   }
 
   it('enforces administrator event permissions and caps participation requests per account', async () => {
@@ -292,17 +331,26 @@ describe('event management and feed with PostgreSQL', () => {
       firstStartsAt: new Date(Date.now() + 3_600_000),
       firstEndsAt: new Date(Date.now() + 7_200_000)
     });
-    const feed = await api.get('/events').query({ format: 'ONLINE', limit: 50 })
-      .set('X-Test-User', staff.id).expect(200);
-    expect(feed.body.data).toEqual(expect.arrayContaining([expect.objectContaining({ id: event.id })]));
+    const feed = await api
+      .get('/events')
+      .query({ format: 'ONLINE', limit: 50 })
+      .set('X-Test-User', staff.id)
+      .expect(200);
+    expect(feed.body.data).toEqual(
+      expect.arrayContaining([expect.objectContaining({ id: event.id })])
+    );
     await api.post('/events').set('X-Test-User', staff.id).send(eventData()).expect(403);
     const path = `/events/${event.id}/participations`;
     await api.post(path).set('X-Test-User', staff.id).send({}).expect(403);
     for (let attempt = 0; attempt < 30; attempt++) {
       await api.post(path).set('X-Test-User', viewer.id).send({ unexpected: true }).expect(400);
     }
-    await api.post(`/events/${randomUUID()}/participations`).set('X-Test-User', viewer.id)
-      .send({}).expect(429).expect('Retry-After', /^[1-9]\d*$/);
+    await api
+      .post(`/events/${randomUUID()}/participations`)
+      .set('X-Test-User', viewer.id)
+      .send({})
+      .expect(429)
+      .expect('Retry-After', /^[1-9]\d*$/);
     await api.post(path).set('X-Test-User', staff.id).send({}).expect(403);
   });
 
@@ -320,9 +368,7 @@ describe('event management and feed with PostgreSQL', () => {
     await api.put(`${path}/${participant.id}`).set('X-Test-User', owner.id).expect(204);
     await api.put(`${path}/${participant.id}`).set('X-Test-User', owner.id).expect(204);
     const outgoing = await api.get(path).set('X-Test-User', owner.id).expect(200);
-    expect(outgoing.body.data).toEqual([
-      { userId: participant.id, createdAt: expect.any(String) }
-    ]);
+    expect(outgoing.body.data).toEqual([{ userId: participant.id, createdAt: expect.any(String) }]);
     const incoming = await api.get(path).set('X-Test-User', participant.id).expect(200);
     expect(incoming.body.data).toEqual([]);
     await api.delete(`${path}/${owner.id}`).set('X-Test-User', participant.id).expect(204);
@@ -331,10 +377,14 @@ describe('event management and feed with PostgreSQL', () => {
 
     await api.delete(`${path}/${participant.id}`).set('X-Test-User', owner.id).expect(204);
     await api.delete(`${path}/${participant.id}`).set('X-Test-User', owner.id).expect(204);
-    const restored = await api.get(`/events/${ownerEvent.id}`)
-      .set('X-Test-User', participant.id).expect(200);
+    const restored = await api
+      .get(`/events/${ownerEvent.id}`)
+      .set('X-Test-User', participant.id)
+      .expect(200);
     expect(restored.body.data.participationStatus).toBe('APPROVED');
-    await dataSource.getRepository(UserEntity).update(participant.id, { status: 'PENDING_DELETION' });
+    await dataSource
+      .getRepository(UserEntity)
+      .update(participant.id, { status: 'PENDING_DELETION' });
     await api.put(`${path}/${participant.id}`).set('X-Test-User', owner.id).expect(404);
   });
 
@@ -365,7 +415,9 @@ describe('event management and feed with PostgreSQL', () => {
       { eventId: onlineDraft.id, userId: participant.id, status: 'APPROVED' }
     ]);
 
-    const guest = await get(onlineDraft.id).expect(200).expect('Cache-Control', 'private, no-store');
+    const guest = await get(onlineDraft.id)
+      .expect(200)
+      .expect('Cache-Control', 'private, no-store');
     expect(guest.body.data).toMatchObject({
       organizer: { id: owner.id },
       tags: ['privacy'],
@@ -474,7 +526,10 @@ describe('event management and feed with PostgreSQL', () => {
       isExact: false,
       address: null
     });
-    await participations.update({ eventId: offline.id, userId: participant.id }, { status: 'APPROVED' });
+    await participations.update(
+      { eventId: offline.id, userId: participant.id },
+      { status: 'APPROVED' }
+    );
     const publicCard = await get(offline.id).expect(200);
     expect(publicCard.body.data).not.toHaveProperty('primaryLocationId');
     expect(publicCard.body.data.location).toMatchObject({
@@ -483,7 +538,9 @@ describe('event management and feed with PostgreSQL', () => {
       isExact: false
     });
     expect(publicCard.body.data.location.coordinates).not.toEqual(exactCoordinates);
-    expect(sharedCard.body.data.location.coordinates).toEqual(publicCard.body.data.location.coordinates);
+    expect(sharedCard.body.data.location.coordinates).toEqual(
+      publicCard.body.data.location.coordinates
+    );
     for (const viewer of [owner, participant, admin]) {
       const privateCard = await get(offline.id, viewer).expect(200);
       expect(privateCard.body.data.location).toMatchObject({
@@ -533,19 +590,28 @@ describe('event management and feed with PostgreSQL', () => {
       providerPlaceId: '42'
     };
     let upstreamCalls = 0;
-    const useCase = new GeocodeAddressUseCase({
-      providerName,
-      async geocode() {
-        upstreamCalls++;
-        return result;
-      }
-    }, new GeocodingCacheRepositoryAdapter(repository), { cacheTtlSeconds: 60 });
+    const useCase = new GeocodeAddressUseCase(
+      {
+        providerName,
+        async geocode() {
+          upstreamCalls++;
+          return result;
+        }
+      },
+      new GeocodingCacheRepositoryAdapter(repository),
+      { cacheTtlSeconds: 60 }
+    );
     try {
       const query = { address: 'Kyiv', countryCode: 'UA' };
-      await expect(Promise.all([useCase.execute(query), useCase.execute(query)])).resolves.toEqual([result, result]);
+      await expect(Promise.all([useCase.execute(query), useCase.execute(query)])).resolves.toEqual([
+        result,
+        result
+      ]);
       expect(await repository.countBy({ provider: providerName })).toBe(1);
       const callsBeforeCacheHit = upstreamCalls;
-      await expect(useCase.execute({ address: ' kyiv ', countryCode: 'ua' })).resolves.toEqual(result);
+      await expect(useCase.execute({ address: ' kyiv ', countryCode: 'ua' })).resolves.toEqual(
+        result
+      );
       expect(upstreamCalls).toBe(callsBeforeCacheHit);
     } finally {
       await repository.delete({ provider: providerName });
@@ -560,7 +626,9 @@ describe('event management and feed with PostgreSQL', () => {
       reserveGeocodingSlot(dataSource)
     ]);
     expect(allowed.filter(Boolean)).toHaveLength(1);
-    await dataSource.query("UPDATE geocoding_request_slot SET next_request_at = now() - interval '1 second'");
+    await dataSource.query(
+      "UPDATE geocoding_request_slot SET next_request_at = now() - interval '1 second'"
+    );
     await expect(reserveGeocodingSlot(dataSource)).resolves.toBe(true);
   });
 
@@ -582,31 +650,49 @@ describe('event management and feed with PostgreSQL', () => {
       createdBy: null
     });
     locationIds.push(catalog.id);
-    const created = await api.post('/geo/locations').set('X-Test-User', owner.id).send({
-      name: 'Private venue',
-      address: 'Private address',
-      cityId: kyivId,
-      exactCoordinates,
-      publicCoordinates: exactCoordinates
-    }).expect(201);
+    const created = await api
+      .post('/geo/locations')
+      .set('X-Test-User', owner.id)
+      .send({
+        name: 'Private venue',
+        address: 'Private address',
+        cityId: kyivId,
+        exactCoordinates,
+        publicCoordinates: exactCoordinates
+      })
+      .expect(201);
     const privateId = created.body.data.id as string;
     locationIds.push(privateId);
     expect(created.body.data.publicCoordinates).toEqual(publicCoordinates);
     await api.get(`/geo/locations/${privateId}`).expect(404);
-    await api.get(`/geo/locations/${privateId}?precision=EXACT`).set('X-Test-User', outsider.id).expect(404);
-    await api.get(`/geo/locations/${privateId}?precision=EXACT`).set('X-Test-User', owner.id).expect(200);
-    await expect(manageEvent.create(outsider, eventData({ primaryLocationId: privateId })))
-      .rejects.toMatchObject({ statusCode: 422 });
-    await api.post('/geo/locations').set('X-Test-User', owner.id).send({
-      name: 'Wrong district',
-      address: 'An address',
-      cityId: kyivId,
-      districtId: randomUUID(),
-      exactCoordinates
-    }).expect(400);
+    await api
+      .get(`/geo/locations/${privateId}?precision=EXACT`)
+      .set('X-Test-User', outsider.id)
+      .expect(404);
+    await api
+      .get(`/geo/locations/${privateId}?precision=EXACT`)
+      .set('X-Test-User', owner.id)
+      .expect(200);
+    await expect(
+      manageEvent.create(outsider, eventData({ primaryLocationId: privateId }))
+    ).rejects.toMatchObject({ statusCode: 422 });
+    await api
+      .post('/geo/locations')
+      .set('X-Test-User', owner.id)
+      .send({
+        name: 'Wrong district',
+        address: 'An address',
+        cityId: kyivId,
+        districtId: randomUUID(),
+        exactCoordinates
+      })
+      .expect(400);
     await api.get('/geo/locations/nearby').query({ latitude: '', longitude: '30.52' }).expect(400);
     await api.post('/geo/reverse-geocode').send({ latitude: null, longitude: 30.52 }).expect(400);
-    const nearby = await api.get('/geo/locations/nearby').query({ ...publicCoordinates, radiusMeters: 100 }).expect(200);
+    const nearby = await api
+      .get('/geo/locations/nearby')
+      .query({ ...publicCoordinates, radiusMeters: 100 })
+      .expect(200);
     expect(nearby.body.data).toContainEqual({
       location: {
         id: catalog.id,
@@ -619,19 +705,30 @@ describe('event management and feed with PostgreSQL', () => {
       },
       distanceMeters: 0
     });
-    expect(nearby.body.data).not.toContainEqual(expect.objectContaining({
-      location: expect.objectContaining({ id: privateId })
-    }));
-    const bbox = await api.get('/geo/locations/bbox')
-      .query({ minLat: 50.449, minLng: 30.519, maxLat: 50.451, maxLng: 30.521 }).expect(200);
+    expect(nearby.body.data).not.toContainEqual(
+      expect.objectContaining({
+        location: expect.objectContaining({ id: privateId })
+      })
+    );
+    const bbox = await api
+      .get('/geo/locations/bbox')
+      .query({ minLat: 50.449, minLng: 30.519, maxLat: 50.451, maxLng: 30.521 })
+      .expect(200);
     expect(bbox.body.data).toContainEqual(expect.objectContaining({ id: catalog.id }));
     expect(bbox.body.data).not.toContainEqual(expect.objectContaining({ id: privateId }));
     await dataSource.query('UPDATE locations SET created_by = NULL WHERE id = $1', [privateId]);
-    await api.get(`/geo/locations/${privateId}?precision=EXACT`).set('X-Test-User', outsider.id).expect(404);
+    await api
+      .get(`/geo/locations/${privateId}?precision=EXACT`)
+      .set('X-Test-User', outsider.id)
+      .expect(404);
   });
 
   it('lists personal events by tab with private, stable cursor pagination', async () => {
-    const [viewer, host, blockedHost] = await Promise.all([createUser(), createUser(), createUser()]);
+    const [viewer, host, blockedHost] = await Promise.all([
+      createUser(),
+      createUser(),
+      createUser()
+    ]);
     const minor: AuthUser = { ...viewer, birthDate: new Date(Date.now() - 10 * 365 * 86_400_000) };
     const api = createEventsTestApi([minor, host]);
     const mine = (tab: string, limit = 20, cursor?: string) =>
@@ -757,8 +854,11 @@ describe('event management and feed with PostgreSQL', () => {
       nextCursor: expect.any(String),
       hasMore: true
     });
-    const moreApplications = await mine('APPLICATIONS', 2, applications.body.pagination.nextCursor)
-      .expect(200);
+    const moreApplications = await mine(
+      'APPLICATIONS',
+      2,
+      applications.body.pagination.nextCursor
+    ).expect(200);
     expect(moreApplications.body.data).toMatchObject([
       { id: notConsidered.id, participationStatus: 'NOT_CONSIDERED' }
     ]);
@@ -767,14 +867,21 @@ describe('event management and feed with PostgreSQL', () => {
     const hosted = await mine('ORGANIZING').expect(200);
     expect(hosted.body.data).toEqual([]);
     const drafts = await mine('DRAFTS').expect(200);
-    expect(drafts.body.data).toMatchObject([{ id: draft.id, status: 'DRAFT', firstStartsAt: null }]);
+    expect(drafts.body.data).toMatchObject([
+      { id: draft.id, status: 'DRAFT', firstStartsAt: null }
+    ]);
     expect(drafts.body.data).toHaveLength(1);
     const adminApi = createEventsTestApi([{ ...viewer, role: 'ADMIN' }]);
-    const adminDrafts = await adminApi.get('/events/me').set('X-Test-User', viewer.id)
-      .query({ tab: 'DRAFTS' }).expect(200);
-    expect(adminDrafts.body.data).toEqual(expect.arrayContaining([
-      expect.objectContaining({ id: hiddenDraft.id, isHiddenByAdmin: true })
-    ]));
+    const adminDrafts = await adminApi
+      .get('/events/me')
+      .set('X-Test-User', viewer.id)
+      .query({ tab: 'DRAFTS' })
+      .expect(200);
+    expect(adminDrafts.body.data).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: hiddenDraft.id, isHiddenByAdmin: true })
+      ])
+    );
     const past = await mine('PAST', 1).expect(200);
     expect(past.body.data).toMatchObject([
       { id: cancelled.id, status: 'CANCELLED', cancellationReason: 'Weather', isOrganizer: true }
@@ -785,12 +892,16 @@ describe('event management and feed with PostgreSQL', () => {
       { id: completed.id, status: 'COMPLETED', isOrganizer: true }
     ]);
     expect(morePast.body.pagination.hasMore).toBe(true);
-    const participationHistory = await mine('PAST', 2, morePast.body.pagination.nextCursor).expect(200);
+    const participationHistory = await mine('PAST', 2, morePast.body.pagination.nextCursor).expect(
+      200
+    );
     expect(participationHistory.body.data).toHaveLength(2);
-    expect(participationHistory.body.data).toEqual(expect.arrayContaining([
-      expect.objectContaining({ id: withdrawn.id, participationStatus: 'CANCELLED_BY_USER' }),
-      expect.objectContaining({ id: removed.id, participationStatus: 'REMOVED_BY_ORGANIZER' })
-    ]));
+    expect(participationHistory.body.data).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: withdrawn.id, participationStatus: 'CANCELLED_BY_USER' }),
+        expect.objectContaining({ id: removed.id, participationStatus: 'REMOVED_BY_ORGANIZER' })
+      ])
+    );
     expect(participationHistory.body.pagination).toEqual({ nextCursor: null, hasMore: false });
   });
 
@@ -838,13 +949,14 @@ describe('event management and feed with PostgreSQL', () => {
     const owner = await createUser();
     const users = dataSource.getRepository(UserEntity);
     await users.update(owner.id, { birthDate: new Date('2011-01-01T00:00:00Z') });
-    await expect(manageEvent.create(owner, eventData()))
-      .rejects.toMatchObject({ statusCode: 403 });
+    await expect(manageEvent.create(owner, eventData())).rejects.toMatchObject({ statusCode: 403 });
     await users.update(owner.id, { birthDate: new Date('2009-01-01T00:00:00Z') });
-    await expect(manageEvent.create(owner, eventData({ ageRestriction: 'EIGHTEEN_PLUS' })))
-      .rejects.toMatchObject({ statusCode: 403 });
-    await expect(manageEvent.create(owner, eventData({ ageRestriction: 'SIXTEEN_PLUS' })))
-      .resolves.toMatchObject({ status: 'DRAFT' });
+    await expect(
+      manageEvent.create(owner, eventData({ ageRestriction: 'EIGHTEEN_PLUS' }))
+    ).rejects.toMatchObject({ statusCode: 403 });
+    await expect(
+      manageEvent.create(owner, eventData({ ageRestriction: 'SIXTEEN_PLUS' }))
+    ).resolves.toMatchObject({ status: 'DRAFT' });
 
     for (const patch of [
       { emailVerified: false },
@@ -852,13 +964,19 @@ describe('event management and feed with PostgreSQL', () => {
       { status: 'BLOCKED_PERMANENT' as const }
     ]) {
       await users.update(owner.id, patch);
-      await expect(manageEvent.create(owner, eventData()))
-        .rejects.toMatchObject({ statusCode: 403 });
-      await users.update(owner.id, { emailVerified: true, onboardingCompleted: true, status: 'ACTIVE' });
+      await expect(manageEvent.create(owner, eventData())).rejects.toMatchObject({
+        statusCode: 403
+      });
+      await users.update(owner.id, {
+        emailVerified: true,
+        onboardingCompleted: true,
+        status: 'ACTIVE'
+      });
     }
 
-    await expect(manageEvent.create(owner, eventData({ categoryId: randomUUID() })))
-      .rejects.toMatchObject({ statusCode: 422 });
+    await expect(
+      manageEvent.create(owner, eventData({ categoryId: randomUUID() }))
+    ).rejects.toMatchObject({ statusCode: 422 });
   });
 
   it('rejects event writes authorized before account permissions changed', async () => {
@@ -871,13 +989,16 @@ describe('event management and feed with PostgreSQL', () => {
 
     const sessionVersion = randomUUID();
     await users.update(owner.id, { birthDate: owner.birthDate, sessionVersion });
-    await expect(manageEvent.update(owner, draft.id, { title: 'Stale write' }))
-      .rejects.toMatchObject({ statusCode: 403 });
+    await expect(
+      manageEvent.update(owner, draft.id, { title: 'Stale write' })
+    ).rejects.toMatchObject({ statusCode: 403 });
     await expect(manageEvent.getDraft(owner, draft.id)).resolves.toMatchObject({
-      title: draft.title, status: 'DRAFT'
+      title: draft.title,
+      status: 'DRAFT'
     });
-    await expect(manageEvent.publish({ ...owner, sessionVersion }, draft.id))
-      .resolves.toMatchObject({ status: 'PUBLISHED' });
+    await expect(
+      manageEvent.publish({ ...owner, sessionVersion }, draft.id)
+    ).resolves.toMatchObject({ status: 'PUBLISHED' });
   });
 
   it('does not duplicate an event hidden by moderation', async () => {
@@ -886,8 +1007,7 @@ describe('event management and feed with PostgreSQL', () => {
     const events = dataSource.getRepository(EventEntity);
     await events.update(event.id, { isHiddenByAdmin: true });
 
-    await expect(manageEvent.duplicate(owner, event.id))
-      .rejects.toMatchObject({ statusCode: 404 });
+    await expect(manageEvent.duplicate(owner, event.id)).rejects.toMatchObject({ statusCode: 404 });
     expect(await events.countBy({ organizerId: owner.id })).toBe(1);
   });
 
@@ -926,8 +1046,9 @@ describe('event management and feed with PostgreSQL', () => {
     expect(await manageEvent.update(owner, draft.id, { capacityLimit: 1 })).toMatchObject({
       status: 'FULL'
     });
-    await expect(manageEvent.update(owner, draft.id, { ageRestriction: 'EIGHTEEN_PLUS' }))
-      .rejects.toThrow('Event format or age restriction');
+    await expect(
+      manageEvent.update(owner, draft.id, { ageRestriction: 'EIGHTEEN_PLUS' })
+    ).rejects.toThrow('Event format or age restriction');
     await expect(manageEvent.delete(owner, draft.id)).rejects.toThrow('current status');
     await expect(manageEvent.cancel(owner, draft.id, 'Cancelled')).resolves.toMatchObject({
       status: 'CANCELLED'
@@ -944,7 +1065,7 @@ describe('event management and feed with PostgreSQL', () => {
     const blockedByViewer = await createUser();
     const blockingViewer = await createUser();
     const viewer = {
-      ...await createUser(),
+      ...(await createUser()),
       birthDate: new Date('2011-01-01T00:00:00Z')
     };
     await dataSource.getRepository(UserBlockEntity).insert([
@@ -981,9 +1102,16 @@ describe('event management and feed with PostgreSQL', () => {
     };
     const firstPage = await getEvents.execute(query, viewer);
     expect(firstPage.nextCursor).not.toBeNull();
-    await expect(getEvents.execute({
-      ...query, format: 'OFFLINE', cursor: firstPage.nextCursor ?? undefined
-    }, viewer)).rejects.toMatchObject({ statusCode: 400 });
+    await expect(
+      getEvents.execute(
+        {
+          ...query,
+          format: 'OFFLINE',
+          cursor: firstPage.nextCursor ?? undefined
+        },
+        viewer
+      )
+    ).rejects.toMatchObject({ statusCode: 400 });
     const secondPage = await getEvents.execute(
       { ...query, cursor: firstPage.nextCursor ?? undefined },
       viewer
@@ -994,13 +1122,20 @@ describe('event management and feed with PostgreSQL', () => {
       viewer
     );
     const items = [...firstPage.items, ...secondPage.items, ...thirdPage.items];
-    expect(items.map((event) => event.id)).toEqual([open.id, full.id, outgoingBlockEvent.id].sort());
+    expect(items.map((event) => event.id)).toEqual(
+      [open.id, full.id, outgoingBlockEvent.id].sort()
+    );
     expect(thirdPage.nextCursor).toBeNull();
     expect(items.find((event) => event.id === full.id)?.hasAvailablePlaces).toBe(false);
     expect(toFeedEventView(items[0])).not.toHaveProperty('onlineUrl');
 
-    const onlyAvailable = await getEvents.execute({ ...query, limit: 3, availableOnly: true }, viewer);
-    expect(onlyAvailable.items.map((event) => event.id)).toEqual([open.id, outgoingBlockEvent.id].sort());
+    const onlyAvailable = await getEvents.execute(
+      { ...query, limit: 3, availableOnly: true },
+      viewer
+    );
+    expect(onlyAvailable.items.map((event) => event.id)).toEqual(
+      [open.id, outgoingBlockEvent.id].sort()
+    );
     expect(items.map((event) => event.id)).not.toContain(restricted.id);
     expect(items.map((event) => event.id)).not.toContain(paid.id);
   });
@@ -1046,12 +1181,15 @@ describe('event management and feed with PostgreSQL', () => {
     expect(lviv.items.map((event) => event.id)).toEqual([online.id]);
     const viewer = await createUser();
     await dataSource.getRepository(UserEntity).update(viewer.id, { cityId: lvivId });
-    expect((await getEvents.execute(query, viewer)).items.map((event) => event.id))
-      .toEqual([online.id]);
-    expect((await getEvents.execute({ ...query, cityId: kyivId }, viewer)).items
-      .map((event) => event.id)).toEqual([local.id]);
-    expect((await getEvents.execute({ ...query, to: schedule.firstStartsAt }, null)).items)
-      .toEqual([]);
+    expect((await getEvents.execute(query, viewer)).items.map((event) => event.id)).toEqual([
+      online.id
+    ]);
+    expect(
+      (await getEvents.execute({ ...query, cityId: kyivId }, viewer)).items.map((event) => event.id)
+    ).toEqual([local.id]);
+    expect((await getEvents.execute({ ...query, to: schedule.firstStartsAt }, null)).items).toEqual(
+      []
+    );
   });
 
   it('uses the same public point for map bounds, marker and distance, including ties', async () => {
@@ -1122,52 +1260,75 @@ describe('event management and feed with PostgreSQL', () => {
     }
     const api = createEventsTestApi([owner]);
     const mapFilters = { ...mapQuery.bounds, search: tag };
-    const onlineMap = await api.get('/events/map').query({ ...mapFilters, format: 'ONLINE' })
+    const onlineMap = await api
+      .get('/events/map')
+      .query({ ...mapFilters, format: 'ONLINE' })
       .expect(200);
     expect(onlineMap.body).toEqual({ data: [], pagination: { nextCursor: null, hasMore: false } });
-    await api.get('/events/map').query({ ...mapFilters, search: 'text\0' }).expect(400);
+    await api
+      .get('/events/map')
+      .query({ ...mapFilters, search: 'text\0' })
+      .expect(400);
     await api.get('/events').query({ search: 'text\0' }).expect(400);
     const card = await api.get(`/events/${hidden.id}`).expect(200);
     expect(card.body.data.location).toMatchObject({
-      coordinates: origin, districtId, districtName, address: null, isExact: false
+      coordinates: origin,
+      districtId,
+      districtName,
+      address: null,
+      isExact: false
     });
     expect(markers[0]).not.toHaveProperty('primaryLocationId');
     expect(markers[0]).not.toHaveProperty('address');
     expect(thirdMap.nextCursor).toBeNull();
 
-    const exactViewport = await getEvents.execute({
-      limit: 10,
-      search: tag,
-      bounds: { minLat: 50.454, minLng: 30.524, maxLat: 50.455, maxLng: 30.525 }
-    }, null);
+    const exactViewport = await getEvents.execute(
+      {
+        limit: 10,
+        search: tag,
+        bounds: { minLat: 50.454, minLng: 30.524, maxLat: 50.455, maxLng: 30.525 }
+      },
+      null
+    );
     expect(exactViewport.items).toEqual([]);
 
     const query = { limit: 1, search: tag, origin };
     const firstDistance = await getEvents.execute(query, null);
     const secondDistance = await getEvents.execute(
-      { ...query, cursor: firstDistance.nextCursor ?? undefined }, null
+      { ...query, cursor: firstDistance.nextCursor ?? undefined },
+      null
     );
     const thirdDistance = await getEvents.execute(
-      { ...query, cursor: secondDistance.nextCursor ?? undefined }, null
+      { ...query, cursor: secondDistance.nextCursor ?? undefined },
+      null
     );
     const distanceItems = [...firstDistance.items, ...secondDistance.items, ...thirdDistance.items];
     expect(distanceItems.map((item) => item.id)).toEqual(ids);
     expect(distanceItems.map((item) => item.distanceMeters)).toEqual([0, 0, 0]);
     const otherOwner = await createUser();
-    await dataSource.query('UPDATE locations SET created_by = $2, is_private = true WHERE id = $1', [
-      location.id, otherOwner.id
-    ]);
+    await dataSource.query(
+      'UPDATE locations SET created_by = $2, is_private = true WHERE id = $1',
+      [location.id, otherOwner.id]
+    );
     const privateViewport = await getEvents.execute({ ...mapQuery, limit: 10 }, null);
-    expect(privateViewport.items.map(toMapEventView)).toContainEqual(expect.objectContaining({
-      id: legacy.id, coordinates: origin
-    }));
+    expect(privateViewport.items.map(toMapEventView)).toContainEqual(
+      expect.objectContaining({
+        id: legacy.id,
+        coordinates: origin
+      })
+    );
     const privateCard = await api.get(`/events/${legacy.id}`).expect(200);
     expect(privateCard.body.data.location).toMatchObject({ coordinates: origin, isExact: false });
     expect(thirdDistance.nextCursor).toBeNull();
-    await expect(getEvents.execute({
-      ...mapQuery,
-      cursor: firstDistance.nextCursor ?? undefined
-    }, null)).rejects.toMatchObject({ statusCode: 400 });
+    await expect(
+      getEvents.execute(
+        {
+          ...mapQuery,
+          cursor: firstDistance.nextCursor ?? undefined
+        },
+        null
+      )
+    ).rejects.toMatchObject({ statusCode: 400 });
   });
 
   it('filters future events by active interests matching a category or tag', async () => {
@@ -1176,7 +1337,8 @@ describe('event management and feed with PostgreSQL', () => {
     const category = (await categories.listActive()).find(({ slug }) => slug === 'board-games')!;
     const interest = (await interests.listActive()).find(({ name }) => name === category.name)!;
     await dataSource.query('INSERT INTO user_interests (user_id, interest_id) VALUES ($1, $2)', [
-      viewer.id, interest.id
+      viewer.id,
+      interest.id
     ]);
     const categoryMatch = await publishForFeed(owner, { categoryId: category.id });
     const tagMatch = await publishForFeed(owner, { tags: [interest.name] });
@@ -1193,27 +1355,55 @@ describe('event management and feed with PostgreSQL', () => {
     await api.get('/events').query(query).expect(401);
     const empty = await api.get('/events').query(query).set('X-Test-User', owner.id).expect(200);
     expect(empty.body.data).toEqual([]);
-    const personalized = await api.get('/events').query(query).set('X-Test-User', viewer.id).expect(200);
-    expect(personalized.body.data.map(({ id }: { id: string }) => id).sort())
-      .toEqual([categoryMatch.id, tagMatch.id].sort());
+    const personalized = await api
+      .get('/events')
+      .query(query)
+      .set('X-Test-User', viewer.id)
+      .expect(200);
+    expect(personalized.body.data.map(({ id }: { id: string }) => id).sort()).toEqual(
+      [categoryMatch.id, tagMatch.id].sort()
+    );
 
     const updatedLabel = `Renamed ${randomUUID()}`;
     const originalTag = interest.name.trim().toLowerCase();
-    const [tag] = await dataSource.query<{ id: string }[]>('SELECT id FROM tags WHERE name = $1', [originalTag]);
+    const [tag] = await dataSource.query<{ id: string }[]>('SELECT id FROM tags WHERE name = $1', [
+      originalTag
+    ]);
     try {
-      await dataSource.query('UPDATE categories SET name = $2 WHERE id = $1', [category.id, updatedLabel]);
+      await dataSource.query('UPDATE categories SET name = $2 WHERE id = $1', [
+        category.id,
+        updatedLabel
+      ]);
       await dataSource.query('UPDATE tags SET name = $2 WHERE id = $1', [tag.id, updatedLabel]);
-      await dataSource.query('UPDATE interests SET name = $2 WHERE id = $1', [interest.id, `${updatedLabel} interest`]);
-      const afterRename = await api.get('/events').query(query).set('X-Test-User', viewer.id).expect(200);
-      expect(afterRename.body.data.map(({ id }: { id: string }) => id).sort())
-        .toEqual([categoryMatch.id, tagMatch.id].sort());
+      await dataSource.query('UPDATE interests SET name = $2 WHERE id = $1', [
+        interest.id,
+        `${updatedLabel} interest`
+      ]);
+      const afterRename = await api
+        .get('/events')
+        .query(query)
+        .set('X-Test-User', viewer.id)
+        .expect(200);
+      expect(afterRename.body.data.map(({ id }: { id: string }) => id).sort()).toEqual(
+        [categoryMatch.id, tagMatch.id].sort()
+      );
       await dataSource.query('UPDATE interests SET is_active = false WHERE id = $1', [interest.id]);
-      const afterDeactivation = await api.get('/events').query(query).set('X-Test-User', viewer.id).expect(200);
+      const afterDeactivation = await api
+        .get('/events')
+        .query(query)
+        .set('X-Test-User', viewer.id)
+        .expect(200);
       expect(afterDeactivation.body.data).toEqual([]);
     } finally {
-      await dataSource.query('UPDATE interests SET name = $2, is_active = true WHERE id = $1', [interest.id, interest.name]);
+      await dataSource.query('UPDATE interests SET name = $2, is_active = true WHERE id = $1', [
+        interest.id,
+        interest.name
+      ]);
       await dataSource.query('UPDATE tags SET name = $2 WHERE id = $1', [tag.id, originalTag]);
-      await dataSource.query('UPDATE categories SET name = $2 WHERE id = $1', [category.id, category.name]);
+      await dataSource.query('UPDATE categories SET name = $2 WHERE id = $1', [
+        category.id,
+        category.name
+      ]);
     }
   });
 
@@ -1221,7 +1411,10 @@ describe('event management and feed with PostgreSQL', () => {
     const owner = await createUser();
     const api = createEventsTestApi([owner]);
     const create = (patch: object) =>
-      api.post('/events').set('X-Test-User', owner.id).send({ ...eventData(), ...patch });
+      api
+        .post('/events')
+        .set('X-Test-User', owner.id)
+        .send({ ...eventData(), ...patch });
     await create({ capacityLimit: 2_147_483_648 }).expect(400);
     await create({ firstStartsAt: true, firstEndsAt: 2_000 }).expect(400);
     await create({ title: 'invalid\0title' }).expect(400);
@@ -1247,7 +1440,8 @@ describe('event management and feed with PostgreSQL', () => {
     const occurrences = dataSource.getRepository(EventOccurrenceEntity);
     const participations = dataSource.getRepository(EventParticipationEntity);
     expect(await events.findOneByOrFail({ id: event.id })).toMatchObject({
-      status: 'FULL', hasApprovedParticipants: true
+      status: 'FULL',
+      hasApprovedParticipants: true
     });
     expect(await occurrences.findOneByOrFail({ eventId: event.id })).toMatchObject({
       status: 'FULL'
@@ -1262,20 +1456,23 @@ describe('event management and feed with PostgreSQL', () => {
       status: 'CANCELLED_BY_USER'
     });
     expect(await events.findOneByOrFail({ id: event.id })).toMatchObject({
-      status: 'PUBLISHED', hasApprovedParticipants: true
+      status: 'PUBLISHED',
+      hasApprovedParticipants: true
     });
     expect(await occurrences.findOneByOrFail({ eventId: event.id })).toMatchObject({
       status: 'SCHEDULED'
     });
     await expect(manageEvent.delete(owner, event.id)).rejects.toMatchObject({ statusCode: 409 });
-    await expect(manageEvent.update(owner, event.id, { ageRestriction: 'EIGHTEEN_PLUS' }))
-      .rejects.toMatchObject({ statusCode: 409 });
+    await expect(
+      manageEvent.update(owner, event.id, { ageRestriction: 'EIGHTEEN_PLUS' })
+    ).rejects.toMatchObject({ statusCode: 409 });
     await expect(manageParticipation.join(winner, event.id)).resolves.toMatchObject({
       participation: { id: approved.id, status: 'APPROVED' }
     });
     expect(await participations.countBy({ eventId: event.id })).toBe(1);
-    await expect(manageParticipation.join(other, event.id))
-      .rejects.toMatchObject({ statusCode: 409 });
+    await expect(manageParticipation.join(other, event.id)).rejects.toMatchObject({
+      statusCode: 409
+    });
   });
 
   it('allows a cancelled applicant to apply again without reopening a rejected application', async () => {
@@ -1295,21 +1492,29 @@ describe('event management and feed with PostgreSQL', () => {
 
     const rejected = (await manageParticipation.join(rejectedApplicant, event.id)).participation;
     await manageParticipation.decide(owner, event.id, rejected.id, 'REJECTED');
-    await expect(manageParticipation.join(rejectedApplicant, event.id))
-      .rejects.toMatchObject({ statusCode: 409 });
-    expect(await dataSource.getRepository(EventParticipationEntity).countBy({ eventId: event.id }))
-      .toBe(2);
+    await expect(manageParticipation.join(rejectedApplicant, event.id)).rejects.toMatchObject({
+      statusCode: 409
+    });
+    expect(
+      await dataSource.getRepository(EventParticipationEntity).countBy({ eventId: event.id })
+    ).toBe(2);
   });
 
   it('rejects participation writes authorized before the session was revoked', async () => {
     const [owner, attendee] = await Promise.all([createUser(), createUser()]);
     const event = await publishForFeed(owner, {});
-    await dataSource.getRepository(UserEntity).update(attendee.id, { sessionVersion: randomUUID() });
-    await expect(manageParticipation.join(attendee, event.id))
-      .rejects.toMatchObject({ statusCode: 403 });
-    expect(await dataSource.getRepository(EventParticipationEntity).findOneBy({
-      eventId: event.id, userId: attendee.id
-    })).toBeNull();
+    await dataSource
+      .getRepository(UserEntity)
+      .update(attendee.id, { sessionVersion: randomUUID() });
+    await expect(manageParticipation.join(attendee, event.id)).rejects.toMatchObject({
+      statusCode: 403
+    });
+    expect(
+      await dataSource.getRepository(EventParticipationEntity).findOneBy({
+        eventId: event.id,
+        userId: attendee.id
+      })
+    ).toBeNull();
   });
 
   it('reports a schedule conflict when one attendee joins overlapping events concurrently', async () => {
@@ -1330,24 +1535,29 @@ describe('event management and feed with PostgreSQL', () => {
     const accounts = dataSource.getRepository(UserEntity);
     const restricted = await publishForFeed(owner, { ageRestriction: 'EIGHTEEN_PLUS' });
     await accounts.update(viewer.id, { birthDate: new Date('2009-01-01T00:00:00Z') });
-    await expect(manageParticipation.join(viewer, restricted.id))
-      .rejects.toMatchObject({ statusCode: 404 });
-    await expect(manageParticipation.join(owner, restricted.id))
-      .rejects.toMatchObject({ statusCode: 409 });
+    await expect(manageParticipation.join(viewer, restricted.id)).rejects.toMatchObject({
+      statusCode: 404
+    });
+    await expect(manageParticipation.join(owner, restricted.id)).rejects.toMatchObject({
+      statusCode: 409
+    });
     await accounts.update(viewer.id, { birthDate: viewer.birthDate, emailVerified: false });
-    await expect(manageParticipation.join(viewer, restricted.id))
-      .rejects.toMatchObject({ statusCode: 403 });
+    await expect(manageParticipation.join(viewer, restricted.id)).rejects.toMatchObject({
+      statusCode: 403
+    });
     await accounts.update(viewer.id, { emailVerified: true });
 
     const blocks = dataSource.getRepository(UserBlockEntity);
     await blocks.insert({ blockerId: owner.id, blockedId: viewer.id });
-    await expect(manageParticipation.join(viewer, restricted.id))
-      .rejects.toMatchObject({ statusCode: 404 });
+    await expect(manageParticipation.join(viewer, restricted.id)).rejects.toMatchObject({
+      statusCode: 404
+    });
     await blocks.delete({ blockerId: owner.id, blockedId: viewer.id });
     const reverseViewer = await createUser();
     await blocks.insert({ blockerId: reverseViewer.id, blockedId: owner.id });
-    await expect(manageParticipation.join(reverseViewer, restricted.id))
-      .resolves.toMatchObject({ participation: { status: 'APPROVED' } });
+    await expect(manageParticipation.join(reverseViewer, restricted.id)).resolves.toMatchObject({
+      participation: { status: 'APPROVED' }
+    });
 
     const request = await publishForFeed(owner, { participationMode: 'REQUEST' });
     await expect(manageParticipation.join(viewer, request.id)).resolves.toMatchObject({
@@ -1364,10 +1574,12 @@ describe('event management and feed with PostgreSQL', () => {
 
     const events = dataSource.getRepository(EventEntity);
     await events.update(restricted.id, { firstStartsAt: now });
-    await expect(manageParticipation.cancel(viewer, restricted.id))
-      .rejects.toMatchObject({ statusCode: 409 });
-    await expect(manageParticipation.join(await createUser(), restricted.id))
-      .rejects.toMatchObject({ statusCode: 409 });
+    await expect(manageParticipation.cancel(viewer, restricted.id)).rejects.toMatchObject({
+      statusCode: 409
+    });
+    await expect(manageParticipation.join(await createUser(), restricted.id)).rejects.toMatchObject(
+      { statusCode: 409 }
+    );
   });
 
   it('serializes approvals, keeps pending requests outside capacity and releases a removed place', async () => {
@@ -1382,18 +1594,21 @@ describe('event management and feed with PostgreSQL', () => {
     expect(b.status).toBe('PENDING');
     const events = dataSource.getRepository(EventEntity);
     expect(await events.findOneByOrFail({ id: event.id })).toMatchObject({ status: 'PUBLISHED' });
-    await expect(manageParticipation.decide(first, event.id, b.id, 'APPROVED'))
-      .rejects.toMatchObject({ statusCode: 404 });
-    await expect(listParticipation.execute(first, event.id, 'APPLICATIONS', { limit: 10 }))
-      .rejects.toMatchObject({ statusCode: 404 });
+    await expect(
+      manageParticipation.decide(first, event.id, b.id, 'APPROVED')
+    ).rejects.toMatchObject({ statusCode: 404 });
+    await expect(
+      listParticipation.execute(first, event.id, 'APPLICATIONS', { limit: 10 })
+    ).rejects.toMatchObject({ statusCode: 404 });
 
     const page = await listParticipation.execute(owner, event.id, 'APPLICATIONS', { limit: 1 });
     const next = await listParticipation.execute(owner, event.id, 'APPLICATIONS', {
       limit: 1,
       cursor: page.nextCursor ?? undefined
     });
-    expect([...page.items, ...next.items].map(({ participation }) => participation.id))
-      .toEqual([a.id, b.id].sort());
+    expect([...page.items, ...next.items].map(({ participation }) => participation.id)).toEqual(
+      [a.id, b.id].sort()
+    );
 
     const outcomes = await Promise.allSettled([
       manageParticipation.decide(owner, event.id, a.id, 'APPROVED'),
@@ -1409,8 +1624,9 @@ describe('event management and feed with PostgreSQL', () => {
     await expect(manageParticipation.join(third, event.id)).resolves.toMatchObject({
       participation: { status: 'PENDING' }
     });
-    await expect(listParticipation.execute(loserUser, event.id, 'PARTICIPANTS', { limit: 10 }))
-      .rejects.toMatchObject({ statusCode: 403 });
+    await expect(
+      listParticipation.execute(loserUser, event.id, 'PARTICIPANTS', { limit: 10 })
+    ).rejects.toMatchObject({ statusCode: 403 });
     const roster = await listParticipation.execute(winnerUser, event.id, 'PARTICIPANTS', {
       limit: 10
     });
@@ -1421,12 +1637,17 @@ describe('event management and feed with PostgreSQL', () => {
     const removed = await manageParticipation.remove(owner, event.id, winner.id, 'Private reason');
     expect(toOwnParticipationView(removed)).not.toHaveProperty('removalReason');
     expect(await events.findOneByOrFail({ id: event.id })).toMatchObject({ status: 'PUBLISHED' });
-    await expect(manageParticipation.decide(owner, event.id, loser.id, 'APPROVED'))
-      .resolves.toMatchObject({ status: 'APPROVED' });
+    await expect(
+      manageParticipation.decide(owner, event.id, loser.id, 'APPROVED')
+    ).resolves.toMatchObject({ status: 'APPROVED' });
   });
 
   it('protects applications and attendee profiles when event or account eligibility changes', async () => {
-    const [owner, approved, pending] = await Promise.all([createUser(), createUser(), createUser()]);
+    const [owner, approved, pending] = await Promise.all([
+      createUser(),
+      createUser(),
+      createUser()
+    ]);
     const event = await publishForFeed(owner, { participationMode: 'REQUEST' });
     const attendee = (await manageParticipation.join(approved, event.id)).participation;
     const application = (await manageParticipation.join(pending, event.id)).participation;
@@ -1441,13 +1662,19 @@ describe('event management and feed with PostgreSQL', () => {
     await api.get(`/events/${event.id}/participants`).set('X-Test-User', approved.id).expect(403);
     await dataSource.getRepository(EventEntity).update(event.id, { isHiddenByAdmin: true });
     await api.get(`/events/${event.id}/applications`).set('X-Test-User', owner.id).expect(404);
-    await expect(manageParticipation.decide(owner, event.id, application.id, 'REJECTED'))
-      .rejects.toMatchObject({ statusCode: 404 });
-    await expect(manageParticipation.remove(owner, event.id, attendee.id))
-      .rejects.toMatchObject({ statusCode: 404 });
+    await expect(
+      manageParticipation.decide(owner, event.id, application.id, 'REJECTED')
+    ).rejects.toMatchObject({ statusCode: 404 });
+    await expect(manageParticipation.remove(owner, event.id, attendee.id)).rejects.toMatchObject({
+      statusCode: 404
+    });
     const participations = dataSource.getRepository(EventParticipationEntity);
-    expect(await participations.findOneByOrFail({ id: application.id })).toMatchObject({ status: 'PENDING' });
-    expect(await participations.findOneByOrFail({ id: attendee.id })).toMatchObject({ status: 'APPROVED' });
+    expect(await participations.findOneByOrFail({ id: application.id })).toMatchObject({
+      status: 'PENDING'
+    });
+    expect(await participations.findOneByOrFail({ id: attendee.id })).toMatchObject({
+      status: 'APPROVED'
+    });
   });
 
   it('rejects without storing a reason and forbids reapplying', async () => {
@@ -1457,8 +1684,9 @@ describe('event management and feed with PostgreSQL', () => {
     const { participation } = await manageParticipation.join(applicant, event.id, 'Hello');
     const blocks = dataSource.getRepository(UserBlockEntity);
     await blocks.insert({ blockerId: owner.id, blockedId: applicant.id });
-    await expect(manageParticipation.decide(owner, event.id, participation.id, 'APPROVED'))
-      .rejects.toMatchObject({ statusCode: 409 });
+    await expect(
+      manageParticipation.decide(owner, event.id, participation.id, 'APPROVED')
+    ).rejects.toMatchObject({ statusCode: 409 });
 
     const rejected = await manageParticipation.decide(
       owner,
@@ -1555,7 +1783,9 @@ describe('event management and feed with PostgreSQL', () => {
       updatedAt: end
     });
     expect(await events.findOneByOrFail({ id: draft.id })).toMatchObject({ status: 'DRAFT' });
-    expect(await events.findOneByOrFail({ id: cancelled.id })).toMatchObject({ status: 'CANCELLED' });
+    expect(await events.findOneByOrFail({ id: cancelled.id })).toMatchObject({
+      status: 'CANCELLED'
+    });
     expect(await occurrences.findOneByOrFail({ eventId: cancelled.id })).toMatchObject({
       status: 'CANCELLED'
     });
@@ -1564,7 +1794,9 @@ describe('event management and feed with PostgreSQL', () => {
     await lifecycle.execute();
     expect(await readApplication(pending.id)).toMatchObject({ statusUpdatedAt: start });
     expect(await events.findOneByOrFail({ id: event.id })).toMatchObject({ updatedAt: end });
-    expect(await occurrences.findOneByOrFail({ id: occurrence.id })).toMatchObject({ updatedAt: end });
+    expect(await occurrences.findOneByOrFail({ id: occurrence.id })).toMatchObject({
+      updatedAt: end
+    });
   });
 
   it('skips locked events and rolls back all lifecycle writes if a batch fails', async () => {
@@ -1586,7 +1818,9 @@ describe('event management and feed with PostgreSQL', () => {
     await unitOfWork.run(async (tx) => {
       await eventRepository.inTransaction(tx).lockEvent(locked.id);
       await lifecycle.execute();
-      expect(await events.findOneByOrFail({ id: locked.id })).toMatchObject({ status: 'PUBLISHED' });
+      expect(await events.findOneByOrFail({ id: locked.id })).toMatchObject({
+        status: 'PUBLISHED'
+      });
       expect(await events.findOneByOrFail({ id: due.id })).toMatchObject({ status: 'COMPLETED' });
       expect(await occurrences.findOneByOrFail({ eventId: due.id })).toMatchObject({
         status: 'COMPLETED'
@@ -1651,13 +1885,19 @@ describe('event management and feed with PostgreSQL', () => {
     await accounts.update(outsider.id, { emailVerified: false });
     await post(outsider, 'Unverified account').expect(403);
     await accounts.update(outsider.id, { emailVerified: true });
-    const eligibleVisitor = await api.post(`/events/${otherEvent.id}/comments`)
-      .set('X-Test-User', outsider.id).send({ text: 'A visitor with a verified account' }).expect(201);
+    const eligibleVisitor = await api
+      .post(`/events/${otherEvent.id}/comments`)
+      .set('X-Test-User', outsider.id)
+      .send({ text: 'A visitor with a verified account' })
+      .expect(201);
     expect(eligibleVisitor.body.data.isOrganizer).toBe(false);
     await post(owner, '  ').expect(400);
     const root = (await post(owner, '  First comment  ').expect(201)).body.data;
     expect(root).toMatchObject({
-      text: 'First comment', parentId: null, author: { id: owner.id }, isOrganizer: true
+      text: 'First comment',
+      parentId: null,
+      author: { id: owner.id },
+      isOrganizer: true
     });
     expect(root.author).not.toHaveProperty('email');
     const reply = (await post(participant, 'A reply', root.id).expect(201)).body.data;
@@ -1680,8 +1920,8 @@ describe('event management and feed with PostgreSQL', () => {
     await blocks.insert({ blockerId: outsider.id, blockedId: participant.id });
     const filteredThread = await list(outsider).query({ parentId: root.id }).expect(200);
     expect(filteredThread.body.data).toEqual([]);
-    const outsiderReply = (await post(outsider, 'Reply from the blocker', root.id).expect(201))
-      .body.data;
+    const outsiderReply = (await post(outsider, 'Reply from the blocker', root.id).expect(201)).body
+      .data;
     const reverseThread = await list(participant).query({ parentId: root.id }).expect(200);
     expect(reverseThread.body.data).toEqual(
       expect.arrayContaining([expect.objectContaining({ id: outsiderReply.id })])
@@ -1700,7 +1940,11 @@ describe('event management and feed with PostgreSQL', () => {
     await api.delete(replyPath).set('X-Test-User', owner.id).expect(204);
     await api.delete(`${path}/${outsiderReply.id}`).set('X-Test-User', outsider.id).expect(204);
     await api.delete(`${path}/${secondRoot.id}`).set('X-Test-User', participant.id).expect(204);
-    await api.patch(replyPath).set('X-Test-User', participant.id).send({ text: 'Changed' }).expect(404);
+    await api
+      .patch(replyPath)
+      .set('X-Test-User', participant.id)
+      .send({ text: 'Changed' })
+      .expect(404);
     const afterRemoval = await list().query({ parentId: root.id }).expect(200);
     expect(afterRemoval.body.data).toEqual([]);
     await list(admin).query({ archive: true }).expect(404);
@@ -1708,10 +1952,9 @@ describe('event management and feed with PostgreSQL', () => {
     const end = new Date(Date.now() - 1);
     const start = new Date(end.getTime() - 60 * 60 * 1000);
     await events.update(event.id, { firstStartsAt: start, firstEndsAt: end });
-    await dataSource.getRepository(EventOccurrenceEntity).update(
-      { eventId: event.id },
-      { startsAt: start, endsAt: end }
-    );
+    await dataSource
+      .getRepository(EventOccurrenceEntity)
+      .update({ eventId: event.id }, { startsAt: start, endsAt: end });
     await list().expect(404);
     await post(owner, 'The discussion has closed').expect(404);
     const lifecycle = new AdvanceEventLifecycleUseCase(
@@ -1727,16 +1970,20 @@ describe('event management and feed with PostgreSQL', () => {
       { id: root.id, isArchived: true },
       { id: secondRoot.id, isArchived: true }
     ]);
-    const archivedThread = await list(admin).query({ archive: true, parentId: root.id }).expect(200);
+    const archivedThread = await list(admin)
+      .query({ archive: true, parentId: root.id })
+      .expect(200);
     expect(archivedThread.body.data).toHaveLength(2);
-    expect(archivedThread.body.data).toEqual(expect.arrayContaining([
-      expect.objectContaining({ id: reply.id, isArchived: true, text: 'Updated reply' }),
-      expect.objectContaining({
-        id: outsiderReply.id,
-        isArchived: true,
-        text: 'Reply from the blocker'
-      })
-    ]));
+    expect(archivedThread.body.data).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: reply.id, isArchived: true, text: 'Updated reply' }),
+        expect.objectContaining({
+          id: outsiderReply.id,
+          isArchived: true,
+          text: 'Reply from the blocker'
+        })
+      ])
+    );
   });
 
   it('protects moderated discussions and rejects writes after session revocation', async () => {
@@ -1751,7 +1998,11 @@ describe('event management and feed with PostgreSQL', () => {
     });
     const api = createEventsTestApi([owner, admin]);
     const path = `/events/${event.id}/comments`;
-    const created = await api.post(path).set('X-Test-User', owner.id).send({ text: 'Original' }).expect(201);
+    const created = await api
+      .post(path)
+      .set('X-Test-User', owner.id)
+      .send({ text: 'Original' })
+      .expect(201);
     const commentId = created.body.data.id;
     const commentPath = `${path}/${commentId}`;
     const comments = dataSource.getRepository(DiscussionCommentEntity);
@@ -1772,7 +2023,8 @@ describe('event management and feed with PostgreSQL', () => {
     await api.patch(commentPath).set('X-Test-User', owner.id).send({ text: 'Stale' }).expect(403);
     await api.delete(commentPath).set('X-Test-User', owner.id).expect(403);
     expect(await comments.findOneByOrFail({ id: commentId })).toMatchObject({
-      text: 'Original', isArchived: false
+      text: 'Original',
+      isArchived: false
     });
   });
 
@@ -1790,8 +2042,9 @@ describe('event management and feed with PostgreSQL', () => {
       api.post(`/events/${id}/comments`).set('X-Test-User', owner.id).send({ text: 'New comment' });
     await post(first.id).expect(201);
     await api.delete(`/events/${first.id}`).set('X-Test-User', owner.id).expect(204);
-    expect(await dataSource.getRepository(DiscussionCommentEntity).countBy({ eventId: first.id }))
-      .toBe(0);
+    expect(
+      await dataSource.getRepository(DiscussionCommentEntity).countBy({ eventId: first.id })
+    ).toBe(0);
     const responses = await Promise.all(Array.from({ length: 20 }, () => post(second.id)));
     expect(responses.filter(({ status }) => status === 201)).toHaveLength(19);
     expect(responses.filter(({ status }) => status === 429)).toHaveLength(1);
@@ -1882,12 +2135,16 @@ describe('event management and feed with PostgreSQL', () => {
     const card = await api.get(`/events/${event.id}`).expect(200);
     expect(card.body.data.organizer).toMatchObject({ rating: 3, ratingCount: 4 });
     expect(card.body.data).toMatchObject({ rating: 4.5, ratingCount: 2 });
-    expect(card.body.data.reviews.data.map(({ id }: { id: string }) => id).sort())
-      .toEqual([firstReview.id, secondReview.id].sort());
+    expect(card.body.data.reviews.data.map(({ id }: { id: string }) => id).sort()).toEqual(
+      [firstReview.id, secondReview.id].sort()
+    );
     const reviewPath = `/events/${event.id}/reviews/${firstReview.id}`;
     await api.patch(reviewPath).set('X-Test-User', owner.id).send({ rating: 1 }).expect(403);
-    const edited = await api.patch(reviewPath).set('X-Test-User', first.id)
-      .send({ rating: 3, text: null }).expect(200);
+    const edited = await api
+      .patch(reviewPath)
+      .set('X-Test-User', first.id)
+      .send({ rating: 3, text: null })
+      .expect(200);
     expect(edited.body.data).toMatchObject({ rating: 3, text: null });
     const updatedCard = await api.get(`/events/${event.id}`).expect(200);
     expect(updatedCard.body.data).toMatchObject({ rating: 3.5, ratingCount: 2 });
@@ -1927,10 +2184,14 @@ describe('event management and feed with PostgreSQL', () => {
     const acceptedPin = targets[pinned.findIndex(({ status }) => status === 200)];
     await pin(acceptedPin, false).expect(200);
     await pin(rejectedPin, true).expect(200);
-    const profile = await api.get(profilePath).expect(200).expect('Cache-Control', 'private, no-store');
+    const profile = await api
+      .get(profilePath)
+      .expect(200)
+      .expect('Cache-Control', 'private, no-store');
     expect(profile.body.data.reviews.data).toHaveLength(3);
-    expect(profile.body.data.reviews.data.every(({ isPinned }: { isPinned: boolean }) => isPinned))
-      .toBe(true);
+    expect(
+      profile.body.data.reviews.data.every(({ isPinned }: { isPinned: boolean }) => isPinned)
+    ).toBe(true);
     const nextPage = await api
       .get(`${profilePath}/reviews`)
       .query({ cursor: profile.body.data.reviews.pagination.nextCursor })
@@ -1986,10 +2247,10 @@ describe('event management and feed with PostgreSQL', () => {
     await users.update(reviewer.id, { birthDate: reviewer.birthDate });
     const { body } = await submit().expect(201);
     const reviewPath = `${path}/${body.data.id}`;
-    const reply = () => api.post(`${reviewPath}/reply`)
-      .set('X-Test-User', owner.id).send({ text: 'Thanks' });
-    const pin = () => api.put(`${reviewPath}/pin`)
-      .set('X-Test-User', owner.id).send({ isPinned: true });
+    const reply = () =>
+      api.post(`${reviewPath}/reply`).set('X-Test-User', owner.id).send({ text: 'Thanks' });
+    const pin = () =>
+      api.put(`${reviewPath}/pin`).set('X-Test-User', owner.id).send({ isPinned: true });
 
     await events.update(event.id, { isHiddenByAdmin: true });
     await api.get(path).set('X-Test-User', owner.id).expect(404);
@@ -2004,7 +2265,9 @@ describe('event management and feed with PostgreSQL', () => {
     await pin().expect(403);
     const reviews = dataSource.getRepository(EventReviewEntity);
     expect(await reviews.findOneByOrFail({ id: body.data.id })).toMatchObject({
-      rating: 5, organizerReply: null, isPinned: false
+      rating: 5,
+      organizerReply: null,
+      isPinned: false
     });
   });
 
@@ -2018,19 +2281,23 @@ describe('event management and feed with PostgreSQL', () => {
     await users.update(unverified.id, { emailVerified: false });
     const rows = dataSource.getRepository(NotificationEntity);
     const notices = await rows.save(
-      [verified, unverified].map((user, index) => rows.create({
-        recipientId: user.id,
-        type: 'ACCOUNT_STATUS_CHANGED',
-        targetType: 'USER',
-        targetId: user.id,
-        title: 'Account status',
-        message: 'Account status changed',
-        emailDueAt: new Date(index)
-      }))
+      [verified, unverified].map((user, index) =>
+        rows.create({
+          recipientId: user.id,
+          type: 'ACCOUNT_STATUS_CHANGED',
+          targetType: 'USER',
+          targetId: user.id,
+          title: 'Account status',
+          message: 'Account status changed',
+          emailDueAt: new Date(index)
+        })
+      )
     );
     const delivered: string[] = [];
     let finishSmtp!: () => void;
-    const smtpResponse = new Promise<void>((resolve) => { finishSmtp = resolve; });
+    const smtpResponse = new Promise<void>((resolve) => {
+      finishSmtp = resolve;
+    });
     const { notifications } = createEventsTestContext([], async ({ to }) => {
       delivered.push(to);
       if (delivered.length === 1) await smtpResponse;
@@ -2039,7 +2306,8 @@ describe('event management and feed with PostgreSQL', () => {
     try {
       await expect.poll(() => delivered).toEqual([verified.email]);
       const locked = await dataSource.query(
-        'SELECT id FROM notifications WHERE id = $1 FOR UPDATE NOWAIT', [notices[0].id]
+        'SELECT id FROM notifications WHERE id = $1 FOR UPDATE NOWAIT',
+        [notices[0].id]
       );
       expect(locked).toEqual([{ id: notices[0].id }]);
       await notifications.startDeliveryWorker()();
@@ -2065,23 +2333,27 @@ describe('event management and feed with PostgreSQL', () => {
 
     const rows = dataSource.getRepository(NotificationEntity);
     const [first, , moderated] = await rows.save(
-      [visible, visible, hidden].map((event, i) => rows.create({
-        recipientId: recipient.id,
-        type: 'EVENT_CHANGED',
-        targetType: 'EVENT',
-        targetId: event.id,
-        title: 'Event update',
-        message: event.title,
-        createdAt: new Date(3000 - i * 1000),
-        emailDueAt: event.id === hidden.id ? new Date(0) : null
-      }))
+      [visible, visible, hidden].map((event, i) =>
+        rows.create({
+          recipientId: recipient.id,
+          type: 'EVENT_CHANGED',
+          targetType: 'EVENT',
+          targetId: event.id,
+          title: 'Event update',
+          message: event.title,
+          createdAt: new Date(3000 - i * 1000),
+          emailDueAt: event.id === hidden.id ? new Date(0) : null
+        })
+      )
     );
     const delivered: string[] = [];
     const { api, notifications } = createEventsTestContext([recipient], async ({ to }) => {
       delivered.push(to);
     });
-    const inbox = () => api.get('/notifications').set('X-Test-User', recipient.id).query({ limit: 1 });
-    const markRead = (id: string) => api.patch(`/notifications/${id}/read`).set('X-Test-User', recipient.id);
+    const inbox = () =>
+      api.get('/notifications').set('X-Test-User', recipient.id).query({ limit: 1 });
+    const markRead = (id: string) =>
+      api.patch(`/notifications/${id}/read`).set('X-Test-User', recipient.id);
 
     const firstPage = await inbox().expect(200);
     expect(firstPage.body).toMatchObject({ unreadCount: 2, data: [{ id: first.id }] });
@@ -2095,53 +2367,71 @@ describe('event management and feed with PostgreSQL', () => {
     await notifications.startDeliveryWorker()();
     expect(delivered).not.toContain(recipient.email);
     expect(await rows.findOneByOrFail({ id: moderated.id })).toMatchObject({
-      isRead: false, emailDueAt: null
+      isRead: false,
+      emailDueAt: null
     });
   });
 
   it('queues event notifications transactionally and honors email preferences at delivery', async () => {
-    const [owner, attendee, applicant] = await Promise.all([createUser(), createUser(), createUser()]);
+    const [owner, attendee, applicant] = await Promise.all([
+      createUser(),
+      createUser(),
+      createUser()
+    ]);
     const delivered: string[] = [];
     let failDelivery = true;
-    const { api, notifications } = createEventsTestContext([owner, attendee, applicant], async ({ to }) => {
-      if (failDelivery) throw new Error('SMTP unavailable');
-      delivered.push(to);
-    });
+    const { api, notifications } = createEventsTestContext(
+      [owner, attendee, applicant],
+      async ({ to }) => {
+        if (failDelivery) throw new Error('SMTP unavailable');
+        delivered.push(to);
+      }
+    );
     const event = await publishForFeed(owner, { participationMode: 'REQUEST' });
     const events = dataSource.getRepository(EventEntity);
     const hour = 60 * 60 * 1000;
     const start = new Date(Date.now() + 6 * hour);
     const end = new Date(start.getTime() + hour);
     await events.update(event.id, { firstStartsAt: start, firstEndsAt: end });
-    await dataSource.getRepository(EventOccurrenceEntity).update(
-      { eventId: event.id },
-      { startsAt: start, endsAt: end }
-    );
+    await dataSource
+      .getRepository(EventOccurrenceEntity)
+      .update({ eventId: event.id }, { startsAt: start, endsAt: end });
     const join = (user: AuthUser) =>
       api.post(`/events/${event.id}/participations`).set('X-Test-User', user.id).send({});
     const joined = await join(attendee).expect(200);
     await join(attendee).expect(200);
     await join(applicant).expect(200);
-    const approve = () => api
-      .post(`/events/${event.id}/applications/${joined.body.data.participation.id}/approve`)
-      .set('X-Test-User', owner.id);
+    const approve = () =>
+      api
+        .post(`/events/${event.id}/applications/${joined.body.data.participation.id}/approve`)
+        .set('X-Test-User', owner.id);
     await approve().expect(200);
     await approve().expect(200);
 
     const inbox = (user: AuthUser) => api.get('/notifications').set('X-Test-User', user.id);
     await api.get('/notifications').expect(401);
     const organizerInbox = await inbox(owner).query({ limit: 1 }).expect(200);
-    expect(organizerInbox.body.data).toMatchObject([{ type: 'NEW_APPLICATION', targetId: event.id }]);
+    expect(organizerInbox.body.data).toMatchObject([
+      { type: 'NEW_APPLICATION', targetId: event.id }
+    ]);
     expect(organizerInbox.body.pagination.hasMore).toBe(true);
     const organizerNext = await inbox(owner)
       .query({ limit: 1, cursor: organizerInbox.body.pagination.nextCursor })
       .expect(200);
     expect(organizerNext.body.pagination).toEqual({ nextCursor: null, hasMore: false });
     const attendeeInbox = await inbox(attendee).expect(200);
-    expect(attendeeInbox.body.data).toMatchObject([{ type: 'APPLICATION_APPROVED', isRead: false }]);
+    expect(attendeeInbox.body.data).toMatchObject([
+      { type: 'APPLICATION_APPROVED', isRead: false }
+    ]);
     const notificationId = attendeeInbox.body.data[0].id;
-    await api.patch(`/notifications/${notificationId}/read`).set('X-Test-User', applicant.id).expect(404);
-    await api.patch(`/notifications/${notificationId}/read`).set('X-Test-User', attendee.id).expect(204);
+    await api
+      .patch(`/notifications/${notificationId}/read`)
+      .set('X-Test-User', applicant.id)
+      .expect(404);
+    await api
+      .patch(`/notifications/${notificationId}/read`)
+      .set('X-Test-User', attendee.id)
+      .expect(204);
 
     const rows = dataSource.getRepository(NotificationEntity);
     await notifications.startDeliveryWorker()();
@@ -2154,15 +2444,25 @@ describe('event management and feed with PostgreSQL', () => {
     expect(delivered).toEqual([attendee.email]);
     expect(await rows.findOneByOrFail({ id: notificationId })).toMatchObject({ emailDueAt: null });
 
-    await api.patch('/notifications/preferences').set('X-Test-User', attendee.id)
-      .send({ emailEnabled: false }).expect(200);
-    const preferences = await api.get('/notifications/preferences').set('X-Test-User', attendee.id).expect(200);
+    await api
+      .patch('/notifications/preferences')
+      .set('X-Test-User', attendee.id)
+      .send({ emailEnabled: false })
+      .expect(200);
+    const preferences = await api
+      .get('/notifications/preferences')
+      .set('X-Test-User', attendee.id)
+      .expect(200);
     expect(preferences.body.data).toEqual({ emailEnabled: false });
 
-    await api.patch(`/events/${event.id}`).set('X-Test-User', owner.id)
-      .send({ onlineUrl: 'https://example.com/updated-meeting' }).expect(200);
-    expect(await rows.countBy({ type: 'EVENT_CHANGED', recipientId: attendee.id, targetId: event.id }))
-      .toBe(1);
+    await api
+      .patch(`/events/${event.id}`)
+      .set('X-Test-User', owner.id)
+      .send({ onlineUrl: 'https://example.com/updated-meeting' })
+      .expect(200);
+    expect(
+      await rows.countBy({ type: 'EVENT_CHANGED', recipientId: attendee.id, targetId: event.id })
+    ).toBe(1);
 
     let cutoff = new Date();
     const lifecycle = new AdvanceEventLifecycleUseCase(
@@ -2177,7 +2477,9 @@ describe('event management and feed with PostgreSQL', () => {
     await lifecycle.execute();
     await lifecycle.execute();
     const reminder = await rows.findOneByOrFail({
-      recipientId: attendee.id, type: 'EVENT_REMINDER_24H', targetId: event.id
+      recipientId: attendee.id,
+      type: 'EVENT_REMINDER_24H',
+      targetId: event.id
     });
     expect(await rows.countBy({ type: 'EVENT_REMINDER_24H', targetId: event.id })).toBe(1);
     expect(await rows.countBy({ type: 'EVENT_REMINDER_24H', targetId: hiddenEvent.id })).toBe(0);
@@ -2192,29 +2494,44 @@ describe('event management and feed with PostgreSQL', () => {
     expect(await rows.countBy({ type: 'REVIEW_REMINDER', targetId: event.id })).toBe(1);
     expect(await rows.countBy({ type: 'REVIEW_REMINDER', targetId: hiddenEvent.id })).toBe(0);
     expect((await events.findOneByOrFail({ id: hiddenEvent.id })).status).toBe('COMPLETED');
-    expect(await rows.findOneByOrFail({ type: 'REVIEW_REMINDER', targetId: event.id })).toMatchObject({
-      recipientId: attendee.id, emailDueAt: null
+    expect(
+      await rows.findOneByOrFail({ type: 'REVIEW_REMINDER', targetId: event.id })
+    ).toMatchObject({
+      recipientId: attendee.id,
+      emailDueAt: null
     });
 
     const cancelled = await publishForFeed(owner, { participationMode: 'REQUEST' });
     await events.update(cancelled.id, { firstStartsAt: start, firstEndsAt: end });
     for (const user of [attendee, applicant]) {
-      await api.post(`/events/${cancelled.id}/participations`)
-        .set('X-Test-User', user.id).send({}).expect(200);
+      await api
+        .post(`/events/${cancelled.id}/participations`)
+        .set('X-Test-User', user.id)
+        .send({})
+        .expect(200);
     }
-    await api.post(`/events/${cancelled.id}/cancel`).set('X-Test-User', owner.id)
-      .send({ reason: 'Weather' }).expect(200);
+    await api
+      .post(`/events/${cancelled.id}/cancel`)
+      .set('X-Test-User', owner.id)
+      .send({ reason: 'Weather' })
+      .expect(200);
     const cancellations = await rows.findBy({ type: 'EVENT_CANCELLED', targetId: cancelled.id });
-    expect(cancellations.map(({ recipientId }) => recipientId).sort())
-      .toEqual([attendee.id, applicant.id].sort());
+    expect(cancellations.map(({ recipientId }) => recipientId).sort()).toEqual(
+      [attendee.id, applicant.id].sort()
+    );
     expect(cancellations.map(({ message }) => message)).toEqual([
-      expect.stringContaining('Weather'), expect.stringContaining('Weather')
+      expect.stringContaining('Weather'),
+      expect.stringContaining('Weather')
     ]);
   });
 
   it('shares full profiles with the organizer and approved participants', async () => {
     const [owner, applicant, attendee, outsider, staff] = await Promise.all([
-      createUser(), createUser(), createUser(), createUser(), createUser()
+      createUser(),
+      createUser(),
+      createUser(),
+      createUser(),
+      createUser()
     ]);
     const admin = { ...staff, role: 'ADMIN' as const };
     const api = createEventsTestApi([owner, applicant, attendee, outsider, admin]);
@@ -2251,16 +2568,19 @@ describe('event management and feed with PostgreSQL', () => {
     await manageParticipation.decide(owner, event.id, first.id, 'APPROVED');
     for (const viewer of [attendee, admin]) {
       const roster = await get(participants, viewer).expect(200);
-      expect(roster.body.data.find(({ user }: { user: { id: string } }) => user.id === applicant.id)?.user)
-        .toEqual(profile);
+      expect(
+        roster.body.data.find(({ user }: { user: { id: string } }) => user.id === applicant.id)
+          ?.user
+      ).toEqual(profile);
     }
     await dataSource.getRepository(UserBlockEntity).insert({
       blockerId: applicant.id,
       blockedId: attendee.id
     });
     const filtered = await get(participants, attendee).expect(200);
-    expect(filtered.body.data.map(({ user }: { user: { id: string } }) => user.id))
-      .toEqual([attendee.id]);
+    expect(filtered.body.data.map(({ user }: { user: { id: string } }) => user.id)).toEqual([
+      attendee.id
+    ]);
   });
 
   it('paginates public organizer history and filters age, hidden events, and blocks', async () => {
@@ -2287,16 +2607,23 @@ describe('event management and feed with PostgreSQL', () => {
     expect(page.body.pagination).toEqual({ nextCursor: expected[0], hasMore: true });
     expect(page.body.data[0]).not.toHaveProperty('onlineUrl');
     expect(page.body.data[0]).not.toHaveProperty('primaryLocationId');
-    const next = await api.get(`${path}/events`).query({ limit: 1, cursor: expected[0] }).expect(200);
+    const next = await api
+      .get(`${path}/events`)
+      .query({ limit: 1, cursor: expected[0] })
+      .expect(200);
     expect(next.body.data).toMatchObject([{ id: expected[1] }]);
     expect(next.body.pagination).toEqual({ nextCursor: null, hasMore: false });
     const authenticated = await api.get(path).set('X-Test-User', viewer.id).expect(200);
     expect(authenticated.body.data.age).toEqual(expect.any(Number));
-    expect(authenticated.body.data.history.data.map(({ id }: { id: string }) => id).sort())
-      .toEqual([...expected, restricted.id].sort());
-    expect(authenticated.body.data.history.data.map(({ id }: { id: string }) => id))
-      .not.toContain(future.id);
-    await dataSource.getRepository(UserBlockEntity).insert({ blockerId: owner.id, blockedId: viewer.id });
+    expect(authenticated.body.data.history.data.map(({ id }: { id: string }) => id).sort()).toEqual(
+      [...expected, restricted.id].sort()
+    );
+    expect(authenticated.body.data.history.data.map(({ id }: { id: string }) => id)).not.toContain(
+      future.id
+    );
+    await dataSource
+      .getRepository(UserBlockEntity)
+      .insert({ blockerId: owner.id, blockedId: viewer.id });
     await api.get(`${path}/events`).set('X-Test-User', viewer.id).expect(404);
   });
 
@@ -2338,36 +2665,53 @@ describe('event management and feed with PostgreSQL', () => {
     const [user, other] = await Promise.all([createUser(), createUser()]);
     const users = createUsersModule({ dataSource });
     const tokens = new JwtTokenService();
-    const { requireAuth } = createAuthMiddleware({ tokenService: tokens, users: users.authUsers, access: users.access });
+    const { requireAuth } = createAuthMiddleware({
+      tokenService: tokens,
+      users: users.authUsers,
+      access: users.access
+    });
     const messages: { email: string; token: string }[] = [];
     const previousAddresses: string[] = [];
     const changeEmail = new ChangeEmailUseCase(
       new TypeOrmEmailChangeStore(dataSource),
       new JwtEmailChangeTokens('test-only-email-change-secret'),
-      async (email, token) => { messages.push({ email, token }); },
-      async (email) => { previousAddresses.push(email); }
+      async (email, token) => {
+        messages.push({ email, token });
+      },
+      async (email) => {
+        previousAddresses.push(email);
+      }
     );
     const app = express();
     app.use(express.json());
-    app.use(createEmailChangeRouter(
-      requireAuth,
-      changeEmail,
-      {
-        async execute({ email, password }) {
-          const account = await users.authUsers.findByEmail(email);
-          if (!account || password !== 'valid-password') throw new AppError('Invalid credentials', 401);
-          return account;
+    app.use(
+      createEmailChangeRouter(
+        requireAuth,
+        changeEmail,
+        {
+          async execute({ email, password }) {
+            const account = await users.authUsers.findByEmail(email);
+            if (!account || password !== 'valid-password')
+              throw new AppError('Invalid credentials', 401);
+            return account;
+          }
+        },
+        {
+          async verify() {
+            throw new Error('Passkey verification was not expected');
+          }
         }
-      },
-      { async verify() { throw new Error('Passkey verification was not expected'); } }
-    ));
+      )
+    );
     app.use(errorHandler);
     const api = request(app);
     const [ownerToken, otherToken] = await Promise.all(
       [user, other].map(({ id }) => tokens.signAccessToken({ userId: id }))
     );
     const start = (email: string, password = 'valid-password') =>
-      api.post('/change-email').set('Authorization', `Bearer ${ownerToken}`)
+      api
+        .post('/change-email')
+        .set('Authorization', `Bearer ${ownerToken}`)
         .send({ email, proof: { method: 'password', password } });
     const confirm = (session: string, token: string) =>
       api.post('/change-email/confirm').set('Authorization', `Bearer ${session}`).send({ token });
@@ -2391,7 +2735,9 @@ describe('event management and feed with PostgreSQL', () => {
     const upcoming = await publishForFeed(owner, {});
     const completed = await publishForFeed(attendee, {});
     const organizerHistory = await publishForFeed(owner, {});
-    await dataSource.getRepository(EventEntity).update(organizerHistory.id, { status: 'COMPLETED' });
+    await dataSource
+      .getRepository(EventEntity)
+      .update(organizerHistory.id, { status: 'COMPLETED' });
     const discussionEvent = await publishForFeed(attendee, {});
     await dataSource.getRepository(EventEntity).update(discussionEvent.id, {
       firstStartsAt: new Date(Date.now() + 30 * 60_000),
@@ -2420,9 +2766,12 @@ describe('event management and feed with PostgreSQL', () => {
       passwordHash: await new BcryptPasswordHasher().hash(password)
     });
     const received: string[] = [];
-    const { api, events, notifications } = createEventsTestContext([owner, attendee], async (mail) => {
-      if (mail.to === owner.email) received.push(mail.message);
-    });
+    const { api, events, notifications } = createEventsTestContext(
+      [owner, attendee],
+      async (mail) => {
+        if (mail.to === owner.email) received.push(mail.message);
+      }
+    );
     const removedImages: string[] = [];
     let cleanupAttempts = 0;
     let clock = now;
@@ -2456,24 +2805,37 @@ describe('event management and feed with PostgreSQL', () => {
     const recoveryDeadline = new Date(pending.body.data.recoverUntil);
     expect(recoveryDeadline.getTime() - now.getTime()).toBe(30 * 86_400_000);
     const [session] = await dataSource.query<{ revoked_at: Date }[]>(
-      'SELECT revoked_at FROM refresh_sessions WHERE id = $1', [sessionId]
+      'SELECT revoked_at FROM refresh_sessions WHERE id = $1',
+      [sessionId]
     );
     expect(session.revoked_at).toEqual(now);
     const eventRows = dataSource.getRepository(EventEntity);
-    expect(await eventRows.findOneByOrFail({ id: upcoming.id })).toMatchObject({ status: 'CANCELLED' });
-    expect(await dataSource.getRepository(EventOccurrenceEntity).findOneByOrFail({ eventId: upcoming.id }))
-      .toMatchObject({ status: 'CANCELLED' });
+    expect(await eventRows.findOneByOrFail({ id: upcoming.id })).toMatchObject({
+      status: 'CANCELLED'
+    });
+    expect(
+      await dataSource
+        .getRepository(EventOccurrenceEntity)
+        .findOneByOrFail({ eventId: upcoming.id })
+    ).toMatchObject({ status: 'CANCELLED' });
     await api.get(`/users/${owner.id}`).expect(404);
     const pendingOrganizer = await api.get(`/events/${organizerHistory.id}`).expect(200);
-    expect(pendingOrganizer.body.data.organizer).toMatchObject({ id: null, name: null, avatarUrl: null });
+    expect(pendingOrganizer.body.data.organizer).toMatchObject({
+      id: null,
+      name: null,
+      avatarUrl: null
+    });
     const pendingReviews = await api.get(`/events/${completed.id}/reviews`).expect(200);
-    expect(pendingReviews.body.data).toMatchObject([{ author: { id: null, name: null, avatarUrl: null } }]);
+    expect(pendingReviews.body.data).toMatchObject([
+      { author: { id: null, name: null, avatarUrl: null } }
+    ]);
     const inbox = await api.get('/notifications').set('X-Test-User', attendee.id).expect(200);
     expect(inbox.body.data).toMatchObject([{ type: 'EVENT_CANCELLED', targetId: upcoming.id }]);
     for (let attempt = 0; attempt < 50 && received.length === 0; attempt++) {
       await notifications.startDeliveryWorker()();
     }
-    const link = received.find((message) => message.includes('Відновити акаунт: '))
+    const link = received
+      .find((message) => message.includes('Відновити акаунт: '))
       ?.split('Відновити акаунт: ')[1];
     expect(link).toBeDefined();
     const recoveryToken = new URLSearchParams(new URL(link!).hash.slice(1)).get('token');
@@ -2481,7 +2843,9 @@ describe('event management and feed with PostgreSQL', () => {
     await accountApi.post('/account/restore').send({ token: recoveryToken }).expect(400);
     await remove(originalToken).expect(401);
     await api.get(`/users/${owner.id}`).expect(200);
-    expect(await eventRows.findOneByOrFail({ id: upcoming.id })).toMatchObject({ status: 'CANCELLED' });
+    expect(await eventRows.findOneByOrFail({ id: upcoming.id })).toMatchObject({
+      status: 'CANCELLED'
+    });
 
     clock = new Date(now.getTime() + 1000);
     const restoredUser = await users.authUsers.findById(owner.id);
@@ -2490,21 +2854,34 @@ describe('event management and feed with PostgreSQL', () => {
       sessionVersion: restoredUser?.sessionVersion
     });
     if (!restoredUser) throw new Error('Restored account missing');
-    const challenges = new PasskeyChallengeRepositoryAdapter(dataSource.getRepository(PasskeyChallengeEntity));
+    const challenges = new PasskeyChallengeRepositoryAdapter(
+      dataSource.getRepository(PasskeyChallengeEntity)
+    );
     let emailCode = '';
-    const enrollmentCodes = new AccountEmailCodeUseCase(challenges, 'ENROLLMENT_EMAIL', async (_email, code) => {
-      emailCode = code;
-    });
-    const deletionCodes = new AccountEmailCodeUseCase(challenges, 'DELETION_EMAIL', async (_email, code) => {
-      emailCode = code;
-    });
-    const removeWithEmail = () => accountApi.delete('/account')
-      .set('Authorization', `Bearer ${freshToken}`).send({ proof: { method: 'email', code: emailCode } });
+    const enrollmentCodes = new AccountEmailCodeUseCase(
+      challenges,
+      'ENROLLMENT_EMAIL',
+      async (_email, code) => {
+        emailCode = code;
+      }
+    );
+    const deletionCodes = new AccountEmailCodeUseCase(
+      challenges,
+      'DELETION_EMAIL',
+      async (_email, code) => {
+        emailCode = code;
+      }
+    );
+    const removeWithEmail = () =>
+      accountApi
+        .delete('/account')
+        .set('Authorization', `Bearer ${freshToken}`)
+        .send({ proof: { method: 'email', code: emailCode } });
     await enrollmentCodes.requestCode(restoredUser);
     await removeWithEmail().expect(400);
     await deletionCodes.requestCode(restoredUser);
     const second = await removeWithEmail().expect(202);
-    const secondLink = await createAccountRecoveryLink(owner.id, clock);
+    const secondLink = await auth.createAccountRecoveryLink(owner.id, clock);
     const secondToken = new URLSearchParams(new URL(secondLink).hash.slice(1)).get('token');
     clock = new Date(second.body.data.recoverUntil);
     await accountApi.post('/account/restore').send({ token: secondToken }).expect(400);
@@ -2515,7 +2892,9 @@ describe('event management and feed with PostgreSQL', () => {
     const userRows = dataSource.getRepository(UserEntity);
     expect(await userRows.findOneBy({ email: owner.email })).toBeNull();
     expect(await userRows.findOneByOrFail({ id: owner.id })).toMatchObject({
-      status: 'DELETED', name: 'Видалений користувач', birthDate: null
+      status: 'DELETED',
+      name: 'Видалений користувач',
+      birthDate: null
     });
     clock = new Date(clock.getTime() + 5 * 60_000);
     expect(await accounts.finalizeNext()).toBe(true);
@@ -2523,12 +2902,16 @@ describe('event management and feed with PostgreSQL', () => {
     expect(removedImages).toEqual([owner.id]);
     expect((await userRows.findOneByOrFail({ id: owner.id })).mediaCleanupAt).toBeNull();
     const archivedReviews = await api.get(`/events/${completed.id}/reviews`).expect(200);
-    expect(archivedReviews.body.data).toMatchObject([{
-      rating: 5,
-      author: { id: null, name: 'Видалений користувач', avatarUrl: null }
-    }]);
-    const discussion = await api.get(`/events/${discussionEvent.id}/comments`)
-      .set('X-Test-User', attendee.id).expect(200);
+    expect(archivedReviews.body.data).toMatchObject([
+      {
+        rating: 5,
+        author: { id: null, name: 'Видалений користувач', avatarUrl: null }
+      }
+    ]);
+    const discussion = await api
+      .get(`/events/${discussionEvent.id}/comments`)
+      .set('X-Test-User', attendee.id)
+      .expect(200);
     expect(discussion.body.data).toMatchObject([{ text: 'A previous comment', author: null }]);
   });
 
@@ -2536,13 +2919,15 @@ describe('event management and feed with PostgreSQL', () => {
     await dataSource.transaction(async (manager) => {
       await manager.query("INSERT INTO countries (code, name) VALUES ('XZ', 'Test Country')");
       const cities = manager.getRepository(CityEntity);
-      const other = await cities.save(cities.create({
-        country_code: 'XZ',
-        slug: 'kyiv',
-        name: 'Other Kyiv',
-        latitude: 0,
-        longitude: 0
-      }));
+      const other = await cities.save(
+        cities.create({
+          country_code: 'XZ',
+          slug: 'kyiv',
+          name: 'Other Kyiv',
+          latitude: 0,
+          longitude: 0
+        })
+      );
       const provider = new CityRepositoryAdapter(cities);
       await expect(provider.findBySlug('kyiv', 'UA')).resolves.toMatchObject({ id: kyivId });
       await expect(provider.findBySlug('kyiv', 'XZ')).resolves.toMatchObject({ id: other.id });
@@ -2559,8 +2944,8 @@ describe('event management and feed with PostgreSQL', () => {
     const admin = (path: string) => api.get(path).set('X-Test-User', staff.id);
     await api.get('/admin/categories').expect(401);
     await api.post('/admin/categories').set('X-Test-User', owner.id).send(category).expect(403);
-    const createCategory = (body: object) => api.post('/admin/categories')
-      .set('X-Test-User', staff.id).send(body);
+    const createCategory = (body: object) =>
+      api.post('/admin/categories').set('X-Test-User', staff.id).send(body);
     const [first, second] = await Promise.all([createCategory(category), createCategory(category)]);
     expect([first.status, second.status].sort()).toEqual([201, 409]);
     const created = first.status === 201 ? first : second;
@@ -2568,7 +2953,11 @@ describe('event management and feed with PostgreSQL', () => {
     categoryIds.push(categoryId);
     expect(created.body.data).toMatchObject({ ...category, isActive: true });
     await createCategory({ ...category, name: 'bad\0name' }).expect(400);
-    const other = await createCategory({ ...category, name: `${slug}-other`, slug: `${slug}-other` }).expect(201);
+    const other = await createCategory({
+      ...category,
+      name: `${slug}-other`,
+      slug: `${slug}-other`
+    }).expect(201);
     categoryIds.push(other.body.data.id);
     const patchCategory = (id: string, body: object) =>
       api.patch(`/admin/categories/${id}`).set('X-Test-User', staff.id).send(body);
@@ -2578,44 +2967,73 @@ describe('event management and feed with PostgreSQL', () => {
     const publicCategories = await api.get('/dictionaries/categories').expect(200);
     expect(publicCategories.body.data).toContainEqual(created.body.data);
     const event = await publishForFeed(owner, { categoryId });
-    const changed = await api.patch(`/admin/categories/${categoryId}`).set('X-Test-User', staff.id)
-      .send({ orderNum: 21, icon: null, isActive: false }).expect(200);
+    const changed = await api
+      .patch(`/admin/categories/${categoryId}`)
+      .set('X-Test-User', staff.id)
+      .send({ orderNum: 21, icon: null, isActive: false })
+      .expect(200);
     expect(changed.body.data).toMatchObject({ orderNum: 21, icon: null, isActive: false });
-    expect((await api.get('/dictionaries/categories').expect(200)).body.data)
-      .not.toContainEqual(expect.objectContaining({ id: categoryId }));
-    expect((await admin('/admin/categories').expect(200)).body.data).toContainEqual(changed.body.data);
-    await expect(manageEvent.create(owner, eventData({ categoryId })))
-      .rejects.toMatchObject({ statusCode: 422 });
-    await expect(manageEvent.update(owner, event.id, { title: 'Updated existing event' }))
-      .resolves.toMatchObject({ categoryId });
+    expect((await api.get('/dictionaries/categories').expect(200)).body.data).not.toContainEqual(
+      expect.objectContaining({ id: categoryId })
+    );
+    expect((await admin('/admin/categories').expect(200)).body.data).toContainEqual(
+      changed.body.data
+    );
+    await expect(manageEvent.create(owner, eventData({ categoryId }))).rejects.toMatchObject({
+      statusCode: 422
+    });
+    await expect(
+      manageEvent.update(owner, event.id, { title: 'Updated existing event' })
+    ).resolves.toMatchObject({ categoryId });
 
-    const interest = await api.post('/admin/interests').set('X-Test-User', staff.id)
-      .send({ name: `Interest ${randomUUID()}` }).expect(201);
+    const interest = await api
+      .post('/admin/interests')
+      .set('X-Test-User', staff.id)
+      .send({ name: `Interest ${randomUUID()}` })
+      .expect(201);
     const interestId = interest.body.data.id;
     interestIds.push(interestId);
-    await api.post('/admin/interests').set('X-Test-User', staff.id)
-      .send({ name: interest.body.data.name }).expect(409);
+    await api
+      .post('/admin/interests')
+      .set('X-Test-User', staff.id)
+      .send({ name: interest.body.data.name })
+      .expect(409);
     const { interests } = createDictionariesModule({ dataSource });
-    const currentIds = [interestId, ...(await interests.listActive())
-      .filter(({ id }) => id !== interestId).slice(0, 2).map(({ id }) => id)];
+    const currentIds = [
+      interestId,
+      ...(await interests.listActive())
+        .filter(({ id }) => id !== interestId)
+        .slice(0, 2)
+        .map(({ id }) => id)
+    ];
     const profile = () => api.get('/users/me/profile').set('X-Test-User', owner.id);
     const updateInterests = (ids: string[]) =>
       api.patch('/users/me/profile').set('X-Test-User', owner.id).send({ interestIds: ids });
     await updateInterests(currentIds).expect(204);
-    expect((await api.get('/dictionaries/interests').expect(200)).body.data)
-      .toContainEqual(interest.body.data);
-    await api.patch(`/admin/interests/${interestId}`).set('X-Test-User', staff.id)
-      .send({ isActive: false }).expect(200);
-    expect((await api.get('/dictionaries/interests').expect(200)).body.data)
-      .not.toContainEqual(expect.objectContaining({ id: interestId }));
-    expect((await admin('/admin/interests').expect(200)).body.data)
-      .toContainEqual(expect.objectContaining({ id: interestId, isActive: false }));
+    expect((await api.get('/dictionaries/interests').expect(200)).body.data).toContainEqual(
+      interest.body.data
+    );
+    await api
+      .patch(`/admin/interests/${interestId}`)
+      .set('X-Test-User', staff.id)
+      .send({ isActive: false })
+      .expect(200);
+    expect((await api.get('/dictionaries/interests').expect(200)).body.data).not.toContainEqual(
+      expect.objectContaining({ id: interestId })
+    );
+    expect((await admin('/admin/interests').expect(200)).body.data).toContainEqual(
+      expect.objectContaining({ id: interestId, isActive: false })
+    );
     await updateInterests(currentIds).expect(422);
     expect((await profile().expect(200)).body.data.interestIds).toContain(interestId);
-    await api.patch(`/admin/interests/${interestId}`).set('X-Test-User', staff.id)
-      .send({ isActive: true }).expect(200);
-    expect((await api.get('/dictionaries/interests').expect(200)).body.data)
-      .toContainEqual(interest.body.data);
+    await api
+      .patch(`/admin/interests/${interestId}`)
+      .set('X-Test-User', staff.id)
+      .send({ isActive: true })
+      .expect(200);
+    expect((await api.get('/dictionaries/interests').expect(200)).body.data).toContainEqual(
+      interest.body.data
+    );
   });
 
   it('counts only registrations, publications and request entries in the half-open period', async () => {
@@ -2634,31 +3052,48 @@ describe('event management and feed with PostgreSQL', () => {
     expect(application.entryMode).toBe('REQUEST');
     expect(freeEntry.entryMode).toBe('FREE');
     const events = dataSource.getRepository(EventEntity);
-    await events.update(requestEvent.id, { participationMode: 'FREE', publishedAt: new Date(from) });
+    await events.update(requestEvent.id, {
+      participationMode: 'FREE',
+      publishedAt: new Date(from)
+    });
     await events.update(freeEvent.id, { participationMode: 'REQUEST', publishedAt: new Date(to) });
     await events.update(draft.id, { createdAt: new Date(from) });
-    await dataSource.getRepository(EventParticipationEntity)
+    await dataSource
+      .getRepository(EventParticipationEntity)
       .update([application.id, freeEntry.id], { createdAt: new Date(from) });
     const path = '/admin/statistics';
     await api.get(path).query({ from, to }).expect(401);
     await api.get(path).query({ from, to }).set('X-Test-User', owner.id).expect(403);
     await api.get(path).query({ from: to, to: from }).set('X-Test-User', staff.id).expect(400);
-    const response = await api.get(path).query({ from, to }).set('X-Test-User', staff.id).expect(200);
+    const response = await api
+      .get(path)
+      .query({ from, to })
+      .set('X-Test-User', staff.id)
+      .expect(200);
     expect(response.headers['cache-control']).toBe('private, no-store');
     expect(response.body.data).toEqual({ from, to, users: 1, events: 1, applications: 1 });
   });
 
   it('moderates reported content and accounts with an audit trail', async () => {
-    const [organizer, reporter, staff] = await Promise.all([createUser(), createUser(), createUser()]);
+    const [organizer, reporter, staff] = await Promise.all([
+      createUser(),
+      createUser(),
+      createUser()
+    ]);
     await dataSource.getRepository(UserEntity).update(staff.id, { role: 'ADMIN' });
     const administrator: AuthUser = { ...staff, role: 'ADMIN' };
     const { api, moderation } = createEventsTestContext([organizer, reporter, administrator]);
     const event = await publishForFeed(organizer, {});
-    const submit = (reason: string) => api.post('/reports').set('X-Test-User', reporter.id)
-      .send({ objectType: 'EVENT', objectId: event.id, reason });
+    const submit = (reason: string) =>
+      api
+        .post('/reports')
+        .set('X-Test-User', reporter.id)
+        .send({ objectType: 'EVENT', objectId: event.id, reason });
     await api.get('/admin/reports').set('X-Test-User', reporter.id).expect(403);
     await submit('OTHER').expect(400);
-    await api.post('/reports').set('X-Test-User', reporter.id)
+    await api
+      .post('/reports')
+      .set('X-Test-User', reporter.id)
       .send({ objectType: 'EVENT', objectId: event.id, reason: 'OTHER', text: 'invalid\0text' })
       .expect(400);
     const attempts = await Promise.all([submit('SPAM'), submit('SPAM')]);
@@ -2672,13 +3107,18 @@ describe('event management and feed with PostgreSQL', () => {
     await transition('RESOLVED').expect(409);
     const started = await transition('IN_PROGRESS').expect(200);
     expect(started.body.data).toMatchObject({ assignedModeratorId: administrator.id });
-    const queue = await api.get('/admin/reports').set('X-Test-User', administrator.id)
-      .query({ status: 'IN_PROGRESS', limit: 1 }).expect(200);
+    const queue = await api
+      .get('/admin/reports')
+      .set('X-Test-User', administrator.id)
+      .query({ status: 'IN_PROGRESS', limit: 1 })
+      .expect(200);
     expect(queue.body.data).toMatchObject([{ id: reportId, status: 'IN_PROGRESS' }]);
 
     const visibilityPath = `/admin/content/EVENT/${event.id}/visibility`;
     const hide = (isHiddenByAdmin: boolean, linkedReportId?: string) =>
-      api.patch(visibilityPath).set('X-Test-User', administrator.id)
+      api
+        .patch(visibilityPath)
+        .set('X-Test-User', administrator.id)
         .send({ isHiddenByAdmin, reason: 'Report investigation', reportId: linkedReportId });
     await hide(true, randomUUID()).expect(404);
     await api.get(`/events/${event.id}`).expect(200);
@@ -2687,7 +3127,8 @@ describe('event management and feed with PostgreSQL', () => {
     await submit('SPAM').expect(404);
     const inspected = await api.get(reportPath).set('X-Test-User', administrator.id).expect(200);
     expect(inspected.body.data.target).toMatchObject({
-      id: event.id, content: { isHiddenByAdmin: true, title: event.title }
+      id: event.id,
+      content: { isHiddenByAdmin: true, title: event.title }
     });
     expect(inspected.body.data.target.content).not.toHaveProperty('onlineUrl');
     expect(inspected.body.data.report).toMatchObject({ status: 'RESOLVED' });
@@ -2695,20 +3136,31 @@ describe('event management and feed with PostgreSQL', () => {
     await hide(false).expect(200);
     await api.get(`/events/${event.id}`).expect(200);
     await submit('SPAM').expect(201);
-    await dataSource.getRepository(UserEntity).update(reporter.id, { sessionVersion: randomUUID() });
+    await dataSource
+      .getRepository(UserEntity)
+      .update(reporter.id, { sessionVersion: randomUUID() });
     await submit('SPAM').expect(403);
 
     const statusPath = `/admin/users/${organizer.id}/status`;
     const blockedUntil = new Date(Date.now() + 60_000);
-    await api.patch(`/admin/users/${administrator.id.toUpperCase()}/status`)
+    await api
+      .patch(`/admin/users/${administrator.id.toUpperCase()}/status`)
       .set('X-Test-User', administrator.id)
-      .send({ status: 'BLOCKED_PERMANENT', reason: 'Self block' }).expect(403);
-    await api.patch('/admin/users/invalid-id/birth-date').set('X-Test-User', administrator.id)
-      .send({ birthDate: '2000-02-29', reason: 'Date correction' }).expect(400);
+      .send({ status: 'BLOCKED_PERMANENT', reason: 'Self block' })
+      .expect(403);
+    await api
+      .patch('/admin/users/invalid-id/birth-date')
+      .set('X-Test-User', administrator.id)
+      .send({ birthDate: '2000-02-29', reason: 'Date correction' })
+      .expect(400);
     const users = dataSource.getRepository(UserEntity);
-    const initialSessionVersion = (await users.findOneByOrFail({ id: organizer.id })).sessionVersion;
-    await api.patch(statusPath).set('X-Test-User', administrator.id)
-      .send({ status: 'BLOCKED_TEMPORARY', reason: 'Report decision', blockedUntil }).expect(200);
+    const initialSessionVersion = (await users.findOneByOrFail({ id: organizer.id }))
+      .sessionVersion;
+    await api
+      .patch(statusPath)
+      .set('X-Test-User', administrator.id)
+      .send({ status: 'BLOCKED_TEMPORARY', reason: 'Report decision', blockedUntil })
+      .expect(200);
     const blockedUser = await users.findOneByOrFail({ id: organizer.id });
     expect(blockedUser.sessionVersion).not.toBe(initialSessionVersion);
     expect(blockedUser).toMatchObject({ status: 'BLOCKED_TEMPORARY', blockedUntil });
@@ -2718,14 +3170,25 @@ describe('event management and feed with PostgreSQL', () => {
     const unblockedUser = await users.findOneByOrFail({ id: organizer.id });
     expect(unblockedUser).toMatchObject({ status: 'ACTIVE', blockedUntil: null });
     expect(unblockedUser.sessionVersion).not.toBe(blockedUser.sessionVersion);
-    expect(await dataSource.getRepository(NotificationEntity).countBy({
-      recipientId: organizer.id, type: 'ACCOUNT_STATUS_CHANGED'
-    })).toBe(2);
-    const audit = await dataSource.getRepository(AuditLogEntity).findBy({ actorId: administrator.id });
-    expect(audit.map(({ action }) => action)).toEqual(expect.arrayContaining([
-      'REPORT_STARTED', 'REPORT_TARGET_VIEWED', 'REPORT_RESOLVED',
-      'CONTENT_HIDDEN', 'CONTENT_RESTORED', 'USER_BLOCKED'
-    ]));
+    expect(
+      await dataSource.getRepository(NotificationEntity).countBy({
+        recipientId: organizer.id,
+        type: 'ACCOUNT_STATUS_CHANGED'
+      })
+    ).toBe(2);
+    const audit = await dataSource
+      .getRepository(AuditLogEntity)
+      .findBy({ actorId: administrator.id });
+    expect(audit.map(({ action }) => action)).toEqual(
+      expect.arrayContaining([
+        'REPORT_STARTED',
+        'REPORT_TARGET_VIEWED',
+        'REPORT_RESOLVED',
+        'CONTENT_HIDDEN',
+        'CONTENT_RESTORED',
+        'USER_BLOCKED'
+      ])
+    );
   });
 
   it('attaches only scoped uploads and makes the first profile photo the primary one', async () => {
@@ -2740,8 +3203,9 @@ describe('event management and feed with PostgreSQL', () => {
     const { api } = createEventsTestContext([owner, other], undefined, images);
     const putPhotos = (photoUrls: string[]) =>
       api.put('/users/me/photos').set('X-Test-User', owner.id).send({ photoUrls });
-    const photoUrls = ['a.webp', 'b.webp', 'c.webp']
-      .map((name) => `https://media.example.com/${owner.id}/PROFILE/${name}`);
+    const photoUrls = ['a.webp', 'b.webp', 'c.webp'].map(
+      (name) => `https://media.example.com/${owner.id}/PROFILE/${name}`
+    );
     const coverUrl = `https://media.example.com/${owner.id}/EVENT/cover.webp`;
     await putPhotos([]).expect(400);
     await putPhotos([...photoUrls, coverUrl]).expect(400);
@@ -2770,7 +3234,10 @@ describe('event management and feed with PostgreSQL', () => {
     expect((await ownerPhotos().expect(200)).body.data.photoUrls).toEqual(reversed);
     await dataSource.getRepository(UserEntity).update(owner.id, { emailVerified: true });
 
-    const draft = await manageEvent.create(owner, eventData({ coverUrl: 'https://legacy.example.com/cover.jpg' }));
+    const draft = await manageEvent.create(
+      owner,
+      eventData({ coverUrl: 'https://legacy.example.com/cover.jpg' })
+    );
     const update = (patch: Record<string, unknown>) =>
       api.patch(`/events/${draft.id}`).set('X-Test-User', owner.id).send(patch);
     await update({ title: 'An updated event' }).expect(200);

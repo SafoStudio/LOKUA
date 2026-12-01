@@ -1,11 +1,16 @@
 /api/v1/assistant/event-draft:
   post:
-    tags: [Event Management]
+    tags: [AI Assistant]
     summary: Suggest event fields from a short description
     description: >
-      Available when the assistant is configured. Requires event creation privileges.
-      Returns editable suggestions only. Null indicates a missing suggestion. Date and location
-      hints are source phrases and require confirmation in the event form.
+      One-shot helper for the event creation form, not a general-purpose chat. Available
+      when the assistant is configured and requires event creation privileges. The frontend
+      sends the organizer's description to this API; the configured Ollama service and
+      system instructions remain backend-side. The extraction instructions are in Ukrainian.
+      Returns editable suggestions only. Null indicates a missing suggestion. Date and
+      location hints are source phrases, not resolved values; confirm dates in the form
+      and select a location through the existing geolocation flow before saving. Preserve
+      user edits while the request is pending, and treat `false` as a supplied value.
     security:
       - CookieAuth: []
       - BearerAuth: []
