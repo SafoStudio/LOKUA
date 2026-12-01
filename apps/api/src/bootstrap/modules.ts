@@ -1,4 +1,6 @@
 import type { DataSource } from 'typeorm';
+import { env } from '../config/env.js';
+import { createAssistantRouter } from '../modules/assistant/assistant.module.js';
 import { startBatchWorker } from '../common/start-batch-worker.js';
 import { createDictionariesModule } from '../modules/dictionaries/index.js';
 import {
@@ -98,6 +100,14 @@ export function createModules(dataSource: DataSource) {
   );
 
   return {
+    assistantRouter: env.ASSISTANT_OLLAMA_URL
+      ? createAssistantRouter({
+          baseUrl: env.ASSISTANT_OLLAMA_URL,
+          requireAuth: authModule.requireAuth,
+          access: usersModule.access,
+          categories: dictionariesModule.categories
+        })
+      : undefined,
     dictionaries: dictionariesModule,
     users: usersModule,
     auth: authModule,
