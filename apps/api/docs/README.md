@@ -2,6 +2,47 @@
 
 LOKUA runs as a modular monolith. Express and the background workers share a Node.js process and a PostgreSQL data source. TypeORM, S3 and SMTP adapters connect the application to its dependencies.
 
+## Email-first registration
+
+Password and Passkey signup start with `POST /api/v1/auth/registration/email` and
+`{ "email": "user@example.com" }`. The endpoint returns a generic `202`, creates no
+user or permanent credential, and emails a link to `/register#email=...&verificationToken=...`
+on `CLIENT_URL`. The browser must read and remove this fragment, then let the email
+owner choose their own password or create their own Passkey. Do not automatically
+finish registration using credentials submitted before email ownership was proven.
+
+- Password: `POST /api/v1/auth/register` requires `email`, `password`,
+  `termsAccepted: true`, and `verificationToken`; `name` remains optional.
+- Passkey: `POST /api/v1/auth/passkey/signup/options` requires `email` and
+  `verificationToken` (`name` optional). Then send the same `verificationToken`,
+  the returned `challenge`, `response`, and `termsAccepted: true` to
+  `POST /api/v1/auth/passkey/signup/verify`.
+
+The 256-bit token is stored as a purpose-specific hash in `passkey_challenges` with
+type `SIGNUP_EMAIL`. It expires after 15 minutes. Passkey ceremonies last at most
+five minutes and never outlive the email proof. Their `signup_verification_id`
+binds them to the exact proof, including when several emails were requested for
+the same address. Final token consumption, challenge consumption and account plus
+credential writes commit together or all roll back. Successful registration returns
+`201` with `emailVerified: true` and auth cookies. Both methods share one proof;
+only one completion can win.
+
+Stop old application instances, run migration `1795784659664`, and then serve the new code.
+Do not run old and new registration handlers together during rollout. The migration invalidates old
+signup/enrollment challenges and legacy verification links, rotates session versions
+and revokes refresh sessions for unverified users. Legacy verification endpoints
+return `410`; legacy unverified identities cannot obtain new auth tokens. Their
+email owner can restart Email-first registration: only an active, unverified `USER`
+identity can be reclaimed. Its ID and profile data are retained, but all old Password,
+Passkey and Google credentials, sessions and recovery tokens are removed atomically
+before installing the owner's new credential. Verified, blocked, deleted and privileged
+accounts are never replaced. Existing profile data should be reviewed by the owner.
+
+Password Reset still revokes all Passkeys and sessions, and Passkey enrollment still
+requires verified email, fresh account proof and a current session checked under a row lock.
+Google signup continues to require a verified email assertion from Google and never
+automatically links an existing identity by email.
+
 ## Layers and composition
 
 | Layer               | Responsibility                                                                       |
@@ -125,5 +166,27 @@ erDiagram
 - `locations` stores exact and public coordinates as PostGIS geography. `geocoding_cache` and `geocoding_request_slot` support the provider integration.
 - `users` holds account and profile state. `onboarding_states` tracks the setup draft. Other operational tables include `passkey_challenges`, `security_events`, `auth_rate_limits`, `discussion_comment_quotas` and `status_transitions`.
 - `notifications`, `reports` and `audit_logs` identify targets with a type and ID. Those target IDs can refer to different tables.
+
+## PostgreSQL-backed jobs and event search
+
+Notifications are written to PostgreSQL in the same transaction as the domain change. Delivery workers
+claim rows with `FOR UPDATE SKIP LOCKED`, set a five-minute lease, and send email after the transaction
+commits. A worker crash can cause a retry after the lease expires, so email delivery is at least once and
+SMTP may receive a duplicate if the process stops after provider acceptance. Failed sends use exponential
+backoff, run for at most eight attempts, and then move out of the pending queue with `email_failed_at` and
+a sanitized `email_last_error_code`. The worker claims up to five rows per batch and sends them concurrently.
+
+The queue index contains only rows that can still be retried. The notification inbox has a separate
+recipient-and-cursor index for its descending pagination. Event title, description and tag search use
+`pg_trgm` GIN indexes with `ILIKE`; `%`, `_` and backslash in user input are escaped so they remain literal
+search characters. These indexes should be evaluated with `EXPLAIN (ANALYZE, BUFFERS)` on representative
+data before adding more indexes.
+
+```sql
+SELECT id, type, email_attempts, email_failed_at, email_last_error_code
+FROM notifications
+WHERE email_failed_at IS NOT NULL
+ORDER BY email_failed_at DESC;
+```
 
 See the [API README](../README.md) for startup and the [OpenAPI paths](openapi/paths) for endpoint contracts.

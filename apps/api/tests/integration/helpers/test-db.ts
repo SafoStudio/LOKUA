@@ -1,4 +1,9 @@
 import 'reflect-metadata';
+import { FenceQueuedPasswordResetRequests1795784659669 } from '../../../src/db/migrations/1795784659669-FenceQueuedPasswordResetRequests.js';
+import { DeferAuthEmailEligibility1795784659668 } from '../../../src/db/migrations/1795784659668-DeferAuthEmailEligibility.js';
+import { ProtectAuditImageReferences1795784659667 } from '../../../src/db/migrations/1795784659667-ProtectAuditImageReferences.js';
+import { AddImageLifecycle1795784659666 } from '../../../src/db/migrations/1795784659666-AddImageLifecycle.js';
+import { AddAuthEmailOutbox1795784659665 } from '../../../src/db/migrations/1795784659665-AddAuthEmailOutbox.js';
 import { DataSource } from 'typeorm';
 import {
   UserBlockEntity,
@@ -51,6 +56,11 @@ import { HardenAuthSessions1795784659656 } from '../../../src/db/migrations/1795
 import { QueueDeletedAccountMedia1795784659657 } from '../../../src/db/migrations/1795784659657-QueueDeletedAccountMedia.js';
 import { ProtectLocationPrivacyAndCache1795784659658 } from '../../../src/db/migrations/1795784659658-ProtectLocationPrivacyAndCache.js';
 import { StabilizeEventInterestMatching1795784659659 } from '../../../src/db/migrations/1795784659659-StabilizeEventInterestMatching.js';
+import { OptimizeNotificationDeliveryAndEventSearch1795784659660 } from '../../../src/db/migrations/1795784659660-OptimizeNotificationDeliveryAndEventSearch.js';
+import { AddAssistantGenerationSlots1795784659661 } from '../../../src/db/migrations/1795784659661-AddAssistantGenerationSlots.js';
+import { HardenPasskeyChallenges1795784659662 } from '../../../src/db/migrations/1795784659662-HardenPasskeyChallenges.js';
+import { IndexAuthTokenExpiry1795784659663 } from '../../../src/db/migrations/1795784659663-IndexAuthTokenExpiry.js';
+import { RequireEmailFirstSignup1795784659664 } from '../../../src/db/migrations/1795784659664-RequireEmailFirstSignup.js';
 import { FullSchema1794817225368 } from '../../../src/db/migrations/1794817225368-FullSchema.js';
 import { SeedDictionaries1794817300000 } from '../../../src/db/migrations/1794817300000-SeedDictionaries.js';
 import { AddOnboardingSchema1794923437553 } from '../../../src/db/migrations/1794923437553-AddOnboardingSchema.js';
@@ -137,7 +147,17 @@ export function createTestDataSource(url: string = TEST_DATABASE_URL): DataSourc
       HardenAuthSessions1795784659656,
       QueueDeletedAccountMedia1795784659657,
       ProtectLocationPrivacyAndCache1795784659658,
-      StabilizeEventInterestMatching1795784659659
+      StabilizeEventInterestMatching1795784659659,
+      OptimizeNotificationDeliveryAndEventSearch1795784659660,
+      AddAssistantGenerationSlots1795784659661,
+      HardenPasskeyChallenges1795784659662,
+      IndexAuthTokenExpiry1795784659663,
+      RequireEmailFirstSignup1795784659664,
+      AddAuthEmailOutbox1795784659665,
+      AddImageLifecycle1795784659666,
+      ProtectAuditImageReferences1795784659667,
+      DeferAuthEmailEligibility1795784659668,
+      FenceQueuedPasswordResetRequests1795784659669
     ]
   });
 }
@@ -155,6 +175,7 @@ export async function isDatabaseReachable(dataSource: DataSource): Promise<boole
 export async function clearAllTables(dataSource: DataSource): Promise<void> {
   await dataSource.query(`
     TRUNCATE TABLE
+      "auth_email_deliveries",
       "auth_rate_limits",
       "security_events",
       "refresh_sessions",

@@ -4,13 +4,17 @@ import { env } from './config/env.js';
 import { AppDataSource } from './db/data-source.js';
 import { createModules } from './bootstrap/modules.js';
 import { createApp } from './app.js';
+import { createDatabaseReadiness } from './db/readiness.js';
 
 try {
   await AppDataSource.initialize();
   logger.info('Database connected');
 
   const modules = createModules(AppDataSource);
+  let shuttingDown = false;
+  const databaseReady = createDatabaseReadiness();
   const app = createApp({
+    readiness: () => (shuttingDown ? Promise.resolve(false) : databaseReady()),
     assistantRouter: modules.assistantRouter,
     authRouter: modules.auth.router,
     onboardingRouter: modules.onboarding.router,
@@ -43,7 +47,9 @@ try {
   const stopBlockExpiry = modules.moderation.startBlockExpiryWorker();
   const stopAccountDeletion = modules.startAccountDeletionWorker();
   const stopGeocodingCacheCleanup = modules.geolocation.startCacheCleanup();
-  let shuttingDown = false;
+  const stopAuthCleanup = modules.auth.startCleanupWorker();
+  const stopAuthEmails = modules.auth.startEmailDeliveryWorker();
+  const stopImageCleanup = modules.storage.startImageCleanupWorker(AppDataSource);
 
   const shutdown = (signal: string) => {
     if (shuttingDown) return;
@@ -54,7 +60,10 @@ try {
       stopNotificationDelivery(),
       stopBlockExpiry(),
       stopAccountDeletion(),
-      stopGeocodingCacheCleanup()
+      stopGeocodingCacheCleanup(),
+      stopAuthCleanup(),
+      stopAuthEmails(),
+      stopImageCleanup()
     ]);
 
     const finishShutdown = async (closeErr?: Error): Promise<void> => {

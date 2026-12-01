@@ -5,6 +5,31 @@ import { env } from '../../src/config/env.js';
 import { logger } from '../../src/common/logger.js';
 
 describe('API Infrastructure, Security & Error Handling', () => {
+  it.each([
+    ['application/json', undefined, 'x'.repeat(110_000), 413],
+    ['application/json; charset=iso-8859-1', undefined, '{}', 415],
+    ['application/json', 'unsupported', '{}', 415]
+  ])('rejects parser errors safely (%s, %s)', async (type, encoding, body, status) => {
+    const { app } = createTestApp();
+    const req = request(app).post('/api/v1/auth/login').set('Content-Type', type);
+    if (encoding) req.set('Content-Encoding', encoding);
+    const res = await req.send(body);
+    expect(res.status).toBe(status);
+    expect(res.body.status).toBe('error');
+    expect(JSON.stringify(res.body)).not.toContain(body);
+  });
+
+  it('does not trust status on an unknown internal error', async () => {
+    const { app, mocks } = createTestApp();
+    vi.mocked(mocks.login.execute).mockRejectedValueOnce(
+      Object.assign(new Error('private fixture'), { status: 418 })
+    );
+    const res = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ email: 'user@example.com', password: 'Password123' });
+    expect(res.status).toBe(500);
+    expect(res.body.message).toBe('Internal server error');
+  });
   it('GET /health returns 200 with service status', async () => {
     const { app } = createTestApp();
 
@@ -93,7 +118,12 @@ describe('API Infrastructure, Security & Error Handling', () => {
       .post('/api/v1/auth/register')
       .set('Origin', new URL(env.APP_URL).origin)
       .set('Cookie', 'accessToken=existing-session')
-      .send({ email: 'user@example.com', password: 'Password123', termsAccepted: true });
+      .send({
+        email: 'user@example.com',
+        password: 'Password123',
+        verificationToken: 'v'.repeat(43),
+        termsAccepted: true
+      });
 
     expect(res.status).toBe(201);
     expect(mocks.register.execute).toHaveBeenCalledOnce();

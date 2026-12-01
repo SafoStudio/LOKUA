@@ -2,6 +2,11 @@
   "name": "lokua",
   "version": "1.0.0",
   "private": true,
+  "packageManager": "pnpm@12.16.1",
+  "engines": {
+    "node": ">=24 <25",
+    "pnpm": "12.x"
+  },
   "scripts": {
     "api": "pnpm --filter api dev",
     "setup:local": "node apps/api/scripts/setup-local.mjs",

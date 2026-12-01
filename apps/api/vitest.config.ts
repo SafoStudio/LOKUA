@@ -7,11 +7,21 @@ export default defineConfig({
     env: {
       NODE_ENV: 'test'
     },
-    include: ['tests/**/*.test.ts'],
     fileParallelism: false,
     isolate: false,
     restoreMocks: true,
     unstubGlobals: true,
-    globalSetup: ['tests/integration/helpers/global-setup.ts']
+    projects: [
+      { extends: true, test: { name: 'unit', include: ['tests/unit/**/*.test.ts'] } },
+      { extends: true, test: { name: 'api', include: ['tests/api/**/*.test.ts'] } },
+      {
+        extends: true,
+        test: {
+          name: 'integration',
+          include: ['tests/integration/**/*.test.ts'],
+          globalSetup: ['tests/integration/helpers/global-setup.ts']
+        }
+      }
+    ]
   }
 });
