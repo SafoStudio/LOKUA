@@ -129,6 +129,7 @@ export function createMockDependencies() {
   } as unknown as AccessService;
 
   return {
+    requestSignupEmail: { execute: vi.fn() },
     register,
     login,
     loginGoogle,
@@ -157,6 +158,7 @@ export function createMockDependencies() {
 
 export function createTestApp(mocks = createMockDependencies()) {
   const controller = createAuthController({
+    requestSignupEmail: mocks.requestSignupEmail,
     register: mocks.register,
     login: mocks.login,
     loginGoogle: mocks.loginGoogle,
@@ -169,8 +171,6 @@ export function createTestApp(mocks = createMockDependencies()) {
     completePasskeyRegistration: mocks.completePasskeyRegistration,
     startPasskeyLogin: mocks.startPasskeyLogin,
     completePasskeyLogin: mocks.completePasskeyLogin,
-    sendVerificationEmail: mocks.sendVerificationEmail,
-    verifyEmail: mocks.verifyEmail,
     requestPasswordReset: mocks.requestPasswordReset,
     resetPassword: mocks.resetPassword,
     changePassword: mocks.changePassword,

@@ -1,6 +1,6 @@
 import type { DataSource } from 'typeorm';
 import { env } from '../config/env.js';
-import { createAssistantRouter } from '../modules/assistant/assistant.module.js';
+import { createAssistantModule } from '../modules/assistant/index.js';
 import { startBatchWorker } from '../common/start-batch-worker.js';
 import { createDictionariesModule } from '../modules/dictionaries/index.js';
 import {
@@ -31,8 +31,10 @@ export function createModules(dataSource: DataSource) {
   });
 
   const storageModule = createStorageModule();
-  const imageMedia = storageModule.createImageMedia(authModule.requireAuth, (ownerId, url) =>
-    usersModule.photos.isAttached(ownerId, url)
+  const imageMedia = storageModule.createImageMedia(
+    authModule.requireAuth,
+    (ownerId, url) => usersModule.photos.isAttached(ownerId, url),
+    authModule.rateLimit
   );
   const profilePhotosRouter = createProfilePhotosRouter(
     authModule.requireAuth,
@@ -75,7 +77,8 @@ export function createModules(dataSource: DataSource) {
     cities: dictionariesModule.cities,
     countries: dictionariesModule.countries,
     users: usersModule.users,
-    requireAuth: authModule.requireAuth
+    requireAuth: authModule.requireAuth,
+    rateLimit: authModule.rateLimit
   });
 
   const eventsModule = createEventsModule({
@@ -90,7 +93,8 @@ export function createModules(dataSource: DataSource) {
     optionalAuth: authModule.optionalAuth,
     requireAuth: authModule.requireAuth,
     notifications: notificationsModule.publisher,
-    images: imageMedia.images
+    images: imageMedia.images,
+    rateLimit: authModule.rateLimit
   });
 
   const accountDeletion = usersModule.createAccountDeletion(
@@ -101,13 +105,14 @@ export function createModules(dataSource: DataSource) {
 
   return {
     assistantRouter: env.ASSISTANT_OLLAMA_URL
-      ? createAssistantRouter({
+      ? createAssistantModule({
+          dataSource,
           baseUrl: env.ASSISTANT_OLLAMA_URL,
           requireAuth: authModule.requireAuth,
           access: usersModule.access,
           categories: dictionariesModule.categories,
           rateLimit: authModule.rateLimit
-        })
+        }).router
       : undefined,
     dictionaries: dictionariesModule,
     users: usersModule,

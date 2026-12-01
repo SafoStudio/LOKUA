@@ -8,8 +8,11 @@ import { env } from './config/env.js';
 import { notFound, errorHandler } from './middlewares/index.js';
 import { createDocsRouter } from './docs/index.js';
 import { requireTrustedCookieOrigin } from './modules/auth/index.js';
+import { safeError } from './common/safe-error.js';
 
 interface AppDependencies {
+  httpLogger?: typeof logger;
+  readiness?: () => Promise<boolean>;
   assistantRouter?: express.Router;
   authRouter: express.Router;
   onboardingRouter?: express.Router;
@@ -30,6 +33,8 @@ interface AppDependencies {
 const API_PREFIX = '/api/v1';
 
 export function createApp({
+  httpLogger = logger,
+  readiness = async () => false,
   assistantRouter,
   authRouter,
   onboardingRouter,
@@ -51,7 +56,7 @@ export function createApp({
 
   app.use(
     pinoHttp({
-      logger,
+      logger: httpLogger,
 
       redact: {
         paths: ['req.headers.authorization', 'req.headers.cookie', 'req.headers["x-api-key"]'],
@@ -59,10 +64,10 @@ export function createApp({
       },
 
       serializers: {
+        err: safeError,
         req: (req) => ({
           id: req.id,
           method: req.method,
-          url: (req.url ?? '').split('?')[0],
           remoteAddress: req.remoteAddress
         }),
 
@@ -78,10 +83,9 @@ export function createApp({
         return env.LOG_HTTP ? 'info' : 'silent';
       },
 
-      customSuccessMessage: (req, res) =>
-        `${req.method} ${req.url?.split('?')[0]} ${res.statusCode}`,
+      customSuccessMessage: (req, res) => `${req.method} ${res.statusCode}`,
 
-      customErrorMessage: (req, res) => `${req.method} ${req.url?.split('?')[0]} ${res.statusCode}`
+      customErrorMessage: (req, res) => `${req.method} ${res.statusCode}`
     })
   );
 
@@ -94,9 +98,10 @@ export function createApp({
     })
   );
 
-  app.use(express.json());
   app.use(cookieParser());
   app.use(API_PREFIX, requireTrustedCookieOrigin);
+  if (imageMediaRouter) app.use(`${API_PREFIX}/media`, imageMediaRouter);
+  app.use(express.json());
 
   app.get('/favicon.ico', (_req, res) => res.status(204).end());
 
@@ -109,6 +114,18 @@ export function createApp({
   });
 
   app.get('/openapi.json', (_req, res) => res.redirect('/docs/openapi.json'));
+  app.get('/ready', async (_req, res) => {
+    let ready = false;
+    try {
+      ready = await readiness();
+    } catch {
+      /* Dependency details stay private. */
+    }
+    res
+      .set('Cache-Control', 'no-store')
+      .status(ready ? 200 : 503)
+      .json({ status: ready ? 'ok' : 'unavailable' });
+  });
   app.get('/openapi.yaml', (_req, res) => res.redirect('/docs/openapi.yaml'));
   app.use('/docs', createDocsRouter());
 
@@ -139,7 +156,6 @@ export function createApp({
     app.use(`${API_PREFIX}/notifications`, notificationsRouter);
   }
   if (reportsRouter) app.use(`${API_PREFIX}/reports`, reportsRouter);
-  if (imageMediaRouter) app.use(`${API_PREFIX}/media`, imageMediaRouter);
   if (profilePhotosRouter) app.use(`${API_PREFIX}/users/me/photos`, profilePhotosRouter);
   if (profileSettingsRouter) app.use(`${API_PREFIX}/users/me/profile`, profileSettingsRouter);
   if (userBlocksRouter) app.use(`${API_PREFIX}/users/me/blocks`, userBlocksRouter);
