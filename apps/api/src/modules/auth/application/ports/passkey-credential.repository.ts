@@ -15,7 +15,14 @@ export interface PasskeyCredentialRepository {
 
   create(data: Omit<PasskeyCredential, 'id'>): Promise<void>;
 
-  updateCounter(credentialId: string, counter: string): Promise<void>;
+  createForSession(
+    data: Omit<PasskeyCredential, 'id'>,
+    sessionVersion: string | null
+  ): Promise<void>;
+
+  updateCounter(credentialId: string, previousCounter: string, counter: string): Promise<boolean>;
 
   delete(credentialId: string): Promise<void>;
+
+  deleteByUserId(userId: string): Promise<void>;
 }

@@ -12,7 +12,8 @@ import type {
 describe('ResetPasswordUseCase', () => {
   const tokens: PasswordResetTokenRepository = {
     create: vi.fn(),
-    consumeByHash: vi.fn()
+    consumeByHash: vi.fn(),
+    invalidateForUser: vi.fn()
   };
 
   const passwordCredentials: PasswordCredentialRepository = {
@@ -41,13 +42,15 @@ describe('ResetPasswordUseCase', () => {
   };
 
   const context = { ip: '127.0.0.1', userAgent: 'vitest' };
+  const passkeyCredentials = { deleteByUserId: vi.fn() };
 
   const useCase = new ResetPasswordUseCase(
     tokens,
     passwordCredentials,
     passwordHasher,
     refreshSessions,
-    securityEvents
+    securityEvents,
+    passkeyCredentials
   );
 
   beforeEach(() => {
@@ -73,6 +76,7 @@ describe('ResetPasswordUseCase', () => {
     expect(passwordHasher.hash).toHaveBeenCalledWith('NewPassword123');
     expect(passwordCredentials.updatePasswordHash).toHaveBeenCalledWith('user-1', 'new-hash');
     expect(refreshSessions.revokeAllByUserId).toHaveBeenCalledWith('user-1');
+    expect(passkeyCredentials.deleteByUserId).toHaveBeenCalledWith('user-1');
     expect(securityEvents.record).toHaveBeenCalledWith(
       expect.objectContaining({
         userId: 'user-1',

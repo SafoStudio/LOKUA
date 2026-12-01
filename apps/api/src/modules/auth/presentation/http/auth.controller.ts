@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import type { RequestSignupEmailUseCase } from '../../application/use-cases/request-signup-email.use-case.js';
 import type {
   RegisterWithPasswordUseCase,
   LoginWithPasswordUseCase,
@@ -12,8 +13,6 @@ import type {
   CompletePasskeyRegistrationUseCase,
   StartPasskeyLoginUseCase,
   CompletePasskeyLoginUseCase,
-  SendVerificationEmailUseCase,
-  VerifyEmailUseCase,
   RequestPasswordResetUseCase,
   ResetPasswordUseCase,
   ChangePasswordUseCase,
@@ -40,6 +39,7 @@ export interface GetMyProfileUseCase {
 }
 
 interface AuthControllerDependencies {
+  requestSignupEmail: Pick<RequestSignupEmailUseCase, 'execute'>;
   register: RegisterWithPasswordUseCase;
   login: LoginWithPasswordUseCase;
   loginGoogle: LoginWithGoogleUseCase;
@@ -52,8 +52,6 @@ interface AuthControllerDependencies {
   completePasskeyRegistration: CompletePasskeyRegistrationUseCase;
   startPasskeyLogin: StartPasskeyLoginUseCase;
   completePasskeyLogin: CompletePasskeyLoginUseCase;
-  sendVerificationEmail: SendVerificationEmailUseCase;
-  verifyEmail: Pick<VerifyEmailUseCase, 'execute'>;
   requestPasswordReset: RequestPasswordResetUseCase;
   resetPassword: Pick<ResetPasswordUseCase, 'execute'>;
   changePassword: Pick<ChangePasswordUseCase, 'execute'>;
@@ -68,6 +66,7 @@ function requireUserId(req: Request): string {
 }
 
 export function createAuthController({
+  requestSignupEmail,
   register,
   login,
   loginGoogle,
@@ -80,8 +79,6 @@ export function createAuthController({
   completePasskeyRegistration,
   startPasskeyLogin,
   completePasskeyLogin,
-  sendVerificationEmail,
-  verifyEmail,
   requestPasswordReset,
   resetPassword,
   changePassword,
@@ -90,6 +87,12 @@ export function createAuthController({
   getMyProfile
 }: AuthControllerDependencies) {
   return {
+    async requestSignupEmail(req: Request, res: Response): Promise<void> {
+      await requestSignupEmail.execute(req.body);
+      res
+        .status(202)
+        .json({ message: 'If registration is available, a confirmation email has been sent' });
+    },
     async registerWithPassword(req: Request, res: Response): Promise<void> {
       const user = await register.execute(req.body, toSecurityContext(req));
       const result = await issueTokens.execute(user);
@@ -125,7 +128,10 @@ export function createAuthController({
     },
 
     async startPasskeyRegistration(req: Request, res: Response): Promise<void> {
-      const result = await startPasskeyRegistration.execute({ userId: requireUserId(req) });
+      const result = await startPasskeyRegistration.execute({
+        userId: requireUserId(req),
+        sessionVersion: req.user?.sessionVersion ?? null
+      });
 
       res.status(200).json({ options: result.options });
     },
@@ -186,20 +192,6 @@ export function createAuthController({
       res.status(200).json({ user: toUserProfileView(profile, req.user?.emailVerified === true) });
     },
 
-    async verifyEmail(req: Request, res: Response): Promise<void> {
-      const token = assertString(req.query.token, 'Verification token');
-
-      await verifyEmail.execute(token, toSecurityContext(req));
-
-      res.status(200).json({ message: 'Email verified successfully' });
-    },
-
-    async resendVerificationEmail(req: Request, res: Response): Promise<void> {
-      await sendVerificationEmail.execute(requireUserId(req));
-
-      res.status(200).json({ message: 'Verification email sent' });
-    },
-
     async requestPasswordReset(req: Request, res: Response): Promise<void> {
       await requestPasswordReset.execute(req.body.email, toSecurityContext(req));
 
@@ -223,6 +215,7 @@ export function createAuthController({
         {
           userId: requireUserId(req),
           currentPassword: req.body.currentPassword,
+          sessionVersion: req.user?.sessionVersion ?? null,
           newPassword: req.body.newPassword
         },
         toSecurityContext(req)

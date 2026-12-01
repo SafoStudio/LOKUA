@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { IsNull } from 'typeorm';
 import { toEntityManager } from '../../../../../common/index.js';
 import type { TransactionContext } from '../../../../../common/index.js';
 import type { AccountDeletionStore } from '../../../application/services/account-deletion.service.js';
@@ -7,12 +8,17 @@ import { UserEntity } from '../entities/user.entity.js';
 const deletedName = 'Видалений користувач';
 
 export class TypeOrmAccountDeletionStore implements AccountDeletionStore {
-  async request(userId: string, now: Date, tx: TransactionContext): Promise<boolean> {
+  async request(
+    userId: string,
+    now: Date,
+    tx: TransactionContext,
+    sessionVersion: string | null
+  ): Promise<boolean> {
     const manager = toEntityManager(tx);
     const result = await manager
       .getRepository(UserEntity)
       .update(
-        { id: userId, status: 'ACTIVE' },
+        { id: userId, status: 'ACTIVE', sessionVersion: sessionVersion ?? IsNull() },
         { status: 'PENDING_DELETION', deletionRequestedAt: now, sessionVersion: randomUUID() }
       );
     if (!result.affected) return false;

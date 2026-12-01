@@ -1,7 +1,8 @@
 import { Router } from 'express';
-import type { Request, RequestHandler } from 'express';
+import type { RequestHandler } from 'express';
 import { validate } from '../../../../middlewares/index.js';
 import { createRequestRateLimit } from '../../../../middlewares/request-rate-limit.js';
+import type { RequestRateLimitFactory } from '../../../../middlewares/request-rate-limit.js';
 import {
   registerSchema,
   loginSchema,
@@ -12,7 +13,8 @@ import {
   verifyEmailSchema,
   requestPasswordResetSchema,
   resetPasswordSchema,
-  changePasswordSchema
+  changePasswordSchema,
+  requestSignupEmailSchema
 } from './auth.schema.js';
 import type { AuthController } from './auth.controller.js';
 
@@ -20,14 +22,10 @@ interface AuthMiddleware {
   requireAuth: RequestHandler;
   requireRefreshToken: RequestHandler;
   authorizePasskeyEnrollment: RequestHandler;
+  requestPasskeyEnrollmentCode?: RequestHandler;
 }
 
-export type AuthRateLimit = (
-  scope: string,
-  limit: number,
-  windowMs: number,
-  key?: (request: Request) => string
-) => RequestHandler;
+export type AuthRateLimit = RequestRateLimitFactory;
 
 export function createAuthRouter(
   controller: AuthController,
@@ -36,7 +34,18 @@ export function createAuthRouter(
     createRequestRateLimit({ limit, windowMs, key })
 ) {
   const router = Router();
+  router.use((_req, res, next) => {
+    res.set('Cache-Control', 'private, no-store');
+    next();
+  });
   const signupLimit = rateLimit('signup', 10, 60 * 60_000);
+  router.post(
+    '/registration/email',
+    rateLimit('signup-email-ip', 10, 15 * 60_000),
+    validate({ body: requestSignupEmailSchema }),
+    rateLimit('signup-email-address', 3, 15 * 60_000, (req) => req.body.email as string),
+    controller.requestSignupEmail
+  );
   const loginLimit = rateLimit('login', 20, 15 * 60_000);
   const loginEmailLimit = rateLimit('login-email', 10, 15 * 60_000, (req) =>
     (req.body.email as string).trim().toLowerCase()
@@ -69,7 +78,12 @@ export function createAuthRouter(
     controller.loginWithPassword
   );
 
-  router.post('/refresh', middleware.requireRefreshToken, controller.refreshTokens);
+  router.post(
+    '/refresh',
+    rateLimit('refresh', 60, 60_000),
+    middleware.requireRefreshToken,
+    controller.refreshTokens
+  );
 
   router.post('/logout', controller.logout);
 
@@ -81,14 +95,27 @@ export function createAuthRouter(
 
   router.get('/google/callback', loginLimit, controller.googleCallback);
 
-  router.get('/verify-email', validate({ query: verifyEmailSchema }), controller.verifyEmail);
+  router.get(
+    '/verify-email',
+    rateLimit('verify-email', 20, fifteenMinuteWindowMs),
+    validate({ query: verifyEmailSchema }),
+    (_req, res) =>
+      res.status(410).json({
+        status: 'error',
+        message: 'Restart registration using /api/v1/auth/registration/email'
+      })
+  );
 
   router.post(
     '/verify-email/resend',
     middleware.requireAuth,
     resendIpLimit,
     resendLimit,
-    controller.resendVerificationEmail
+    (_req, res) =>
+      res.status(410).json({
+        status: 'error',
+        message: 'Restart registration using /api/v1/auth/registration/email'
+      })
   );
 
   router.post(
@@ -99,7 +126,12 @@ export function createAuthRouter(
     controller.requestPasswordReset
   );
 
-  router.post('/password-reset', validate({ body: resetPasswordSchema }), controller.resetPassword);
+  router.post(
+    '/password-reset',
+    rateLimit('reset-complete', 20, fifteenMinuteWindowMs),
+    validate({ body: resetPasswordSchema }),
+    controller.resetPassword
+  );
 
   router.post(
     '/change-password',
@@ -147,6 +179,15 @@ export function createAuthRouter(
     validate({ body: passkeyLoginVerifySchema }),
     controller.completePasskeyLogin
   );
+
+  if (middleware.requestPasskeyEnrollmentCode) {
+    router.post(
+      '/passkey/registration/email-code',
+      middleware.requireAuth,
+      rateLimit('enrollment-email', 3, 15 * 60_000, (req) => req.user?.id ?? 'unknown'),
+      middleware.requestPasskeyEnrollmentCode
+    );
+  }
 
   return router;
 }

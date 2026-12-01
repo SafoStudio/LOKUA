@@ -28,24 +28,25 @@ export class GoogleOAuthProviderAdapter implements GoogleOAuthProvider {
 
   async exchangeCode(code: string, verifier?: string): Promise<GoogleProfile> {
     if (!verifier) throw new AppError('Invalid OAuth transaction', 400);
-    const { tokens } = await this.client.getToken({ code, codeVerifier: verifier });
+    try {
+      const { tokens } = await this.client.getToken({ code, codeVerifier: verifier });
+      if (!tokens.id_token) throw new AppError('Google did not return id_token', 401);
 
-    if (!tokens.id_token) throw new AppError('Google did not return id_token', 400);
+      const ticket = await this.client.verifyIdToken({
+        idToken: tokens.id_token,
+        audience: env.GOOGLE_CLIENT_ID
+      });
+      const payload = ticket.getPayload();
+      if (!payload?.sub || !payload.email) throw new AppError('Invalid Google profile', 401);
 
-    const ticket = await this.client.verifyIdToken({
-      idToken: tokens.id_token,
-      audience: env.GOOGLE_CLIENT_ID
-    });
-
-    const payload = ticket.getPayload();
-
-    if (!payload?.sub || !payload.email) throw new AppError('Invalid Google profile', 400);
-
-    return {
-      sub: payload.sub,
-      email: payload.email,
-      emailVerified: payload.email_verified === true,
-      name: payload.name ?? payload.email.split('@')[0]
-    };
+      return {
+        sub: payload.sub,
+        email: payload.email,
+        emailVerified: payload.email_verified === true,
+        name: payload.name ?? payload.email.split('@')[0]
+      };
+    } catch {
+      throw new AppError('Google authorization failed', 401);
+    }
   }
 }

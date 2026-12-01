@@ -30,6 +30,25 @@ describe('IssueAuthTokensUseCase', () => {
     7 * 24 * 60 * 60 * 1000
   );
 
+  it('does not issue tokens for legacy unverified accounts', async () => {
+    await expect(
+      useCase.execute(createMockAuthUser({ emailVerified: false }))
+    ).rejects.toMatchObject({ statusCode: 403 });
+    expect(tokenService.signAccessToken).not.toHaveBeenCalled();
+    expect(refreshSessions.create).not.toHaveBeenCalled();
+  });
+
+  it.each(['BLOCKED_TEMPORARY', 'BLOCKED_PERMANENT', 'PENDING_DELETION', 'DELETED'] as const)(
+    'does not issue tokens for %s accounts',
+    async (status) => {
+      await expect(useCase.execute(createMockAuthUser({ status }))).rejects.toMatchObject({
+        statusCode: 403
+      });
+      expect(tokenService.signAccessToken).not.toHaveBeenCalled();
+      expect(refreshSessions.create).not.toHaveBeenCalled();
+    }
+  );
+
   it('issues both access and refresh tokens for user', async () => {
     const mockUser = createMockAuthUser({
       id: 'user-1',

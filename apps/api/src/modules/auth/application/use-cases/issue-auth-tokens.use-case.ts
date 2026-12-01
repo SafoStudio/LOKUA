@@ -18,7 +18,9 @@ export class IssueAuthTokensUseCase {
   ) {}
 
   async execute(user: AuthUser): Promise<AuthResult> {
-    if (user.status === 'PENDING_DELETION' || user.status === 'DELETED') {
+    if (!user.emailVerified)
+      throw new AppError('Restart registration to verify email ownership', 403);
+    if (user.status !== 'ACTIVE') {
       throw new AppError('Акаунт недоступний', 403);
     }
     const sessionId = randomUUID();

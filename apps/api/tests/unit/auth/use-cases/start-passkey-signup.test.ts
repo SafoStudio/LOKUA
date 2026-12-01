@@ -9,6 +9,7 @@ import { createMockAuthUser } from '../../../fixtures/users.fixture.js';
 
 describe('StartPasskeySignupUseCase', () => {
   const users: AuthUserProvider = {
+    findByIdForUpdate: vi.fn(),
     findById: vi.fn(),
     findByEmail: vi.fn(),
     create: vi.fn(),
@@ -16,8 +17,10 @@ describe('StartPasskeySignupUseCase', () => {
   };
 
   const challenges: PasskeyChallengeRepository = {
+    find: vi.fn(),
     create: vi.fn(),
-    consume: vi.fn()
+    consume: vi.fn(),
+    deleteExpiredBatch: vi.fn()
   };
 
   const passkey: PasskeyVerificationService = {
@@ -31,12 +34,23 @@ describe('StartPasskeySignupUseCase', () => {
 
   it('generates options and saves SIGNUP challenge when email is available', async () => {
     vi.mocked(users.findByEmail).mockResolvedValueOnce(null);
+    vi.mocked(challenges.find).mockResolvedValueOnce({
+      id: 'verification-id',
+      challenge: 'hash',
+      type: 'SIGNUP_EMAIL',
+      userId: null,
+      email: 'alice@example.com',
+      name: null,
+      expiresAt: new Date(Date.now() + 60000),
+      createdAt: new Date()
+    });
     vi.mocked(passkey.generateRegistrationOptions).mockResolvedValueOnce({
       challenge: 'random-challenge-xyz',
       options: { rp: { id: 'localhost' } }
     });
 
     const result = await useCase.execute({
+      verificationToken: 'v'.repeat(43),
       email: '  Alice@example.com  ',
       name: '  Alice  '
     });
@@ -72,8 +86,19 @@ describe('StartPasskeySignupUseCase', () => {
       })
     );
 
+    vi.mocked(challenges.find).mockResolvedValueOnce({
+      id: 'verification-id',
+      challenge: 'hash',
+      type: 'SIGNUP_EMAIL',
+      userId: null,
+      email: 'alice@example.com',
+      name: null,
+      expiresAt: new Date(Date.now() + 60000),
+      createdAt: new Date()
+    });
     await expect(
       useCase.execute({
+        verificationToken: 'v'.repeat(43),
         email: 'alice@example.com',
         name: 'Alice'
       })

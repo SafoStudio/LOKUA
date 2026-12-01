@@ -3,7 +3,13 @@ import type { AuthUser } from '../../../users/index.js';
 
 export interface EmailChangeStore {
   save(userId: string, email: string, tokenHash: string, expiresAt: Date): Promise<void>;
-  confirm(userId: string, currentEmail: string, email: string, tokenHash: string): Promise<void>;
+  confirm(
+    userId: string,
+    currentEmail: string,
+    email: string,
+    tokenHash: string,
+    sessionVersion: string | null
+  ): Promise<void>;
 }
 
 export interface EmailChangeTokens {
@@ -33,7 +39,13 @@ export class ChangeEmailUseCase {
 
   async confirm(user: AuthUser, token: string): Promise<void> {
     const email = await this.tokens.read(token, user);
-    await this.store.confirm(user.id, user.email, email, this.tokens.hash(token));
+    await this.store.confirm(
+      user.id,
+      user.email,
+      email,
+      this.tokens.hash(token),
+      user.sessionVersion ?? null
+    );
     try {
       await this.notifyPreviousAddress(user.email);
     } catch (err) {

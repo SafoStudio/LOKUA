@@ -4,6 +4,7 @@ import type { PasswordResetTokenRepository } from '../ports/password-reset-token
 import type { PasswordHasher } from '../ports/password-hasher.js';
 import type { RefreshSessionRepository } from '../ports/refresh-session.repository.js';
 import type { SecurityEventRepository } from '../ports/security-event.repository.js';
+import type { PasskeyCredentialRepository } from '../ports/passkey-credential.repository.js';
 import type { SecurityContext } from '../security-context.js';
 import { AppError } from '../../../../common/index.js';
 import { validatePasswordLength } from '../validation/password.validation.js';
@@ -14,7 +15,8 @@ export class ResetPasswordUseCase {
     private readonly passwordCredentials: PasswordCredentialRepository,
     private readonly passwordHasher: PasswordHasher,
     private readonly refreshSessions: RefreshSessionRepository,
-    private readonly securityEvents: SecurityEventRepository
+    private readonly securityEvents: SecurityEventRepository,
+    private readonly passkeyCredentials: Pick<PasskeyCredentialRepository, 'deleteByUserId'>
   ) {}
 
   async execute(
@@ -22,6 +24,7 @@ export class ResetPasswordUseCase {
     context: SecurityContext
   ): Promise<void> {
     if (!input.token) throw new AppError('Reset token is required', 400);
+
     validatePasswordLength(input.password);
 
     const tokenHash = createHash('sha256').update(input.token).digest('hex');
@@ -32,9 +35,11 @@ export class ResetPasswordUseCase {
 
     const passwordHash = await this.passwordHasher.hash(input.password);
 
+    await this.refreshSessions.revokeAllByUserId(consumed.userId);
+
     await this.passwordCredentials.updatePasswordHash(consumed.userId, passwordHash);
 
-    await this.refreshSessions.revokeAllByUserId(consumed.userId);
+    await this.passkeyCredentials.deleteByUserId(consumed.userId);
 
     await this.securityEvents.record({
       userId: consumed.userId,

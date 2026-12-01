@@ -66,8 +66,8 @@ export class RefreshTokensUseCase {
 
     if (!user) throw new AppError('User not found', 401);
     if (
-      user.status === 'PENDING_DELETION' ||
-      user.status === 'DELETED' ||
+      !user.emailVerified ||
+      user.status !== 'ACTIVE' ||
       user.sessionVersion !== payload.sessionVersion
     ) {
       throw new AppError('Invalid refresh token', 401);

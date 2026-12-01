@@ -5,7 +5,10 @@ import type { SecurityEventEntity } from '../entities/security-event.entity.js';
 import { logger } from '../../../../../common/index.js';
 
 export class SecurityEventRepositoryAdapter implements SecurityEventRepository {
-  constructor(private readonly repository: Repository<SecurityEventEntity>) {}
+  constructor(
+    private readonly repository: Repository<SecurityEventEntity>,
+    private readonly required = false
+  ) {}
 
   async record(data: {
     userId: string | null;
@@ -25,6 +28,7 @@ export class SecurityEventRepositoryAdapter implements SecurityEventRepository {
 
       await this.repository.save(entity);
     } catch (err) {
+      if (this.required) throw err;
       logger.error(
         { err, eventType: data.eventType, userId: data.userId },
         'Failed to record security event'

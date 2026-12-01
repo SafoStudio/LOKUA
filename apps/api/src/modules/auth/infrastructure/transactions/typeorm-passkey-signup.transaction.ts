@@ -1,4 +1,4 @@
-import type { TransactionContext } from '../../../../common/index.js';
+import { completeEmailSignup } from './complete-email-signup.js';
 import type { DataSource } from 'typeorm';
 import type { PasskeySignupTransaction } from '../../application/index.js';
 import type { AuthUser, AuthUserProvider } from '../../../users/index.js';
@@ -16,6 +16,8 @@ export class TypeOrmPasskeySignupTransaction implements PasskeySignupTransaction
     email: string;
     name: string;
     termsAcceptedAt?: Date;
+    verificationToken: string;
+    challenge: string;
     credential: {
       credentialId: string;
       publicKey: Buffer;
@@ -30,15 +32,7 @@ export class TypeOrmPasskeySignupTransaction implements PasskeySignupTransaction
           manager.getRepository(PasskeyCredentialEntity)
         );
 
-        const user = await this.users.create(
-          {
-            id: data.userId,
-            email: data.email,
-            termsAcceptedAt: data.termsAcceptedAt,
-            name: data.name
-          },
-          manager as unknown as TransactionContext
-        );
+        const user = await completeEmailSignup(manager, this.users, data);
 
         await credentialRepository.create({
           userId: user.id,

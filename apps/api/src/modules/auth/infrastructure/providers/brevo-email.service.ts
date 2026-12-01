@@ -20,6 +20,7 @@ export class BrevoEmailService implements EmailService {
       host: env.LOCAL_SMTP_PORT ? '127.0.0.1' : 'smtp-relay.brevo.com',
       port: env.LOCAL_SMTP_PORT ?? 587,
       secure: false,
+      requireTLS: !env.LOCAL_SMTP_PORT,
       connectionTimeout: 10_000,
       greetingTimeout: 10_000,
       socketTimeout: 15_000,

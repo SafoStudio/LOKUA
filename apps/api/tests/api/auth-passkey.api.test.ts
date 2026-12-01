@@ -14,15 +14,16 @@ describe('Passkey API Endpoints', () => {
         options: { challenge: 'signup-challenge-xyz', rp: { name: 'LOKUA' } }
       });
 
-      const res = await request(app).post('/api/v1/auth/passkey/signup/options').send({
-        email: 'dave@example.com'
-      });
+      const res = await request(app)
+        .post('/api/v1/auth/passkey/signup/options')
+        .send({ verificationToken: 'v'.repeat(43), email: 'dave@example.com' });
 
       expect(res.status).toBe(200);
       expect(res.body).toEqual({
         options: { challenge: 'signup-challenge-xyz', rp: { name: 'LOKUA' } }
       });
       expect(mocks.startPasskeySignup.execute).toHaveBeenCalledWith({
+        verificationToken: 'v'.repeat(43),
         email: 'dave@example.com'
       });
     });
@@ -34,10 +35,13 @@ describe('Passkey API Endpoints', () => {
         new AppError('Email already registered', 409)
       );
 
-      const res = await request(app).post('/api/v1/auth/passkey/signup/options').send({
-        email: 'existing@example.com',
-        name: 'Existing'
-      });
+      const res = await request(app)
+        .post('/api/v1/auth/passkey/signup/options')
+        .send({
+          verificationToken: 'v'.repeat(43),
+          email: 'existing@example.com',
+          name: 'Existing'
+        });
 
       expect(res.status).toBe(409);
       expect(res.body).toEqual({
@@ -66,6 +70,7 @@ describe('Passkey API Endpoints', () => {
         .post('/api/v1/auth/passkey/signup/verify')
         .send({
           challenge: 'signup-challenge-xyz',
+          verificationToken: 'v'.repeat(43),
           termsAccepted: true,
           response: {
             id: 'cred-id-abc',
@@ -94,6 +99,7 @@ describe('Passkey API Endpoints', () => {
         .post('/api/v1/auth/passkey/signup/verify')
         .send({
           challenge: 'bad-challenge',
+          verificationToken: 'v'.repeat(43),
           termsAccepted: true,
           response: { id: 'bad-cred-id' }
         });
@@ -132,7 +138,8 @@ describe('Passkey API Endpoints', () => {
       expect(res.status).toBe(200);
       expect(res.body).toEqual({ options: { challenge: 'reg-opt-ch' } });
       expect(mocks.startPasskeyRegistration.execute).toHaveBeenCalledWith({
-        userId: authUser.id
+        userId: authUser.id,
+        sessionVersion: null
       });
     });
 

@@ -14,10 +14,17 @@ export class StartPasskeyRegistrationUseCase {
     private readonly passkey: PasskeyVerificationService
   ) {}
 
-  async execute(input: { userId: string }): Promise<{ options: unknown }> {
+  async execute(input: {
+    userId: string;
+    sessionVersion: string | null;
+  }): Promise<{ options: unknown }> {
     const user = await this.users.findById(input.userId);
 
     if (!user) throw new AppError('User not found', 404);
+    if (user.status !== 'ACTIVE' || (user.sessionVersion ?? null) !== input.sessionVersion) {
+      throw new AppError('Authentication required', 401);
+    }
+    if (!user.emailVerified) throw new AppError('Email verification required', 403);
 
     const existingCredentials = await this.credentials.findByUserId(user.id);
 
@@ -35,6 +42,7 @@ export class StartPasskeyRegistrationUseCase {
       challenge,
       type: 'REGISTRATION',
       userId: user.id,
+      sessionVersion: input.sessionVersion,
       expiresAt: new Date(Date.now() + CHALLENGE_TTL_MS)
     });
 

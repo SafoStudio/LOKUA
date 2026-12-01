@@ -10,6 +10,7 @@ import { createMockAuthUser } from '../../../fixtures/users.fixture.js';
 
 describe('LoginWithPasswordUseCase', () => {
   const users: AuthUserProvider = {
+    findByIdForUpdate: vi.fn(),
     findById: vi.fn(),
     findByEmail: vi.fn(),
     create: vi.fn(),
