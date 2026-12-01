@@ -38,6 +38,7 @@ export function createImageMediaRouter(
       if (!Buffer.isBuffer(req.body)) throw new AppError('Image body is required', 400);
       const declared = imageContentTypes.find((type) => req.is(type)) as ImageContentType;
       const { scope } = req.query as unknown as { scope: ImageScope };
+      res.set('Cache-Control', 'private, no-store');
       res.status(201).json({ data: await images.upload(req.user.id, scope, req.body, declared) });
     }
   );

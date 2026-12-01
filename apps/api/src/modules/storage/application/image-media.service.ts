@@ -21,6 +21,7 @@ export class ImageMediaService implements ImageOwnership {
     private readonly processImage: (body: Buffer, contentType: ImageContentType) => Promise<Buffer>,
     appUrl: string,
     private readonly signingSecret: string,
+    private readonly isAttachedProfilePhoto: (ownerId: string, url: string) => Promise<boolean>,
     private readonly limit = maxImageUploadBytes
   ) {
     this.baseUrl = `${appUrl.replace(/\/+$/, '')}/api/v1/media/images`;
@@ -40,32 +41,45 @@ export class ImageMediaService implements ImageOwnership {
     });
     await this.storage.upload({ key, body: image, contentType: 'image/webp' });
     const token = `${Buffer.from(key).toString('base64url')}.${this.sign(key).toString('base64url')}`;
-    return { url: `${this.baseUrl}/${token}`, contentType: 'image/webp' as const };
+    const result = { url: `${this.baseUrl}/${token}`, contentType: 'image/webp' as const };
+    if (scope === 'EVENT') return result;
+
+    const previewUrl = await this.storage.getSignedDownloadUrl(key, { expiresInSeconds: 300 });
+    return { ...result, previewUrl };
   }
 
   assertOwnedUrl(url: string, ownerId: string, scope: ImageScope): void {
     const token = url.startsWith(`${this.baseUrl}/`) ? url.slice(this.baseUrl.length + 1) : '';
-    const key = this.parseToken(token);
-    const match = key?.match(keyPattern);
-    if (!match || match[1] !== ownerId.toLowerCase() || match[2] !== scope.toLowerCase()) {
+    const image = this.parseToken(token);
+    if (!image || image.ownerId !== ownerId.toLowerCase() || image.scope !== scope.toLowerCase()) {
       throw new AppError('Image must be uploaded by the current user for this purpose', 422);
     }
   }
 
-  download(token: string): Promise<string> {
-    const key = this.parseToken(token);
-    if (!key) throw new AppError('Image not found', 404);
+  async download(token: string): Promise<string> {
+    const image = this.parseToken(token);
+    if (!image) throw new AppError('Image not found', 404);
+
+    const { key, ownerId, scope } = image;
+    if (scope === 'profile') {
+      const attached = await this.isAttachedProfilePhoto(ownerId, `${this.baseUrl}/${token}`);
+      if (!attached) throw new AppError('Image not found', 404);
+      return this.storage.getSignedDownloadUrl(key, { expiresInSeconds: 60 });
+    }
     return this.storage.getSignedDownloadUrl(key);
   }
 
-  private parseToken(token: string): string | null {
+  private parseToken(token: string) {
     if (!/^[\w-]{1,180}\.[\w-]{43}$/.test(token)) return null;
     const [encodedKey, signature] = token.split('.');
     const key = Buffer.from(encodedKey, 'base64url').toString('utf8');
-    if (!keyPattern.test(key) || Buffer.from(key).toString('base64url') !== encodedKey) return null;
+    const match = key.match(keyPattern);
+    if (!match || Buffer.from(key).toString('base64url') !== encodedKey) return null;
     const actual = Buffer.from(signature, 'base64url');
     if (actual.length !== 32 || actual.toString('base64url') !== signature) return null;
-    return timingSafeEqual(this.sign(key), actual) ? key : null;
+    return timingSafeEqual(this.sign(key), actual)
+      ? { key, ownerId: match[1], scope: match[2] }
+      : null;
   }
 
   private sign(key: string): Buffer {
