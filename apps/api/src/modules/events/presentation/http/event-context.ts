@@ -1,5 +1,5 @@
 import type { Request } from 'express';
-import type { EventContext } from '../../application/index.js';
+import type { EventContext } from '../../application/types/event-context.js';
 import { AppError } from '../../../../common/index.js';
 
 export function toEventContext(req: Request): EventContext {

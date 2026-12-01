@@ -68,10 +68,12 @@ export function createModerationModule({
     requireAuth,
     requireRole
   });
-  adminUsersRouter.use(createAdminModerationRouter(moderation));
+  adminUsersRouter.use(createAdminModerationRouter(moderation, requireAuth, requireRole));
   adminUsersRouter.use(
     createAdminStatisticsRouter(
-      new GetAdminStatisticsUseCase(new TypeOrmAdminStatisticsReader(dataSource))
+      new GetAdminStatisticsUseCase(new TypeOrmAdminStatisticsReader(dataSource)),
+      requireAuth,
+      requireRole
     )
   );
 

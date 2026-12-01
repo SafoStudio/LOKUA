@@ -1,5 +1,12 @@
 import type { Request, RequestHandler } from 'express';
 
+export type RequestRateLimitFactory = (
+  scope: string,
+  limit: number,
+  windowMs: number,
+  key?: (request: Request) => string
+) => RequestHandler;
+
 interface RateLimitOptions {
   limit: number;
   windowMs: number;

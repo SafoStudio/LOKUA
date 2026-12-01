@@ -1,12 +1,12 @@
 import type { Request, Response } from 'express';
 import type { ReviewPageQuery } from '../../application/ports/event-review.repository.js';
-import type { EventReviewsUseCase } from '../../application/use-cases/event-reviews.use-case.js';
+import type { EventReviewService } from '../../application/services/event-review.service.js';
 import { toEventContext } from './event-context.js';
 import type { CreateReviewBody, EditReviewBody, ReviewParams } from './event-review.schema.js';
 import { toReviewPageView, toReviewView } from './event-review.view.js';
 
-export function createEventReviewController(reviews: EventReviewsUseCase) {
-  function historyView(history: Awaited<ReturnType<EventReviewsUseCase['listOrganizerHistory']>>) {
+export function createEventReviewController(reviews: EventReviewService) {
+  function historyView(history: Awaited<ReturnType<EventReviewService['listOrganizerHistory']>>) {
     return {
       data: history.items.map((event) => ({
         id: event.id,
@@ -23,18 +23,16 @@ export function createEventReviewController(reviews: EventReviewsUseCase) {
   }
 
   return {
-    async listForEvent(req: Request, res: Response): Promise<void> {
+    async listForEvent(req: Request, res: Response, query: ReviewPageQuery): Promise<void> {
       const { id } = req.params as { id: string };
       res.set('Cache-Control', 'private, no-store');
-      const query = req.query as unknown as ReviewPageQuery;
       const page = await reviews.listForEvent(id, req.user ?? null, query);
       res.json(toReviewPageView(page));
     },
 
-    async listForOrganizer(req: Request, res: Response): Promise<void> {
+    async listForOrganizer(req: Request, res: Response, query: ReviewPageQuery): Promise<void> {
       const { id } = req.params as { id: string };
       res.set('Cache-Control', 'private, no-store');
-      const query = req.query as unknown as ReviewPageQuery;
       const page = await reviews.listForOrganizer(id, req.user ?? null, query);
       res.json(toReviewPageView(page));
     },
@@ -62,9 +60,8 @@ export function createEventReviewController(reviews: EventReviewsUseCase) {
       });
     },
 
-    async listOrganizerHistory(req: Request, res: Response): Promise<void> {
+    async listOrganizerHistory(req: Request, res: Response, query: ReviewPageQuery): Promise<void> {
       const { id } = req.params as { id: string };
-      const query = req.query as unknown as ReviewPageQuery;
       res.set('Cache-Control', 'private, no-store');
       res.json(historyView(await reviews.listOrganizerHistory(id, req.user ?? null, query)));
     },

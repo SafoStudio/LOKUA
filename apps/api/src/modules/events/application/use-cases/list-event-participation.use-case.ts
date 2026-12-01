@@ -70,15 +70,17 @@ export class ListEventParticipationUseCase {
       excludedUserIds: [event.organizerId, ...blockedUserIds]
     });
     const page = rows.slice(0, query.limit);
-    const [items, organizer] = await Promise.all([
-      Promise.all(
-        page.map(async (participation) => ({
-          participation,
-          profile: await this.profile(participation.userId, now)
-        }))
-      ),
-      applications ? null : this.profile(event.organizerId, now)
+    const profiles = await this.profiles.findByUserIds([
+      ...page.map(({ userId }) => userId),
+      ...(applications ? [] : [event.organizerId])
     ]);
+    const items = page.map((participation) => ({
+      participation,
+      profile: this.profile(participation.userId, profiles.get(participation.userId) ?? null, now)
+    }));
+    const organizer = applications
+      ? null
+      : this.profile(event.organizerId, profiles.get(event.organizerId) ?? null, now);
     return {
       items,
       organizer,
@@ -86,8 +88,11 @@ export class ListEventParticipationUseCase {
     };
   }
 
-  private async profile(userId: string, now: Date) {
-    const profile = await this.profiles.findByUserId(userId);
+  private profile(
+    userId: string,
+    profile: Awaited<ReturnType<UserProfileProvider['findByUserId']>>,
+    now: Date
+  ) {
     const person = eventPerson(userId, profile);
     const details = profile?.status === 'ACTIVE' ? profile : null;
     const socialLinks = details?.socialLinks;

@@ -1,10 +1,8 @@
 import type { Repository } from 'typeorm';
-import type {
-  LocationRepository,
-  CreateLocationInput,
-  NearbyLocationResult
-} from '../../../application/index.js';
-import type { Location } from '../../../domain/index.js';
+import type { LocationRepository } from '../../../application/ports/location.repository.js';
+import type { CreateLocationInput } from '../../../application/ports/location.repository.js';
+import type { NearbyLocationResult } from '../../../application/ports/location.repository.js';
+import type { Location } from '../../../domain/models/location.js';
 import type { Coordinates, TransactionContext } from '../../../../../common/index.js';
 import { toEntityManager } from '../../../../../common/index.js';
 import { LocationEntity } from '../entities/location.entity.js';

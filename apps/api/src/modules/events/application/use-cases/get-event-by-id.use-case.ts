@@ -1,3 +1,7 @@
+import {
+  isParticipationOpen,
+  canStartParticipation
+} from '../../domain/rules/event-participation.rules.js';
 import { AppError } from '../../../../common/index.js';
 import type { LocationProvider } from '../../../geolocation/index.js';
 import type {
@@ -9,30 +13,30 @@ import type {
 import type { EventLocationSnapshot } from '../ports/event.repository.js';
 import type { EventManagementRepository } from '../ports/event-management.repository.js';
 import type { EventParticipationRepository } from '../ports/event-participation.repository.js';
-import type { EventReviewsUseCase } from './event-reviews.use-case.js';
+import type { EventReviewService } from '../services/event-review.service.js';
 import { eventPerson } from '../event-person.js';
 
 export class GetEventByIdUseCase {
   constructor(
     private readonly events: Pick<
+      EventParticipationRepository,
+      'findEvent' | 'findParticipation' | 'countApproved' | 'listParticipations'
+    >,
+    private readonly management: Pick<
       EventManagementRepository,
       'readTags' | 'hasForeignPrivateLocation'
-    > &
-      Pick<
-        EventParticipationRepository,
-        'findEvent' | 'findParticipation' | 'countApproved' | 'listParticipations'
-      > & {
-        findLocationSnapshot(
-          eventId: string,
-          locationId: string
-        ): Promise<EventLocationSnapshot | null>;
-      },
+    > & {
+      findLocationSnapshot(
+        eventId: string,
+        locationId: string
+      ): Promise<EventLocationSnapshot | null>;
+    },
     private readonly access: AccessService,
     private readonly blocks: UserBlockProvider,
     private readonly profiles: UserProfileProvider,
     private readonly locations: Pick<LocationProvider, 'findById'>,
     private readonly reviews: Pick<
-      EventReviewsUseCase,
+      EventReviewService,
       'rating' | 'eventRating' | 'preview' | 'organizerPreview' | 'canReview'
     >,
     private readonly clock: () => Date
@@ -51,9 +55,9 @@ export class GetEventByIdUseCase {
       if (!privileged) throw new AppError('Event not found', 404);
       const locationId = event.primaryLocationId;
       const [tags, location] = await Promise.all([
-        this.events.readTags(id),
+        this.management.readTags(id),
         locationId &&
-        (admin || !(await this.events.hasForeignPrivateLocation(locationId, event.organizerId)))
+        (admin || !(await this.management.hasForeignPrivateLocation(locationId, event.organizerId)))
           ? this.locations.findById(locationId)
           : null
       ]);
@@ -99,7 +103,6 @@ export class GetEventByIdUseCase {
     const locationId = event.primaryLocationId;
     const [
       tags,
-      organizer,
       approvedParticipantCount,
       snapshot,
       participants,
@@ -110,10 +113,9 @@ export class GetEventByIdUseCase {
       organizerReviews,
       canReview
     ] = await Promise.all([
-      this.events.readTags(id),
-      this.profiles.findByUserId(event.organizerId),
+      this.management.readTags(id),
       this.events.countApproved(event),
-      locationId ? this.events.findLocationSnapshot(id, locationId) : null,
+      locationId ? this.management.findLocationSnapshot(id, locationId) : null,
       viewer
         ? this.events.listParticipations({
             eventId: id,
@@ -123,7 +125,7 @@ export class GetEventByIdUseCase {
           })
         : [],
       canSeeExact && !admin && locationId
-        ? this.events.hasForeignPrivateLocation(locationId, event.organizerId)
+        ? this.management.hasForeignPrivateLocation(locationId, event.organizerId)
         : false,
       this.reviews.rating(event.organizerId),
       event.status === 'COMPLETED'
@@ -142,10 +144,13 @@ export class GetEventByIdUseCase {
         : false
     ]);
     const exactLocation = canSeeExact && !foreignPrivateLocation;
-    const participantProfiles = await Promise.all(
-      participants.map(async ({ userId }) =>
-        eventPerson(userId, await this.profiles.findByUserId(userId))
-      )
+    const profiles = await this.profiles.findByUserIds([
+      event.organizerId,
+      ...participants.map(({ userId }) => userId)
+    ]);
+    const organizer = profiles.get(event.organizerId) ?? null;
+    const participantProfiles = participants.map(({ userId }) =>
+      eventPerson(userId, profiles.get(userId) ?? null)
     );
     const participantAvatars = participantProfiles.flatMap(({ id, avatarUrl }) =>
       id ? [{ id, avatarUrl }] : []
@@ -154,12 +159,9 @@ export class GetEventByIdUseCase {
       event.capacityLimit === null
         ? null
         : Math.max(0, event.capacityLimit - approvedParticipantCount);
-    const open =
-      (event.status === 'PUBLISHED' || event.status === 'FULL') &&
-      event.firstStartsAt !== null &&
-      event.firstStartsAt > now &&
-      event.firstEndsAt !== null;
-    const canJoin = eligibleParticipant && !owner && open && participationStatus === null;
+    const open = isParticipationOpen(event, now);
+    const canJoin =
+      eligibleParticipant && !owner && open && canStartParticipation(participationStatus);
 
     return {
       kind: 'DETAIL' as const,

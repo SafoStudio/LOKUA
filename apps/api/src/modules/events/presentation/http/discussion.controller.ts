@@ -1,6 +1,6 @@
 import type { Request, Response } from 'express';
 import type { DiscussionQuery } from '../../application/ports/discussion-comment.repository.js';
-import type { EventDiscussionUseCase } from '../../application/use-cases/event-discussion.use-case.js';
+import type { EventDiscussionService } from '../../application/services/event-discussion.service.js';
 import type { DiscussionComment } from '../../domain/models/discussion-comment.js';
 import type { CommentParams, CreateCommentBody, EditCommentBody } from './discussion.schema.js';
 import { toEventContext } from './event-context.js';
@@ -26,11 +26,10 @@ function toCommentView({ comment, author, isOrganizer }: DiscussionItem) {
   };
 }
 
-export function createDiscussionController(discussion: EventDiscussionUseCase) {
+export function createDiscussionController(discussion: EventDiscussionService) {
   return {
-    async list(req: Request, res: Response): Promise<void> {
+    async list(req: Request, res: Response, query: DiscussionQuery): Promise<void> {
       const { id } = req.params as { id: string };
-      const query = req.query as unknown as DiscussionQuery;
       res.set('Cache-Control', 'private, no-store');
       const { items, nextCursor } = await discussion.list(id, req.user ?? null, query);
       res.json({

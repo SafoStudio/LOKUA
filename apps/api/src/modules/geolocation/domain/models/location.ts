@@ -28,7 +28,10 @@ export interface PublicLocationView {
   address?: string;
 }
 
-export function toLocationView(location: Location, precision: PrecisionLevel): PublicLocationView {
+export function toLocationProjection(
+  location: Location,
+  precision: PrecisionLevel
+): PublicLocationView {
   if (precision === 'EXACT') {
     return {
       id: location.id,

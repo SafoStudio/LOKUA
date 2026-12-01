@@ -1,3 +1,12 @@
+import { EVENT_LIMITS } from '../../domain/event-limits.js';
+import {
+  isParticipationOpen,
+  canReopenParticipation,
+  canStartParticipation,
+  hasAvailableCapacity,
+  eventStatusForCapacity
+} from '../../domain/rules/event-participation.rules.js';
+import { findCurrentAccountForUpdate } from '../../../users/index.js';
 import { AppError } from '../../../../common/index.js';
 import type { TransactionContext, UnitOfWork } from '../../../../common/index.js';
 import type {
@@ -7,12 +16,12 @@ import type {
   UserBlockProvider
 } from '../../../users/index.js';
 import type { EventParticipation } from '../../domain/models/event-participation.js';
-import type { Event } from '../../domain/index.js';
+import type { Event } from '../../domain/models/event.js';
 import type { EventParticipationRepository } from '../ports/event-participation.repository.js';
 import type { NotificationPublisher } from '../../../notifications/index.js';
 import { publishEventNotification } from '../publish-event-notification.js';
 
-export class ManageParticipationUseCase {
+export class EventParticipationService {
   constructor(
     private readonly repository: EventParticipationRepository,
     private readonly unitOfWork: UnitOfWork,
@@ -45,16 +54,10 @@ export class ManageParticipationUseCase {
       }
       const applicationMessage = this.normalizeText(message);
       let participation = await events.findParticipation(event.id, user.id);
-      const isRejoining = participation?.status === 'CANCELLED_BY_USER';
-      if (
-        participation &&
-        !isRejoining &&
-        participation.status !== 'APPROVED' &&
-        participation.status !== 'PENDING'
-      ) {
+      if (participation && !canReopenParticipation(participation.status)) {
         throw new AppError('This participation cannot be reopened', 409);
       }
-      if (!participation || isRejoining) {
+      if (!participation || canStartParticipation(participation.status)) {
         const entry = {
           ...(participation ? { id: participation.id } : {}),
           eventId: event.id,
@@ -203,7 +206,7 @@ export class ManageParticipationUseCase {
     }
   ): Promise<EventParticipation> {
     const approved = await events.countApproved(event);
-    if (event.capacityLimit !== null && approved >= event.capacityLimit) {
+    if (!hasAvailableCapacity(event.capacityLimit, approved)) {
       throw new AppError('The event has no available places', 409);
     }
     const participation = await events.saveParticipation({ ...entry, status: 'APPROVED' });
@@ -234,7 +237,7 @@ export class ManageParticipationUseCase {
 
   private normalizeText(value?: string): string | null {
     const text = value?.trim() || null;
-    if (text && text.length > 300)
+    if (text && text.length > EVENT_LIMITS.participationTextMaxLength)
       throw new AppError('Participation text exceeds 300 characters', 422);
     return text;
   }
@@ -243,12 +246,7 @@ export class ManageParticipationUseCase {
     event: Event,
     now: Date
   ): asserts event is Event & { firstStartsAt: Date; firstEndsAt: Date } {
-    if (
-      (event.status !== 'PUBLISHED' && event.status !== 'FULL') ||
-      !event.firstStartsAt ||
-      !event.firstEndsAt ||
-      event.firstStartsAt <= now
-    ) {
+    if (!isParticipationOpen(event, now)) {
       throw new AppError('The event is closed for participation changes', 409);
     }
   }
@@ -258,8 +256,7 @@ export class ManageParticipationUseCase {
     event: Event,
     approved: number
   ): Promise<void> {
-    const status =
-      event.capacityLimit !== null && approved >= event.capacityLimit ? 'FULL' : 'PUBLISHED';
+    const status = eventStatusForCapacity(event.capacityLimit, approved);
     if (status === event.status && event.hasApprovedParticipants) return;
 
     const saved = await events.save({ ...event, status, hasApprovedParticipants: true });
@@ -278,12 +275,8 @@ export class ManageParticipationUseCase {
     ) => Promise<T>
   ): Promise<T> {
     return this.unitOfWork.run(async (tx) => {
-      const account = await this.users.findById(user.id, tx, true);
-      if (
-        !account ||
-        this.access.isBlocked(account) ||
-        account.sessionVersion !== user.sessionVersion
-      ) {
+      const account = await findCurrentAccountForUpdate(this.users, user, tx);
+      if (!account) {
         throw new AppError('Account is unavailable', 403);
       }
       const events = this.repository.inTransaction(tx);

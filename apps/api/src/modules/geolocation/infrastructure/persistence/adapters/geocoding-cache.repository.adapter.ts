@@ -1,10 +1,8 @@
 import type { Repository } from 'typeorm';
 import { LessThan } from 'typeorm';
-import type {
-  GeocodingCacheRepository,
-  CreateGeocodingCacheInput
-} from '../../../application/index.js';
-import type { GeocodingCache } from '../../../domain/index.js';
+import type { GeocodingCacheRepository } from '../../../application/ports/geocoding-cache.repository.js';
+import type { CreateGeocodingCacheInput } from '../../../application/ports/geocoding-cache.repository.js';
+import type { GeocodingCache } from '../../../domain/models/geocoding-cache.js';
 import type { GeocodingCacheEntity } from '../entities/geocoding-cache.entity.js';
 
 export class GeocodingCacheRepositoryAdapter implements GeocodingCacheRepository {

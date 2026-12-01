@@ -1,7 +1,8 @@
 import type { RequestHandler } from 'express';
 import { Router } from 'express';
-import { validate } from '../../../../middlewares/index.js';
+import { validate, validateRequest } from '../../../../middlewares/index.js';
 import { createRequestRateLimit } from '../../../../middlewares/request-rate-limit.js';
+import type { RequestRateLimitFactory } from '../../../../middlewares/request-rate-limit.js';
 import type { GeolocationController } from './geolocation.controller.js';
 import {
   createLocationSchema,
@@ -15,10 +16,12 @@ import {
 
 export function createGeolocationRouter(
   controller: GeolocationController,
-  requireAuth: RequestHandler
+  requireAuth: RequestHandler,
+  rateLimit?: RequestRateLimitFactory
 ): Router {
   const router = Router();
-  const geocodeLimit = createRequestRateLimit({ limit: 30, windowMs: 60_000 });
+  const geocodeLimit =
+    rateLimit?.('geocoding', 30, 60_000) ?? createRequestRateLimit({ limit: 30, windowMs: 60_000 });
 
   router.post(
     '/locations',
@@ -27,9 +30,19 @@ export function createGeolocationRouter(
     controller.create
   );
 
-  router.get('/locations/nearby', validate({ query: searchNearbyQuerySchema }), controller.nearby);
+  router.get(
+    '/locations/nearby',
+    validateRequest({ query: searchNearbyQuerySchema }, (req, res, { query }) =>
+      controller.nearby(req, res, query)
+    )
+  );
 
-  router.get('/locations/bbox', validate({ query: searchBBoxQuerySchema }), controller.inBBox);
+  router.get(
+    '/locations/bbox',
+    validateRequest({ query: searchBBoxQuerySchema }, (req, res, { query }) =>
+      controller.inBBox(req, res, query)
+    )
+  );
 
   router.get(
     '/locations/:id',

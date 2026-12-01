@@ -1,11 +1,9 @@
 import type { LocationRepository } from '../ports/location.repository.js';
-import type { PublicLocationView } from '../../domain/index.js';
-import {
-  BoundingBoxTooLargeError,
-  InvalidCoordinatesError,
-  isValidCoordinates,
-  toLocationView
-} from '../../domain/index.js';
+import type { PublicLocationView } from '../../domain/models/location.js';
+import { BoundingBoxTooLargeError } from '../../domain/errors.js';
+import { InvalidCoordinatesError } from '../../domain/errors.js';
+import { isValidCoordinates } from '../../domain/utils/coordinates.js';
+import { toLocationProjection } from '../../domain/models/location.js';
 
 export interface SearchInBBoxInput {
   minLat: number;
@@ -57,6 +55,6 @@ export class SearchLocationsInBBoxUseCase {
       limit
     );
 
-    return locations.map((loc) => toLocationView(loc, 'PUBLIC'));
+    return locations.map((loc) => toLocationProjection(loc, 'PUBLIC'));
   }
 }

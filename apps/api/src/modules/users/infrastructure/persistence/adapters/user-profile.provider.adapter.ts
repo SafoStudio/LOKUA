@@ -48,17 +48,29 @@ const SQL = `
     FROM user_interests ui
     WHERE ui.user_id = u.id
   ) interests ON TRUE
-  WHERE u.id = $1
+  WHERE u.id = ANY($1::uuid[])
 `;
 
 export class UserProfileProviderAdapter implements UserProfileProvider {
   constructor(private readonly repo: Repository<UserEntity>) {}
 
   async findByUserId(userId: string): Promise<UserProfile | null> {
-    const rows = await this.repo.manager.query<UserProfileRow[]>(SQL, [userId]);
-    const row = rows[0];
-    if (!row) return null;
+    return (await this.findByUserIds([userId])).get(userId) ?? null;
+  }
 
+  async findByUserIds(userIds: readonly string[]): Promise<Map<string, UserProfile>> {
+    if (userIds.length === 0) return new Map();
+    const rows = await this.repo.manager.query<UserProfileRow[]>(SQL, [[...new Set(userIds)]]);
+    const profiles = new Map(rows.map((row) => [row.id, this.toProfile(row)]));
+    return new Map(
+      [...new Set(userIds)].flatMap((id) => {
+        const profile = profiles.get(id.toLowerCase());
+        return profile ? [[id, profile] as const] : [];
+      })
+    );
+  }
+
+  private toProfile(row: UserProfileRow): UserProfile {
     return {
       id: row.id,
       email: row.email,

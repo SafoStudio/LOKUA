@@ -18,10 +18,10 @@ export function createAdminUsersRouter({
 }: AdminUsersRoutesDependencies): Router {
   const router = Router();
 
-  router.use(requireAuth, requireRole('ADMIN'));
-
   router.patch(
     '/users/:id/birth-date',
+    requireAuth,
+    requireRole('ADMIN'),
     validate({ params: moderationIdParams, body: changeBirthDateSchema }),
     controller.changeBirthDate
   );

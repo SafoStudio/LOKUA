@@ -1,5 +1,6 @@
 import type { Coordinates, TransactionContext } from '../../../../common/index.js';
-import type { Location, PublicLocationView } from '../../domain/index.js';
+import type { Location } from '../../domain/models/location.js';
+import type { PublicLocationView } from '../../domain/models/location.js';
 
 export interface CreateLocationProviderInput {
   name: string;

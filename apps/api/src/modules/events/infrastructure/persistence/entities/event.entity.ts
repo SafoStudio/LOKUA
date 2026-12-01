@@ -9,14 +9,14 @@ import {
   JoinColumn,
   Check
 } from 'typeorm';
-import type {
-  EventFormat,
-  EventStatus,
-  ParticipationMode,
-  AgeRestriction
-} from '../../../domain/index.js';
+import type { EventFormat } from '../../../domain/types/event-format.js';
+import type { EventStatus } from '../../../domain/types/event-status.js';
+import type { ParticipationMode } from '../../../domain/types/participation-mode.js';
+import type { AgeRestriction } from '../../../../../common/index.js';
 
 @Entity({ name: 'events' })
+@Index('idx_event_cover_image_key', { synchronize: false })
+@Index('idx_event_media_image_keys', { synchronize: false })
 @Check(
   'chk_events_first_dates',
   '("first_starts_at" IS NULL AND "first_ends_at" IS NULL) OR ("first_starts_at" IS NOT NULL AND "first_ends_at" IS NOT NULL AND "first_ends_at" > "first_starts_at")'

@@ -1,3 +1,6 @@
+import { EVENT_LIMITS, EVENT_TIMING } from '../../domain/event-limits.js';
+import { isCompletedEvent } from '../../domain/rules/event-lifecycle.rules.js';
+import { findCurrentAccountForUpdate } from '../../../users/index.js';
 import { AppError } from '../../../../common/index.js';
 import type { TransactionContext, UnitOfWork } from '../../../../common/index.js';
 import type {
@@ -7,7 +10,7 @@ import type {
   UserBlockProvider,
   UserProfileProvider
 } from '../../../users/index.js';
-import type { Event } from '../../domain/index.js';
+import type { Event } from '../../domain/models/event.js';
 import type { DiscussionComment } from '../../domain/models/discussion-comment.js';
 import type {
   DiscussionCommentRepository,
@@ -17,10 +20,7 @@ import type { EventParticipationRepository } from '../ports/event-participation.
 import type { NotificationPublisher } from '../../../notifications/index.js';
 import { publishEventNotification } from '../publish-event-notification.js';
 
-const postingLimit = 20;
-const postingWindowMs = 60 * 60 * 1000;
-
-export class EventDiscussionUseCase {
+export class EventDiscussionService {
   constructor(
     private readonly events: EventParticipationRepository,
     private readonly comments: DiscussionCommentRepository,
@@ -44,7 +44,7 @@ export class EventDiscussionUseCase {
 
     const event = await this.events.findEvent(eventId);
     const now = this.clock();
-    if (!event || (query.archive && !this.isCompleted(event, now))) {
+    if (!event || (query.archive && !isCompletedEvent(event, now))) {
       throw new AppError('Discussion not found', 404);
     }
     const blockedIds = query.archive ? [] : await this.visibleDiscussion(event, user, now);
@@ -66,12 +66,12 @@ export class EventDiscussionUseCase {
       excludedAuthorIds: blockedIds
     });
     const page = rows.slice(0, query.limit);
+    const profiles = await this.profiles.findByUserIds(page.map(({ authorId }) => authorId));
     const authors = new Map(
-      await Promise.all(
-        [...new Set(page.map((comment) => comment.authorId))].map(
-          async (id) => [id, await this.author(id)] as const
-        )
-      )
+      page.map(({ authorId }) => [
+        authorId,
+        this.toAuthor(authorId, profiles.get(authorId) ?? null)
+      ])
     );
     return {
       items: page.map((comment) => ({
@@ -96,8 +96,10 @@ export class EventDiscussionUseCase {
         if (parent.parentId !== null) throw new AppError('Replies cannot have replies', 422);
         parentAuthorId = parent.authorId;
       }
-      const windowStart = new Date(now.getTime() - postingWindowMs);
-      if (!(await comments.consumeQuota(user.id, now, windowStart, postingLimit))) {
+      const windowStart = new Date(now.getTime() - EVENT_TIMING.commentWindowMs);
+      if (
+        !(await comments.consumeQuota(user.id, now, windowStart, EVENT_LIMITS.commentsPerWindow))
+      ) {
         throw new AppError('Comment posting limit exceeded', 429);
       }
       const saved = await comments.create({
@@ -187,12 +189,8 @@ export class EventDiscussionUseCase {
   }
 
   private async openDiscussion(user: AuthUser, eventId: string, tx: TransactionContext) {
-    const account = await this.users.findById(user.id, tx, true);
-    if (
-      !account ||
-      account.sessionVersion !== user.sessionVersion ||
-      !this.access.canPostEventContent(account)
-    ) {
+    const account = await findCurrentAccountForUpdate(this.users, user, tx);
+    if (!account || !this.access.canPostEventContent(account)) {
       throw new AppError('The account is not eligible to manage comments', 403);
     }
 
@@ -229,15 +227,6 @@ export class EventDiscussionUseCase {
     return user ? this.blocks.listBlockedIds(user.id, tx) : [];
   }
 
-  private isCompleted(event: Event, now: Date): boolean {
-    return (
-      event.status === 'COMPLETED' ||
-      ((event.status === 'PUBLISHED' || event.status === 'FULL') &&
-        event.firstEndsAt !== null &&
-        event.firstEndsAt <= now)
-    );
-  }
-
   private canReadComment(comment: DiscussionComment, blockedIds: string[]): boolean {
     return (
       !comment.isArchived && !comment.isHiddenByAdmin && !blockedIds.includes(comment.authorId)
@@ -246,6 +235,10 @@ export class EventDiscussionUseCase {
 
   private async author(id: string) {
     const profile = await this.profiles.findByUserId(id);
+    return this.toAuthor(id, profile);
+  }
+
+  private toAuthor(id: string, profile: Awaited<ReturnType<UserProfileProvider['findByUserId']>>) {
     if (profile?.status === 'PENDING_DELETION' || profile?.status === 'DELETED') return null;
     return { id, name: profile?.name ?? null, avatarUrl: profile?.avatarUrl ?? null };
   }

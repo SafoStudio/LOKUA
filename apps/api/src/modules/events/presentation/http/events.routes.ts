@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import type { RequestHandler } from 'express';
-import { validate } from '../../../../middlewares/index.js';
+import { validate, validateRequest } from '../../../../middlewares/index.js';
 import { createRequestRateLimit } from '../../../../middlewares/request-rate-limit.js';
+import type { RequestRateLimitFactory } from '../../../../middlewares/request-rate-limit.js';
 import { createEventSchema } from './create-event.schema.js';
 import type { EventsController } from './events.controller.js';
 import type { DiscussionController } from './discussion.controller.js';
@@ -43,6 +44,7 @@ interface EventsRouterDependencies {
   controller: EventsController;
   discussion: DiscussionController;
   reviews: EventReviewController;
+  rateLimit?: RequestRateLimitFactory;
 }
 
 export function createEventsRouter({
@@ -50,18 +52,44 @@ export function createEventsRouter({
   optionalAuth,
   controller,
   discussion,
-  reviews
+  reviews,
+  rateLimit
 }: EventsRouterDependencies) {
   const router = Router();
-  const participationLimit = createRequestRateLimit({
-    limit: 30,
-    windowMs: 60 * 60_000,
-    key: (req) => req.user?.id ?? 'unauthenticated'
-  });
+  const participationLimit =
+    rateLimit?.(
+      'event-participation',
+      30,
+      60 * 60_000,
+      (req) => req.user?.id ?? 'unauthenticated'
+    ) ??
+    createRequestRateLimit({
+      limit: 30,
+      windowMs: 60 * 60_000,
+      key: (req) => req.user?.id ?? 'unauthenticated'
+    });
 
-  router.get('/', optionalAuth, validate({ query: getEventsQuerySchema }), controller.getAll);
-  router.get('/map', optionalAuth, validate({ query: getEventsMapQuerySchema }), controller.getMap);
-  router.get('/me', requireAuth, validate({ query: myEventsQuerySchema }), controller.getMine);
+  router.get(
+    '/',
+    optionalAuth,
+    validateRequest({ query: getEventsQuerySchema }, (req, res, { query }) =>
+      controller.getAll(req, res, query)
+    )
+  );
+  router.get(
+    '/map',
+    optionalAuth,
+    validateRequest({ query: getEventsMapQuerySchema }, (req, res, { query }) =>
+      controller.getMap(req, res, query)
+    )
+  );
+  router.get(
+    '/me',
+    requireAuth,
+    validateRequest({ query: myEventsQuerySchema }, (req, res, { query }) =>
+      controller.getMine(req, res, query)
+    )
+  );
 
   router.get(
     '/:id',
@@ -76,8 +104,10 @@ export function createEventsRouter({
   router.get(
     '/:id/reviews',
     optionalAuth,
-    validate({ params: getEventByIdParamsSchema, query: reviewPageSchema }),
-    reviews.listForEvent
+    validateRequest(
+      { params: getEventByIdParamsSchema, query: reviewPageSchema },
+      (req, res, { query }) => reviews.listForEvent(req, res, query)
+    )
   );
   router.post(
     '/:id/reviews',
@@ -106,8 +136,10 @@ export function createEventsRouter({
   router.get(
     '/:id/comments',
     optionalAuth,
-    validate({ params: getEventByIdParamsSchema, query: discussionQuerySchema }),
-    discussion.list
+    validateRequest(
+      { params: getEventByIdParamsSchema, query: discussionQuerySchema },
+      (req, res, { query }) => discussion.list(req, res, query)
+    )
   );
   router.post(
     '/:id/comments',
@@ -140,16 +172,19 @@ export function createEventsRouter({
     validate({ params: getEventByIdParamsSchema, body: participationBodySchema }),
     controller.join
   );
-  const validatePage = validate({
-    params: getEventByIdParamsSchema,
-    query: participationPageSchema
-  });
   const validateParticipation = validate({ params: participationParamsSchema });
   const validateReason = validate({
     params: participationParamsSchema,
     body: participationReasonSchema
   });
-  router.get('/:id/applications', requireAuth, validatePage, controller.listApplications);
+  router.get(
+    '/:id/applications',
+    requireAuth,
+    validateRequest(
+      { params: getEventByIdParamsSchema, query: participationPageSchema },
+      (req, res, { query }) => controller.listApplications(req, res, query)
+    )
+  );
   router.post(
     '/:id/applications/:participationId/approve',
     requireAuth,
@@ -162,7 +197,14 @@ export function createEventsRouter({
     validate({ params: participationParamsSchema, body: rejectApplicationBodySchema }),
     controller.rejectApplication
   );
-  router.get('/:id/participants', requireAuth, validatePage, controller.listParticipants);
+  router.get(
+    '/:id/participants',
+    requireAuth,
+    validateRequest(
+      { params: getEventByIdParamsSchema, query: participationPageSchema },
+      (req, res, { query }) => controller.listParticipants(req, res, query)
+    )
+  );
   router.delete(
     '/:id/participants/:participationId',
     requireAuth,

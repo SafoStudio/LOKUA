@@ -1,12 +1,17 @@
+import { EVENT_LIMITS } from '../../domain/event-limits.js';
+import { eventStatusForCapacity } from '../../domain/rules/event-participation.rules.js';
+import { findCurrentAccountForUpdate } from '../../../users/index.js';
 import { AppError } from '../../../../common/index.js';
 import type { TransactionContext, UnitOfWork } from '../../../../common/index.js';
 import type { CategoryProvider } from '../../../dictionaries/index.js';
 import type { LocationProvider } from '../../../geolocation/index.js';
 import type { ImageOwnership } from '../../../storage/index.js';
 import type { AccessService, AuthUser, AuthUserProvider } from '../../../users/index.js';
-import type { Event } from '../../domain/index.js';
-import { validateCreateEvent } from '../../domain/index.js';
+import type { Event } from '../../domain/models/event.js';
+import { validateCreateEvent } from '../../domain/rules/create-event.rules.js';
 import {
+  isEditableEvent,
+  isRestrictedEventEdit,
   validateEventTags,
   validateEventTimezone,
   validatePublicationDates
@@ -16,9 +21,7 @@ import type { CreateEventData } from '../types/create-event-data.js';
 import type { NotificationPublisher } from '../../../notifications/index.js';
 import { publishEventNotification } from '../publish-event-notification.js';
 
-const ageOrder = ['ALL', 'SIXTEEN_PLUS', 'EIGHTEEN_PLUS'] as const;
-
-export class ManageEventUseCase {
+export class EventManagementService {
   constructor(
     private readonly events: EventManagementRepository,
     private readonly unitOfWork: UnitOfWork,
@@ -52,7 +55,7 @@ export class ManageEventUseCase {
 
   update(user: AuthUser, id: string, patch: Partial<CreateEventData>): Promise<Event> {
     return this.change(user, id, async (events, event, now, tx, account) => {
-      if (event.status !== 'DRAFT' && event.status !== 'PUBLISHED' && event.status !== 'FULL') {
+      if (!isEditableEvent(event)) {
         throw new AppError('Event cannot be edited in its current status', 409);
       }
 
@@ -82,10 +85,7 @@ export class ManageEventUseCase {
           throw new AppError('A published event requires a schedule ending in the future', 422);
         }
 
-        const restrictedEdit =
-          next.format !== event.format ||
-          ageOrder.indexOf(next.ageRestriction) > ageOrder.indexOf(event.ageRestriction);
-        if (restrictedEdit && (await events.hasParticipantHistory(event))) {
+        if (isRestrictedEventEdit(event, next) && (await events.hasParticipantHistory(event))) {
           throw new AppError(
             'Event format or age restriction cannot change after participation',
             409
@@ -97,8 +97,7 @@ export class ManageEventUseCase {
           throw new AppError('Capacity cannot be below the approved participant count', 409);
         }
         if (next.firstStartsAt > now) {
-          next.status =
-            next.capacityLimit !== null && approved >= next.capacityLimit ? 'FULL' : 'PUBLISHED';
+          next.status = eventStatusForCapacity(next.capacityLimit, approved);
         }
       }
 
@@ -137,7 +136,7 @@ export class ManageEventUseCase {
       const { location } = await this.validate(account, event, tx);
       await this.ensureLocationAvailable(events, user.id, event.primaryLocationId);
       validatePublicationDates(event, now);
-      if ((await events.countUpcoming(user.id, now)) >= 10) {
+      if ((await events.countUpcoming(user.id, now)) >= EVENT_LIMITS.upcomingPerOrganizer) {
         throw new AppError('Upcoming event limit reached', 409);
       }
 
@@ -157,7 +156,7 @@ export class ManageEventUseCase {
         throw new AppError('Event cannot be cancelled in its current status', 409);
       }
       const cancellationReason = reason.trim();
-      if (!cancellationReason || cancellationReason.length > 300) {
+      if (!cancellationReason || cancellationReason.length > EVENT_LIMITS.reasonMaxLength) {
         throw new AppError('A cancellation reason of 1 to 300 characters is required', 422);
       }
       const saved = await this.cancelEvent(events, event, cancellationReason, tx);
@@ -255,12 +254,8 @@ export class ManageEventUseCase {
     tx: TransactionContext
   ): Promise<AuthUser> {
     await events.lockOrganizer(user.id);
-    const account = await this.users.findById(user.id, tx, true);
-    if (
-      !account ||
-      this.access.isBlocked(account) ||
-      account.sessionVersion !== user.sessionVersion
-    ) {
+    const account = await findCurrentAccountForUpdate(this.users, user, tx);
+    if (!account) {
       throw new AppError('Account is unavailable', 403);
     }
     return account;
@@ -296,7 +291,7 @@ export class ManageEventUseCase {
     validateCreateEvent(data);
     validateEventTimezone(data.timezone ?? 'Europe/Kyiv');
     const tags = validateEventTags(data.tags ?? []);
-    if ((data.mediaUrls?.length ?? 0) > 5) {
+    if ((data.mediaUrls?.length ?? 0) > EVENT_LIMITS.additionalPhotos) {
       throw new AppError('An event can have at most five additional photos', 422);
     }
     const category = await this.categories.findById(data.categoryId, tx);

@@ -1,5 +1,5 @@
 import type { TransactionContext } from '../../../../common/index.js';
-import type { AgeRestriction } from '../../domain/index.js';
+import type { AgeRestriction } from '../../../../common/index.js';
 import type { EventReview } from '../../domain/models/event-review.js';
 
 export interface ReviewPageQuery {

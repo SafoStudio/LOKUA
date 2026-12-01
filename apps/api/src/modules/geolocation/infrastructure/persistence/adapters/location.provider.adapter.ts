@@ -1,8 +1,10 @@
 import type { TransactionContext } from '../../../../../common/index.js';
-import type { CreateLocationProviderInput, LocationProvider } from '../../../application/index.js';
-import type { CreateLocationUseCase } from '../../../application/index.js';
-import type { Location, PublicLocationView } from '../../../domain/index.js';
-import { toLocationView } from '../../../domain/index.js';
+import type { CreateLocationProviderInput } from '../../../application/ports/location.provider.js';
+import type { LocationProvider } from '../../../application/ports/location.provider.js';
+import type { CreateLocationUseCase } from '../../../application/use-cases/create-location.use-case.js';
+import type { Location } from '../../../domain/models/location.js';
+import type { PublicLocationView } from '../../../domain/models/location.js';
+import { toLocationProjection } from '../../../domain/models/location.js';
 import type { LocationRepositoryAdapter } from './location.repository.adapter.js';
 
 export class LocationProviderAdapter implements LocationProvider {
@@ -20,7 +22,7 @@ export class LocationProviderAdapter implements LocationProvider {
 
   async findPublicById(id: string): Promise<PublicLocationView | null> {
     const location = await this.locationRepository.findDiscoverableById(id);
-    return location ? toLocationView(location, 'PUBLIC') : null;
+    return location ? toLocationProjection(location, 'PUBLIC') : null;
   }
 
   create(input: CreateLocationProviderInput): Promise<Location> {
