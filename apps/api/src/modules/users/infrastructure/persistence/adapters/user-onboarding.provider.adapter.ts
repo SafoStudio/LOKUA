@@ -10,15 +10,19 @@ import { AppError, toEntityManager } from '../../../../../common/index.js';
 export class UserOnboardingProviderAdapter implements UserOnboardingProvider {
   constructor(private readonly dataSource: DataSource) {}
 
-  async lockActiveAccount(userId: string, tx: TransactionContext): Promise<void> {
+  async lockActiveAccount(
+    userId: string,
+    tx: TransactionContext
+  ): Promise<{ birthDate: Date | null }> {
     const user = await toEntityManager(tx)
       .getRepository(UserEntity)
       .findOne({
         where: { id: userId, status: 'ACTIVE' },
-        select: { id: true },
+        select: { id: true, birthDate: true },
         lock: { mode: 'pessimistic_write' }
       });
     if (!user) throw new AppError('Account is unavailable', 403);
+    return user;
   }
 
   async applyDateOfBirth(userId: string, birthDate: Date, tx?: TransactionContext): Promise<void> {

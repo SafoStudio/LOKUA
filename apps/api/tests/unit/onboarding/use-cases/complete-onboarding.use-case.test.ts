@@ -26,6 +26,7 @@ describe('CompleteOnboardingUseCase', () => {
     beforeEach(() => {
         stateRepository = createMockStateRepository();
         onboardingUsers = createMockUserOnboardingProvider();
+        vi.mocked(onboardingUsers.lockActiveAccount).mockResolvedValue({ birthDate: new Date('1995-05-15') });
         audit = createMockAuditLogger();
         unitOfWork = createMockUnitOfWork();
         useCase = new CompleteOnboardingUseCase(
@@ -57,6 +58,18 @@ describe('CompleteOnboardingUseCase', () => {
             expect.objectContaining({ action: 'ONBOARDING_COMPLETED' }),
             expect.anything()
         );
+    });
+
+    it('rejects completion when the current birth date is below the minimum age', async () => {
+        vi.mocked(onboardingUsers.lockActiveAccount).mockResolvedValueOnce({ birthDate: new Date() });
+        vi.mocked(stateRepository.findByUserId).mockResolvedValueOnce(createMockOnboardingState(
+            withCompletedSteps('DATE_OF_BIRTH', 'PROFILE', 'CITY', 'INTERESTS')
+        ));
+
+        await expect(
+            useCase.execute({ user: createMockAuthUser(), ip: null })
+        ).rejects.toMatchObject({ statusCode: 422 });
+        expect(onboardingUsers.completeOnboarding).not.toHaveBeenCalled();
     });
 
     it('works without OPTIONAL step (it is optional)', async () => {

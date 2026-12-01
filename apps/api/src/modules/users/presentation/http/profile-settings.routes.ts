@@ -1,6 +1,7 @@
 import type { RequestHandler } from 'express';
 import { z } from 'zod';
 import { AppError } from '../../../../common/index.js';
+import { optionalProfileFields } from '../../../../common/validation/profile-fields.schema.js';
 import { validate } from '../../../../middlewares/index.js';
 import type { UserProfileProvider } from '../../application/index.js';
 import type { ProfileSettingsService } from '../../application/services/profile-settings.service.js';
@@ -18,12 +19,7 @@ const settingsBody = z
       .min(3)
       .max(20)
       .optional(),
-    bio: z.string().trim().max(300).nullable().optional(),
-    languages: z.array(z.string().trim().min(1).max(10)).nullable().optional(),
-    socialLinks: z
-      .record(z.string(), z.url({ protocol: /^https?$/ }))
-      .nullable()
-      .optional()
+    ...optionalProfileFields
   })
   .refine((value) => Object.keys(value).length > 0, 'Потрібно вказати хоча б одне поле');
 

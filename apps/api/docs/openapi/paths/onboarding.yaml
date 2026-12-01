@@ -51,10 +51,10 @@
     summary: Step 1 — set date of birth
     description: |
       Sets the user's date of birth. Requires age >= 14 (BR-AGE-01).
-      The date of birth is immutable for the user once set (BR-AGE-02):
-      repeated calls after a successful set return 409.
-      The response reports `currentStep: DATE_OF_BIRTH`.
-      The next step is `PROFILE`.
+      If a moderator already saved a birth date, that date is used and remains unchanged.
+      The birth date is immutable for the user (BR-AGE-02).
+      Repeated calls after completing this step return 409.
+      The response reports `currentStep: PROFILE`.
     security:
       - CookieAuth: []
       - BearerAuth: []
@@ -481,7 +481,7 @@
             schema:
               $ref: '#/components/schemas/ErrorResponse'
       '422':
-        description: One or more mandatory steps are incomplete
+        description: One or more mandatory steps are incomplete, or the current birth date does not meet the minimum age
         content:
           application/json:
             schema:
