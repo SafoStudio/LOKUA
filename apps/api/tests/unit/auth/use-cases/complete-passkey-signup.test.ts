@@ -8,7 +8,7 @@ import type {
   SecurityEventRepository
 } from '../../../../src/modules/auth/application/index.js';
 import { IssueAuthTokensUseCase } from '../../../../src/modules/auth/application/index.js';
-import {createMockAuthUser} from "../../../fixtures/users.fixture.js";
+import { createMockAuthUser } from '../../../fixtures/users.fixture.js';
 
 describe('CompletePasskeySignupUseCase', () => {
   const challenges: PasskeyChallengeRepository = {
@@ -42,26 +42,26 @@ describe('CompletePasskeySignupUseCase', () => {
   };
 
   const issueAuthTokens = new IssueAuthTokensUseCase(
-      {
-        signAccessToken: vi.fn().mockResolvedValue('access-token'),
-        signRefreshToken: vi.fn().mockResolvedValue('refresh-token'),
-        verifyAccessToken: vi.fn(),
-        verifyRefreshToken: vi.fn()
-      },
-      refreshSessions,
-      7 * 24 * 60 * 60 * 1000
+    {
+      signAccessToken: vi.fn().mockResolvedValue('access-token'),
+      signRefreshToken: vi.fn().mockResolvedValue('refresh-token'),
+      verifyAccessToken: vi.fn(),
+      verifyRefreshToken: vi.fn()
+    },
+    refreshSessions,
+    7 * 24 * 60 * 60 * 1000
   );
 
   const context = { ip: '127.0.0.1', userAgent: 'vitest' };
   const verification = { execute: vi.fn() };
 
   const useCase = new CompletePasskeySignupUseCase(
-      challenges,
-      passkey,
-      signupTransaction,
-      issueAuthTokens,
-      securityEvents,
-      verification
+    challenges,
+    passkey,
+    signupTransaction,
+    issueAuthTokens,
+    securityEvents,
+    verification
   );
 
   const mockChallenge = {
@@ -97,12 +97,12 @@ describe('CompletePasskeySignupUseCase', () => {
     vi.mocked(signupTransaction.createUserWithPasskeyCredential).mockResolvedValueOnce(createdUser);
 
     const result = await useCase.execute(
-        {
-          challenge: 'ch-val-123',
-          termsAccepted: true,
-          response: { id: 'cred-bob-1' }
-        },
-        context
+      {
+        challenge: 'ch-val-123',
+        termsAccepted: true,
+        response: { id: 'cred-bob-1' }
+      },
+      context
     );
 
     expect(result.user).toEqual(createdUser);
@@ -129,11 +129,11 @@ describe('CompletePasskeySignupUseCase', () => {
     });
 
     expect(securityEvents.record).toHaveBeenCalledWith(
-        expect.objectContaining({
-          userId: 'pre-generated-uuid',
-          eventType: 'REGISTER_SUCCESS',
-          metadata: { method: 'passkey' }
-        })
+      expect.objectContaining({
+        userId: 'pre-generated-uuid',
+        eventType: 'REGISTER_SUCCESS',
+        metadata: { method: 'passkey' }
+      })
     );
   });
 
@@ -141,14 +141,14 @@ describe('CompletePasskeySignupUseCase', () => {
     vi.mocked(challenges.consume).mockResolvedValueOnce(null);
 
     await expect(
-        useCase.execute(
-            {
-              challenge: 'non-existing-ch',
-              termsAccepted: true,
-              response: { id: 'cred' }
-            },
-            context
-        )
+      useCase.execute(
+        {
+          challenge: 'non-existing-ch',
+          termsAccepted: true,
+          response: { id: 'cred' }
+        },
+        context
+      )
     ).rejects.toMatchObject({
       statusCode: 400,
       message: 'Invalid or expired Passkey challenge'
@@ -165,14 +165,14 @@ describe('CompletePasskeySignupUseCase', () => {
     });
 
     await expect(
-        useCase.execute(
-            {
-              challenge: 'ch-val-123',
-              termsAccepted: true,
-              response: { id: 'cred' }
-            },
-            context
-        )
+      useCase.execute(
+        {
+          challenge: 'ch-val-123',
+          termsAccepted: true,
+          response: { id: 'cred' }
+        },
+        context
+      )
     ).rejects.toMatchObject({
       statusCode: 400,
       message: 'Invalid Passkey signup challenge'
@@ -184,14 +184,14 @@ describe('CompletePasskeySignupUseCase', () => {
     vi.mocked(passkey.verifyRegistration).mockResolvedValueOnce(null);
 
     await expect(
-        useCase.execute(
-            {
-              challenge: 'ch-val-123',
-              termsAccepted: true,
-              response: { id: 'bad-response' }
-            },
-            context
-        )
+      useCase.execute(
+        {
+          challenge: 'ch-val-123',
+          termsAccepted: true,
+          response: { id: 'bad-response' }
+        },
+        context
+      )
     ).rejects.toMatchObject({
       statusCode: 400,
       message: 'Passkey verification failed'

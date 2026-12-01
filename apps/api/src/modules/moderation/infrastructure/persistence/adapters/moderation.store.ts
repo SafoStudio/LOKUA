@@ -34,13 +34,6 @@ export class ModerationStore implements ModerationStorePort {
     return setModerationVisibility(toEntityManager(tx), type, id, eventId, hidden);
   }
 
-  async lockReporter(id: string, tx: TransactionContext): Promise<void> {
-    await toEntityManager(tx).query(
-      "SELECT pg_advisory_xact_lock(hashtext('report-submission'), hashtext($1))",
-      [id]
-    );
-  }
-
   countRecent(reporterId: string, since: Date, tx: TransactionContext) {
     return this.reports(tx)
       .createQueryBuilder('report')

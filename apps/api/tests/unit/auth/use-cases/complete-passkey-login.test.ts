@@ -11,7 +11,7 @@ import {
   IssueAuthTokensUseCase,
   CompletePasskeyLoginUseCase
 } from '../../../../src/modules/auth/application/index.js';
-import { createMockAuthUser } from '../../../fixtures/users.fixture.js'
+import { createMockAuthUser } from '../../../fixtures/users.fixture.js';
 
 describe('CompletePasskeyLoginUseCase', () => {
   const users: AuthUserProvider = {
@@ -56,25 +56,25 @@ describe('CompletePasskeyLoginUseCase', () => {
   };
 
   const issueTokens = new IssueAuthTokensUseCase(
-      {
-        signAccessToken: vi.fn().mockResolvedValue('access-token'),
-        signRefreshToken: vi.fn().mockResolvedValue('refresh-token'),
-        verifyAccessToken: vi.fn(),
-        verifyRefreshToken: vi.fn()
-      },
-      refreshSessions,
-      7 * 24 * 60 * 60 * 1000
+    {
+      signAccessToken: vi.fn().mockResolvedValue('access-token'),
+      signRefreshToken: vi.fn().mockResolvedValue('refresh-token'),
+      verifyAccessToken: vi.fn(),
+      verifyRefreshToken: vi.fn()
+    },
+    refreshSessions,
+    7 * 24 * 60 * 60 * 1000
   );
 
   const context = { ip: '127.0.0.1', userAgent: 'vitest' };
 
   const useCase = new CompletePasskeyLoginUseCase(
-      users,
-      challenges,
-      credentials,
-      passkey,
-      issueTokens,
-      securityEvents
+    users,
+    challenges,
+    credentials,
+    passkey,
+    issueTokens,
+    securityEvents
   );
 
   const mockUser = createMockAuthUser({
@@ -113,11 +113,11 @@ describe('CompletePasskeyLoginUseCase', () => {
     vi.mocked(credentials.updateCounter).mockResolvedValueOnce();
 
     const result = await useCase.execute(
-        {
-          challenge: 'auth-ch-val',
-          response: { id: 'cred-charlie-id' }
-        },
-        context
+      {
+        challenge: 'auth-ch-val',
+        response: { id: 'cred-charlie-id' }
+      },
+      context
     );
 
     expect(result.user).toEqual(mockUser);
@@ -131,22 +131,22 @@ describe('CompletePasskeyLoginUseCase', () => {
 
     expect(credentials.updateCounter).toHaveBeenCalledWith('cred-charlie-id', '11');
     expect(securityEvents.record).toHaveBeenCalledWith(
-        expect.objectContaining({
-          userId: 'user-passkey-1',
-          eventType: 'PASSKEY_LOGIN_SUCCESS'
-        })
+      expect.objectContaining({
+        userId: 'user-passkey-1',
+        eventType: 'PASSKEY_LOGIN_SUCCESS'
+      })
     );
   });
 
   it('throws AppError 400 when response is missing id', async () => {
     await expect(
-        useCase.execute(
-            {
-              challenge: 'auth-ch-val',
-              response: {}
-            },
-            context
-        )
+      useCase.execute(
+        {
+          challenge: 'auth-ch-val',
+          response: {}
+        },
+        context
+      )
     ).rejects.toMatchObject({
       statusCode: 400,
       message: 'Invalid Passkey response'
@@ -159,13 +159,13 @@ describe('CompletePasskeyLoginUseCase', () => {
     vi.mocked(challenges.consume).mockResolvedValueOnce(null);
 
     await expect(
-        useCase.execute(
-            {
-              challenge: 'expired-ch',
-              response: { id: 'cred-charlie-id' }
-            },
-            context
-        )
+      useCase.execute(
+        {
+          challenge: 'expired-ch',
+          response: { id: 'cred-charlie-id' }
+        },
+        context
+      )
     ).rejects.toMatchObject({
       statusCode: 400,
       message: 'Invalid or expired Passkey challenge'
@@ -179,13 +179,13 @@ describe('CompletePasskeyLoginUseCase', () => {
     vi.mocked(credentials.findByCredentialId).mockResolvedValueOnce(null);
 
     await expect(
-        useCase.execute(
-            {
-              challenge: 'auth-ch-val',
-              response: { id: 'unknown-cred' }
-            },
-            context
-        )
+      useCase.execute(
+        {
+          challenge: 'auth-ch-val',
+          response: { id: 'unknown-cred' }
+        },
+        context
+      )
     ).rejects.toMatchObject({
       statusCode: 401,
       message: 'Invalid Passkey credentials'
@@ -193,11 +193,11 @@ describe('CompletePasskeyLoginUseCase', () => {
 
     expect(passkey.verifyAuthentication).not.toHaveBeenCalled();
     expect(securityEvents.record).toHaveBeenCalledWith(
-        expect.objectContaining({
-          userId: null,
-          eventType: 'PASSKEY_LOGIN_FAILURE',
-          metadata: { reason: 'unknown_credential' }
-        })
+      expect.objectContaining({
+        userId: null,
+        eventType: 'PASSKEY_LOGIN_FAILURE',
+        metadata: { reason: 'unknown_credential' }
+      })
     );
   });
 
@@ -207,13 +207,13 @@ describe('CompletePasskeyLoginUseCase', () => {
     vi.mocked(passkey.verifyAuthentication).mockResolvedValueOnce(null);
 
     await expect(
-        useCase.execute(
-            {
-              challenge: 'auth-ch-val',
-              response: { id: 'cred-charlie-id' }
-            },
-            context
-        )
+      useCase.execute(
+        {
+          challenge: 'auth-ch-val',
+          response: { id: 'cred-charlie-id' }
+        },
+        context
+      )
     ).rejects.toMatchObject({
       statusCode: 401,
       message: 'Passkey authentication failed'
@@ -221,11 +221,11 @@ describe('CompletePasskeyLoginUseCase', () => {
 
     expect(credentials.updateCounter).not.toHaveBeenCalled();
     expect(securityEvents.record).toHaveBeenCalledWith(
-        expect.objectContaining({
-          userId: 'user-passkey-1',
-          eventType: 'PASSKEY_LOGIN_FAILURE',
-          metadata: { reason: 'verification_failed' }
-        })
+      expect.objectContaining({
+        userId: 'user-passkey-1',
+        eventType: 'PASSKEY_LOGIN_FAILURE',
+        metadata: { reason: 'verification_failed' }
+      })
     );
   });
 });

@@ -6,7 +6,7 @@ import type {
   PasswordCredentialRepository,
   SecurityEventRepository
 } from '../../../../src/modules/auth/application/index.js';
-import {createMockAuthUser} from "../../../fixtures/users.fixture.js";
+import { createMockAuthUser } from '../../../fixtures/users.fixture.js';
 
 describe('LoginWithPasswordUseCase', () => {
   const users: AuthUserProvider = {
@@ -33,12 +33,7 @@ describe('LoginWithPasswordUseCase', () => {
 
   const context = { ip: '127.0.0.1', userAgent: 'vitest' };
 
-  const useCase = new LoginWithPasswordUseCase(
-      users,
-      passwordHasher,
-      credentials,
-      securityEvents
-  );
+  const useCase = new LoginWithPasswordUseCase(users, passwordHasher, credentials, securityEvents);
 
   it('authenticates user successfully with valid credentials and normalized email', async () => {
     const user = createMockAuthUser({
@@ -56,23 +51,23 @@ describe('LoginWithPasswordUseCase', () => {
     vi.mocked(passwordHasher.compare).mockResolvedValueOnce(true);
 
     const result = await useCase.execute(
-        {
-          email: '  USER@example.COM  ',
-          password: 'ValidPassword123'
-        },
-        context
+      {
+        email: '  USER@example.COM  ',
+        password: 'ValidPassword123'
+      },
+      context
     );
 
     expect(result).toEqual(user);
     expect(users.findByEmail).toHaveBeenCalledWith('user@example.com');
     expect(passwordHasher.compare).toHaveBeenCalledWith('ValidPassword123', 'stored-hash');
     expect(securityEvents.record).toHaveBeenCalledWith(
-        expect.objectContaining({
-          userId: 'user-1',
-          eventType: 'LOGIN_SUCCESS',
-          ip: '127.0.0.1',
-          userAgent: 'vitest'
-        })
+      expect.objectContaining({
+        userId: 'user-1',
+        eventType: 'LOGIN_SUCCESS',
+        ip: '127.0.0.1',
+        userAgent: 'vitest'
+      })
     );
   });
 
@@ -80,43 +75,45 @@ describe('LoginWithPasswordUseCase', () => {
     vi.mocked(users.findByEmail).mockResolvedValueOnce(null);
 
     await expect(
-        useCase.execute(
-            {
-              email: 'unknown@example.com',
-              password: 'Password123'
-            },
-            context
-        )
+      useCase.execute(
+        {
+          email: 'unknown@example.com',
+          password: 'Password123'
+        },
+        context
+      )
     ).rejects.toMatchObject({
       statusCode: 401,
       message: 'Invalid credentials'
     });
 
     expect(securityEvents.record).toHaveBeenCalledWith(
-        expect.objectContaining({
-          userId: null,
-          eventType: 'LOGIN_FAILURE'
-        })
+      expect.objectContaining({
+        userId: null,
+        eventType: 'LOGIN_FAILURE'
+      })
     );
   });
 
   it('throws AppError 401 when user has no password credentials (e.g. Google-only account)', async () => {
-    vi.mocked(users.findByEmail).mockResolvedValueOnce(createMockAuthUser({
-      id: 'google-user',
-      email: 'google@example.com',
-      name: 'Google User',
-      emailVerified: true
-    }));
+    vi.mocked(users.findByEmail).mockResolvedValueOnce(
+      createMockAuthUser({
+        id: 'google-user',
+        email: 'google@example.com',
+        name: 'Google User',
+        emailVerified: true
+      })
+    );
     vi.mocked(credentials.findByUserId).mockResolvedValueOnce(null);
 
     await expect(
-        useCase.execute(
-            {
-              email: 'google@example.com',
-              password: 'Password123'
-            },
-            context
-        )
+      useCase.execute(
+        {
+          email: 'google@example.com',
+          password: 'Password123'
+        },
+        context
+      )
     ).rejects.toMatchObject({
       statusCode: 401,
       message: 'Invalid credentials'
@@ -124,12 +121,14 @@ describe('LoginWithPasswordUseCase', () => {
   });
 
   it('throws AppError 401 when password comparison returns false', async () => {
-    vi.mocked(users.findByEmail).mockResolvedValueOnce(createMockAuthUser({
-      id: 'user-1',
-      email: 'user@example.com',
-      name: 'User',
-      emailVerified: true
-    }));
+    vi.mocked(users.findByEmail).mockResolvedValueOnce(
+      createMockAuthUser({
+        id: 'user-1',
+        email: 'user@example.com',
+        name: 'User',
+        emailVerified: true
+      })
+    );
     vi.mocked(credentials.findByUserId).mockResolvedValueOnce({
       userId: 'user-1',
       passwordHash: 'stored-hash'
@@ -137,13 +136,13 @@ describe('LoginWithPasswordUseCase', () => {
     vi.mocked(passwordHasher.compare).mockResolvedValueOnce(false);
 
     await expect(
-        useCase.execute(
-            {
-              email: 'user@example.com',
-              password: 'WrongPassword'
-            },
-            context
-        )
+      useCase.execute(
+        {
+          email: 'user@example.com',
+          password: 'WrongPassword'
+        },
+        context
+      )
     ).rejects.toMatchObject({
       statusCode: 401,
       message: 'Invalid credentials'

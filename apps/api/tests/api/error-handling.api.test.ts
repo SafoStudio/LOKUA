@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import request from 'supertest';
 import { createTestApp } from './helpers/test-app.js';
 import { env } from '../../src/config/env.js';
+import { logger } from '../../src/common/logger.js';
 
 describe('API Infrastructure, Security & Error Handling', () => {
   it('GET /health returns 200 with service status', async () => {
@@ -30,16 +31,19 @@ describe('API Infrastructure, Security & Error Handling', () => {
   it('returns 400 when client sends malformed JSON body', async () => {
     const { app } = createTestApp();
 
-    const res = await request(app)
-      .post('/api/v1/auth/login')
-      .set('Content-Type', 'application/json')
-      .send('{ "email": "invalid json');
+    const warn = vi.spyOn(logger, 'warn');
+    try {
+      const res = await request(app)
+        .post('/api/v1/auth/login')
+        .set('Content-Type', 'application/json')
+        .send('{ "password": "test credential",');
 
-    expect(res.status).toBe(400);
-    expect(res.body).toEqual({
-      status: 'error',
-      message: 'Malformed JSON payload'
-    });
+      expect(res.status).toBe(400);
+      expect(res.body).toEqual({ status: 'error', message: 'Malformed JSON payload' });
+      expect(warn).toHaveBeenCalledWith({ statusCode: 400 }, 'Malformed JSON request');
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   it('includes Helmet security headers in responses', async () => {
@@ -61,6 +65,38 @@ describe('API Infrastructure, Security & Error Handling', () => {
 
     expect(res.headers['access-control-allow-origin']).toBe(env.CLIENT_URL);
     expect(res.headers['access-control-allow-credentials']).toBe('true');
+  });
+
+  it('supports same-origin requests from the API documentation with credentials', async () => {
+    const { app } = createTestApp();
+    const origin = new URL(env.APP_URL).origin;
+
+    const res = await request(app)
+      .options('/api/v1/auth/register')
+      .set('Origin', origin)
+      .set('Access-Control-Request-Method', 'POST');
+
+    expect(res.headers['access-control-allow-origin']).toBe(origin);
+    expect(res.headers['access-control-allow-credentials']).toBe('true');
+  });
+
+  it('accepts API docs origin for a cookie-authenticated state-changing request', async () => {
+    const { app, mocks } = createTestApp();
+    vi.mocked(mocks.register.execute).mockResolvedValueOnce({ id: 'user-1' } as never);
+    vi.mocked(mocks.issueTokens.execute).mockResolvedValueOnce({
+      accessToken: 'access-token',
+      refreshToken: 'refresh-token',
+      user: { id: 'user-1' }
+    } as never);
+
+    const res = await request(app)
+      .post('/api/v1/auth/register')
+      .set('Origin', new URL(env.APP_URL).origin)
+      .set('Cookie', 'accessToken=existing-session')
+      .send({ email: 'user@example.com', password: 'Password123', termsAccepted: true });
+
+    expect(res.status).toBe(201);
+    expect(mocks.register.execute).toHaveBeenCalledOnce();
   });
 
   it('masks unexpected non-operational errors as 500 "Internal server error"', async () => {

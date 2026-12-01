@@ -1,10 +1,16 @@
 import { AppError } from '../../../../common/index.js';
-import type { UnitOfWork } from '../../../../common/index.js';
+import type { TransactionContext, UnitOfWork } from '../../../../common/index.js';
 import type { NotificationPublisher } from '../../../notifications/index.js';
-import type { AccessService, AuthUser, UserBlockProvider } from '../../../users/index.js';
+import type {
+  AccessService,
+  AuthUser,
+  AuthUserProvider,
+  UserBlockProvider
+} from '../../../users/index.js';
 import type {
   AccountStatus,
   ContentType,
+  ModerationReport,
   ReportObjectType,
   ReportStatus
 } from '../../domain/index.js';
@@ -17,6 +23,7 @@ export class ModerationUseCase {
     private readonly unitOfWork: UnitOfWork,
     private readonly audit: AuditLogger,
     private readonly access: AccessService,
+    private readonly users: AuthUserProvider,
     private readonly blocks: UserBlockProvider,
     private readonly notifications: NotificationPublisher,
     private readonly clock: () => Date
@@ -26,30 +33,37 @@ export class ModerationUseCase {
     user: AuthUser,
     data: { objectType: ReportObjectType; objectId: string; reason: string; text?: string }
   ) {
-    if (user.role !== 'USER' || this.access.isBlocked(user))
-      throw new AppError('Reporting is not allowed', 403);
     return this.unitOfWork.run(async (tx) => {
-      await this.store.lockReporter(user.id, tx);
+      const account = await this.users.findById(user.id, tx, true);
+      if (
+        !account ||
+        account.sessionVersion !== user.sessionVersion ||
+        !this.access.canPostEventContent(account)
+      ) {
+        throw new AppError('Reporting is not allowed', 403);
+      }
       const now = this.clock();
       const target = await this.store.target(data.objectType, data.objectId, tx);
       const blockedIds = await this.blocks.listRelatedUserIds(user.id, tx);
-      if (!target?.visible || blockedIds.includes(target.ownerId)) {
+      if (
+        !target?.visible ||
+        target.eventHidden ||
+        target.eventStatus === 'DRAFT' ||
+        blockedIds.includes(target.ownerId)
+      ) {
         throw new AppError('Report target not found', 404);
       }
       if (target.eventId && target.organizerId !== user.id) {
         if (
-          target.eventHidden ||
-          target.eventStatus === 'DRAFT' ||
           (target.organizerId && blockedIds.includes(target.organizerId)) ||
           !target.ageRestriction ||
-          !this.access.canViewEvent(user, target.ageRestriction, now) ||
+          !this.access.canViewEvent(account, target.ageRestriction, now) ||
           (target.eventStatus === 'CANCELLED' &&
             !(await this.store.participates(target.eventId, user.id, tx)))
         ) {
           throw new AppError('Report target not found', 404);
         }
       }
-      if (target.eventStatus === 'DRAFT') throw new AppError('Report target not found', 404);
       if (await this.store.hasOpenReport(user.id, data.objectType, data.objectId, tx)) {
         throw new AppError('An active report already exists', 409);
       }
@@ -108,30 +122,41 @@ export class ModerationUseCase {
       const expected = status === 'IN_PROGRESS' ? 'NEW' : 'IN_PROGRESS';
       if (report.status !== expected)
         throw new AppError('Report status transition is not allowed', 409);
-      const saved = await this.store.save(
-        {
-          ...report,
-          status,
-          assignedModeratorId: report.assignedModeratorId ?? admin.id,
-          resolutionNotes: notes
-        },
-        tx
-      );
-      await this.audit.log(
-        {
-          actorId: admin.id,
-          action: status === 'IN_PROGRESS' ? 'REPORT_STARTED' : 'REPORT_RESOLVED',
-          targetType: 'REPORT',
-          targetId: id,
-          beforeState: { status: report.status },
-          afterState: { status },
-          reason: notes,
-          ip
-        },
-        tx
-      );
-      return saved;
+      return this.saveReportStatus(report, status, admin.id, notes, ip, tx);
     });
+  }
+
+  private async saveReportStatus(
+    report: ModerationReport,
+    status: Exclude<ReportStatus, 'NEW'>,
+    actorId: string,
+    notes: string | null,
+    ip: string | null,
+    tx: TransactionContext
+  ) {
+    const saved = await this.store.save(
+      {
+        ...report,
+        status,
+        assignedModeratorId: report.assignedModeratorId ?? actorId,
+        resolutionNotes: notes
+      },
+      tx
+    );
+    await this.audit.log(
+      {
+        actorId,
+        action: status === 'IN_PROGRESS' ? 'REPORT_STARTED' : 'REPORT_RESOLVED',
+        targetType: 'REPORT',
+        targetId: report.id,
+        beforeState: { status: report.status },
+        afterState: { status },
+        reason: notes,
+        ip
+      },
+      tx
+    );
+    return saved;
   }
 
   visibility(
@@ -140,9 +165,17 @@ export class ModerationUseCase {
     id: string,
     hidden: boolean,
     reason: string,
-    ip: string | null
+    ip: string | null,
+    reportId?: string
   ) {
     return this.unitOfWork.run(async (tx) => {
+      const report = reportId ? await this.store.find(reportId, tx) : null;
+      if (reportId && (!report || report.objectType !== type || report.objectId !== id)) {
+        throw new AppError('Report not found for this content', 404);
+      }
+      if (report && (!hidden || report.status === 'REJECTED')) {
+        throw new AppError('Report cannot be resolved by this action', 409);
+      }
       const target = await this.store.target(type, id, tx);
       if (!target?.eventId) throw new AppError('Content not found', 404);
       const previous = await this.store.visibility(type, id, target.eventId, hidden, tx);
@@ -161,6 +194,9 @@ export class ModerationUseCase {
           },
           tx
         );
+      }
+      if (report && report.status !== 'RESOLVED') {
+        await this.saveReportStatus(report, 'RESOLVED', admin.id, reason, ip, tx);
       }
       return { id, isHiddenByAdmin: hidden };
     });

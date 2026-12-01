@@ -1,4 +1,3 @@
-
 import { describe, it, expect, vi } from 'vitest';
 import request from 'supertest';
 import { createTestApp } from './helpers/test-app.js';
@@ -25,14 +24,14 @@ describe('Auth Tokens & /me API', () => {
       });
 
       const res = await request(app)
-          .post('/api/v1/auth/refresh')
-          .set('Cookie', ['refreshToken=valid-refresh-token']);
+        .post('/api/v1/auth/refresh')
+        .set('Cookie', ['refreshToken=valid-refresh-token']);
 
       expect(res.status).toBe(200);
       expect(res.body).toEqual({ user: mockUser });
       expect(mocks.refresh.execute).toHaveBeenCalledWith(
-          'valid-refresh-token',
-          expect.objectContaining({ ip: expect.any(String) })
+        'valid-refresh-token',
+        expect.objectContaining({ ip: expect.any(String) })
       );
 
       const cookies = getSetCookies(res);
@@ -56,12 +55,12 @@ describe('Auth Tokens & /me API', () => {
       const { app, mocks } = createTestApp();
 
       vi.mocked(mocks.refresh.execute).mockRejectedValueOnce(
-          new AppError('Invalid refresh token', 401)
+        new AppError('Invalid refresh token', 401)
       );
 
       const res = await request(app)
-          .post('/api/v1/auth/refresh')
-          .set('Cookie', ['refreshToken=bad-refresh-token']);
+        .post('/api/v1/auth/refresh')
+        .set('Cookie', ['refreshToken=bad-refresh-token']);
 
       expect(res.status).toBe(401);
       expect(res.body).toEqual({
@@ -74,12 +73,12 @@ describe('Auth Tokens & /me API', () => {
       const { app, mocks } = createTestApp();
 
       vi.mocked(mocks.refresh.execute).mockRejectedValueOnce(
-          new AppError('Invalid refresh token', 401)
+        new AppError('Invalid refresh token', 401)
       );
 
       const res = await request(app)
-          .post('/api/v1/auth/refresh')
-          .set('Cookie', ['refreshToken=rotated-old-token']);
+        .post('/api/v1/auth/refresh')
+        .set('Cookie', ['refreshToken=rotated-old-token']);
 
       expect(res.status).toBe(401);
       expect(res.body).toEqual({
@@ -112,8 +111,8 @@ describe('Auth Tokens & /me API', () => {
       vi.mocked(mocks.getMyProfile.execute).mockResolvedValueOnce(mockProfile);
 
       const res = await request(app)
-          .get('/api/v1/auth/me')
-          .set('Cookie', ['accessToken=valid-access-token']);
+        .get('/api/v1/auth/me')
+        .set('Cookie', ['accessToken=valid-access-token']);
 
       expect(res.status).toBe(200);
       expect(mocks.getMyProfile.execute).toHaveBeenCalledWith('usr-me-1');
@@ -130,8 +129,8 @@ describe('Auth Tokens & /me API', () => {
       vi.mocked(mocks.getMyProfile.execute).mockResolvedValueOnce(mockProfile);
 
       const res = await request(app)
-          .get('/api/v1/auth/me')
-          .set('Authorization', 'Bearer bearer-token-123');
+        .get('/api/v1/auth/me')
+        .set('Authorization', 'Bearer bearer-token-123');
 
       expect(res.status).toBe(200);
       expect(mocks.getMyProfile.execute).toHaveBeenCalledWith('usr-me-1');
@@ -152,13 +151,11 @@ describe('Auth Tokens & /me API', () => {
     it('returns 401 when access token is expired or invalid', async () => {
       const { app, mocks } = createTestApp();
 
-      vi.mocked(mocks.tokenService.verifyAccessToken).mockRejectedValueOnce(
-          new Error('expired')
-      );
+      vi.mocked(mocks.tokenService.verifyAccessToken).mockRejectedValueOnce(new Error('expired'));
 
       const res = await request(app)
-          .get('/api/v1/auth/me')
-          .set('Authorization', 'Bearer expired-token');
+        .get('/api/v1/auth/me')
+        .set('Authorization', 'Bearer expired-token');
 
       expect(res.status).toBe(401);
       expect(res.body).toEqual({

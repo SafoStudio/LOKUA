@@ -21,7 +21,7 @@ export const errorHandler = (err: Error, _req: Request, res: Response, next: Nex
   }
 
   if (err instanceof SyntaxError && 'status' in err && err.status === 400) {
-    logger.warn({ err }, 'Malformed JSON request');
+    logger.warn({ statusCode: 400 }, 'Malformed JSON request');
 
     return res.status(400).json({
       status: 'error',

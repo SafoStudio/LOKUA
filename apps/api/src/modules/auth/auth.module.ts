@@ -1,4 +1,5 @@
 import type { DataSource } from 'typeorm';
+import type { TransactionContext } from '../../common/index.js';
 import type { AuthUserProvider, AccessService, UserProfileProvider } from '../users/index.js';
 import {
   RegisterWithPasswordUseCase,
@@ -28,6 +29,7 @@ import {
   PasskeyChallengeRepositoryAdapter,
   BcryptPasswordHasher,
   JwtTokenService,
+  JwtAccountRecoveryLinkProvider,
   GoogleOAuthProviderAdapter,
   SimpleWebAuthnVerificationProvider,
   PasswordCredentialEntity,
@@ -79,6 +81,7 @@ export function createAuthModule({
   profiles
 }: CreateAuthModuleDependencies) {
   const roleMiddleware = createRequireRole();
+  const recoveryLinks = new JwtAccountRecoveryLinkProvider(env.JWT_REFRESH_SECRET, env.CLIENT_URL);
 
   const passwordCredentials = new PasswordCredentialRepositoryAdapter(
     dataSource.getRepository(PasswordCredentialEntity)
@@ -136,7 +139,18 @@ export function createAuthModule({
     emailService
   );
 
-  const verifyEmail = new VerifyEmailUseCase(emailVerificationTokens, users, securityEvents);
+  const verifyEmail: Pick<VerifyEmailUseCase, 'execute'> = {
+    execute: (token, context) =>
+      dataSource.transaction((manager) =>
+        new VerifyEmailUseCase(
+          new EmailVerificationTokenRepositoryAdapter(
+            manager.getRepository(EmailVerificationTokenEntity)
+          ),
+          users,
+          new SecurityEventRepositoryAdapter(manager.getRepository(SecurityEventEntity))
+        ).execute(token, context, manager as unknown as TransactionContext)
+      )
+  };
 
   const register = new RegisterWithPasswordUseCase(
     users,
@@ -344,13 +358,15 @@ export function createAuthModule({
 
   return {
     createAccountDeletionRouter: (accounts: AccountDeletion) =>
-      createAccountDeletionRouter(middleware.requireAuth, accounts, {
+      createAccountDeletionRouter(middleware.requireAuth, accounts, recoveryLinks, {
         ...deletionProof,
         limitCode: rateLimit('deletion-code', 3, 15 * 60_000, (req) => req.user?.id ?? 'unknown'),
         limitProof: rateLimit('deletion-proof', 5, 15 * 60_000, (req) => req.user?.id ?? 'unknown'),
         limitRestore: rateLimit('account-restore', 20, 15 * 60_000)
       }),
+    createAccountRecoveryLink: recoveryLinks.createLink.bind(recoveryLinks),
     sendNotificationEmail: emailService.sendNotificationEmail.bind(emailService),
+    rateLimit,
     router,
     access,
     requireAuth: middleware.requireAuth,

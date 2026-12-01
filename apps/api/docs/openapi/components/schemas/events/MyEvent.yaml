@@ -17,7 +17,16 @@ allOf:
       cancellationReason: { type: [string, 'null'] }
       participationStatus:
         type: [string, 'null']
-        enum: [PENDING, APPROVED, REJECTED, NOT_CONSIDERED, null]
+        enum:
+          [
+            PENDING,
+            APPROVED,
+            REJECTED,
+            NOT_CONSIDERED,
+            CANCELLED_BY_USER,
+            REMOVED_BY_ORGANIZER,
+            null
+          ]
         description: Null for events organized by the caller.
       participationStatusUpdatedAt:
         type: [string, 'null']

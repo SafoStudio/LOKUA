@@ -4,7 +4,10 @@ import { processImage } from '../src/modules/storage/infrastructure/process-imag
 
 async function main() {
   const args = process.argv.slice(2);
-  if (args.includes('--help')) { console.log('Usage: pnpm --filter api check:media'); return; }
+  if (args.includes('--help')) {
+    console.log('Usage: pnpm --filter api check:media');
+    return;
+  }
   strictEqual(args.length, 0, 'This check accepts no arguments');
   console.log('🚀 Starting image processing check...');
 
@@ -17,24 +20,35 @@ async function main() {
   const png = await fixture().png().toBuffer();
   const webp = await fixture().webp().toBuffer();
 
-  for (const [input, type] of [[jpeg, 'image/jpeg'], [png, 'image/png'], [webp, 'image/webp']] as const) {
+  for (const [input, type] of [
+    [jpeg, 'image/jpeg'],
+    [png, 'image/png'],
+    [webp, 'image/webp']
+  ] as const) {
     const output = await processImage(input, type);
     const metadata = await sharp(output).metadata();
     strictEqual(metadata.format, 'webp');
     assert(!metadata.exif && !metadata.icc && !metadata.xmp, 'Image metadata survived processing');
     if (type === 'image/jpeg') {
-      assert(metadata.width && metadata.height && metadata.height > metadata.width, 'EXIF orientation was not applied');
+      assert(
+        metadata.width && metadata.height && metadata.height > metadata.width,
+        'EXIF orientation was not applied'
+      );
       strictEqual(metadata.height, 1920, 'Large image was not resized');
     }
   }
   await rejects(processImage(png, 'image/jpeg'), { statusCode: 415 });
   await rejects(processImage(png.subarray(0, 12), 'image/png'), { statusCode: 415 });
-  console.log(`✅ PASS: Sharp/libvips ${sharp.versions.vips}: JPEG, PNG, WebP, EXIF, resizing and format rejection`);
+  console.log(
+    `✅ PASS: Sharp/libvips ${sharp.versions.vips}: JPEG, PNG, WebP, EXIF, resizing and format rejection`
+  );
 }
 
 try {
   await main();
 } catch (error) {
-  console.error(`❌ FAIL: ${error instanceof Error ? error.message : 'Unexpected media check error'}`);
+  console.error(
+    `❌ FAIL: ${error instanceof Error ? error.message : 'Unexpected media check error'}`
+  );
   process.exitCode = 1;
 }

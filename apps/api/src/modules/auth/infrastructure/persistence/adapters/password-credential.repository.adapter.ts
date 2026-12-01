@@ -29,4 +29,16 @@ export class PasswordCredentialRepositoryAdapter implements PasswordCredentialRe
   async updatePasswordHash(userId: string, passwordHash: string): Promise<void> {
     await this.repository.update({ userId }, { passwordHash });
   }
+
+  async replacePasswordHash(
+    userId: string,
+    previousHash: string,
+    nextHash: string
+  ): Promise<boolean> {
+    const result = await this.repository.update(
+      { userId, passwordHash: previousHash },
+      { passwordHash: nextHash }
+    );
+    return result.affected === 1;
+  }
 }

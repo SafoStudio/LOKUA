@@ -50,7 +50,7 @@
   get:
     tags: [Geolocation]
     summary: Search locations nearby
-    description: Excludes locations associated with events whose addresses are hidden.
+    description: Excludes locations associated with offline events.
     parameters:
       - name: latitude
         in: query
@@ -96,7 +96,7 @@
   get:
     tags: [Geolocation]
     summary: Search locations in a bounding box
-    description: Excludes locations associated with events whose addresses are hidden.
+    description: Excludes locations associated with offline events.
     parameters:
       - name: minLat
         in: query
@@ -156,7 +156,7 @@
       and the address are returned to an authenticated active account for public
       catalog locations or locations it owns.
       Account-owned locations are excluded from public searches.
-      Locations associated with an event whose address is hidden are served through
+      Locations associated with an offline event are served through
       the event card. An account may still request its own location with EXACT precision.
     security:
       - {}

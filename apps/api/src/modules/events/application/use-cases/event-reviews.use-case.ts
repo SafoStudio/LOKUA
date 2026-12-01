@@ -4,6 +4,7 @@ import type { TransactionContext, UnitOfWork } from '../../../../common/index.js
 import type {
   AccessService,
   AuthUser,
+  AuthUserProvider,
   UserBlockProvider,
   UserProfileProvider
 } from '../../../users/index.js';
@@ -38,6 +39,7 @@ export class EventReviewsUseCase {
     private readonly reviews: EventReviewRepository,
     private readonly unitOfWork: UnitOfWork,
     private readonly access: AccessService,
+    private readonly users: AuthUserProvider,
     private readonly blocks: UserBlockProvider,
     private readonly profiles: UserProfileProvider,
     private readonly clock: () => Date,
@@ -211,7 +213,7 @@ export class EventReviewsUseCase {
     const blockedAuthorIds = user ? await this.blocks.listRelatedUserIds(user.id) : [];
     if (blockedAuthorIds.includes(organizerId)) throw new AppError('Profile not found', 404);
     const profile = await this.profiles.findByUserId(organizerId);
-    if (!profile || profile.status === 'PENDING_DELETION' || profile.status === 'DELETED') {
+    if (!profile?.onboardingCompleted || profile.status !== 'ACTIVE') {
       throw new AppError('Profile not found', 404);
     }
     const ageRestrictions = this.visibleAgeRestrictions(organizerId, user, this.clock());
@@ -227,12 +229,13 @@ export class EventReviewsUseCase {
   }
 
   private async reviewContext(user: AuthUser, eventId: string, tx: TransactionContext) {
+    const account = await this.lockReviewAccount(user, tx);
     const { event, events } = await this.lockCompletedEvent(eventId, tx);
     const now = this.clock();
     const blockedIds = await this.blocks.listBlockerIds(user.id, tx);
-    this.ensureEventVisibility(event, user, blockedIds, now);
+    this.ensureEventVisibility(event, account, blockedIds, now);
     if (
-      !this.access.canPostEventContent(user) ||
+      !this.access.canJoinEvent(account, event.ageRestriction, now) ||
       event.organizerId === user.id ||
       (await events.findParticipation(eventId, user.id))?.status !== 'APPROVED'
     ) {
@@ -252,12 +255,12 @@ export class EventReviewsUseCase {
     blockedIds: string[],
     now: Date
   ) {
-    if (user?.id === event.organizerId || (user && this.access.canAccessAdmin(user, 'ADMIN')))
-      return;
+    if (user && this.access.canAccessAdmin(user, 'ADMIN')) return;
     if (
       event.isHiddenByAdmin ||
-      blockedIds.includes(event.organizerId) ||
-      !this.access.canViewEvent(user, event.ageRestriction, now)
+      (user?.id !== event.organizerId &&
+        (blockedIds.includes(event.organizerId) ||
+          !this.access.canViewEvent(user, event.ageRestriction, now)))
     ) {
       throw new AppError('Event not found', 404);
     }
@@ -273,6 +276,18 @@ export class EventReviewsUseCase {
     );
   }
 
+  private async lockReviewAccount(user: AuthUser, tx: TransactionContext): Promise<AuthUser> {
+    const account = await this.users.findById(user.id, tx, true);
+    if (
+      !account ||
+      account.sessionVersion !== user.sessionVersion ||
+      !this.access.canPostEventContent(account)
+    ) {
+      throw new AppError('The account is not eligible to manage reviews', 403);
+    }
+    return account;
+  }
+
   private async lockCompletedEvent(eventId: string, tx: TransactionContext) {
     const events = this.events.inTransaction(tx);
     const event = await events.lockEvent(eventId);
@@ -286,8 +301,11 @@ export class EventReviewsUseCase {
     reviewId: string,
     tx: TransactionContext
   ) {
+    await this.lockReviewAccount(user, tx);
     const { event } = await this.lockCompletedEvent(eventId, tx);
-    if (event.organizerId !== user.id) throw new AppError('Review not found', 404);
+    if (event.isHiddenByAdmin || event.organizerId !== user.id) {
+      throw new AppError('Review not found', 404);
+    }
     const reviews = this.reviews.inTransaction(tx);
     const current = await reviews.find(eventId, reviewId);
     if (!current || current.isHiddenByAdmin) throw new AppError('Review not found', 404);

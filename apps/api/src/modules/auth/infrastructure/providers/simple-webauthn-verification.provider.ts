@@ -4,12 +4,15 @@ import {
   generateAuthenticationOptions,
   verifyAuthenticationResponse
 } from '@simplewebauthn/server';
+import { COSEALG } from '@simplewebauthn/server/helpers';
 import type {
   RegistrationResponseJSON,
   AuthenticationResponseJSON,
   WebAuthnCredential
 } from '@simplewebauthn/server';
 import type { PasskeyVerificationService, PasskeyCredentialData } from '../../application/index.js';
+
+const supportedAlgorithmIDs = [COSEALG.EdDSA, COSEALG.ES256, COSEALG.RS256];
 
 interface PasskeyConfig {
   rpId: string;
@@ -39,6 +42,8 @@ export class SimpleWebAuthnVerificationProvider implements PasskeyVerificationSe
       userID: new TextEncoder().encode(data.userId),
       userName: data.email,
       userDisplayName: data.name,
+
+      supportedAlgorithmIDs,
 
       attestationType: 'none',
 
@@ -72,7 +77,8 @@ export class SimpleWebAuthnVerificationProvider implements PasskeyVerificationSe
         response: data.response as RegistrationResponseJSON,
         expectedChallenge: data.expectedChallenge,
         expectedOrigin: this.config.origin,
-        expectedRPID: this.config.rpId
+        expectedRPID: this.config.rpId,
+        supportedAlgorithmIDs
       });
 
       if (!verification.verified || !verification.registrationInfo) return null;

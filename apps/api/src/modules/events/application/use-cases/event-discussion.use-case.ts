@@ -3,6 +3,7 @@ import type { TransactionContext, UnitOfWork } from '../../../../common/index.js
 import type {
   AccessService,
   AuthUser,
+  AuthUserProvider,
   UserBlockProvider,
   UserProfileProvider
 } from '../../../users/index.js';
@@ -25,6 +26,7 @@ export class EventDiscussionUseCase {
     private readonly comments: DiscussionCommentRepository,
     private readonly unitOfWork: UnitOfWork,
     private readonly access: AccessService,
+    private readonly users: AuthUserProvider,
     private readonly blocks: UserBlockProvider,
     private readonly profiles: UserProfileProvider,
     private readonly clock: () => Date,
@@ -83,12 +85,8 @@ export class EventDiscussionUseCase {
 
   async create(user: AuthUser, eventId: string, text: string, parentId?: string) {
     const { comment, isOrganizer } = await this.unitOfWork.run(async (tx) => {
-      const comments = this.comments.inTransaction(tx);
-      await comments.lockAuthor(user.id);
       const { event, now, blockedIds } = await this.openDiscussion(user, eventId, tx);
-      if (!this.access.canPostEventContent(user)) {
-        throw new AppError('The account is not eligible to post comments', 403);
-      }
+      const comments = this.comments.inTransaction(tx);
       let parentAuthorId: string | undefined;
       if (parentId) {
         const parent = await comments.find(eventId, parentId);
@@ -130,9 +128,6 @@ export class EventDiscussionUseCase {
       eventId,
       commentId,
       async (comments, current, event) => {
-        if (!this.access.canPostEventContent(user)) {
-          throw new AppError('The account is not eligible to edit comments', 403);
-        }
         if (current.isArchived) throw new AppError('Comment not found', 404);
         if (current.authorId !== user.id)
           throw new AppError('Only the author can edit a comment', 403);
@@ -178,7 +173,7 @@ export class EventDiscussionUseCase {
       const comment = await comments.find(eventId, commentId);
       if (!comment) throw new AppError('Comment not found', 404);
       const canModerate = allowOrganizerModeration && event.organizerId === user.id;
-      if (!canModerate && (comment.isHiddenByAdmin || blockedIds.includes(comment.authorId))) {
+      if (comment.isHiddenByAdmin || (!canModerate && blockedIds.includes(comment.authorId))) {
         throw new AppError('Comment not found', 404);
       }
       if (!canModerate && comment.parentId) {
@@ -192,11 +187,19 @@ export class EventDiscussionUseCase {
   }
 
   private async openDiscussion(user: AuthUser, eventId: string, tx: TransactionContext) {
-    const events = this.events.inTransaction(tx);
-    const event = await events.lockEvent(eventId);
-    if (!event || this.access.isBlocked(user)) throw new AppError('Discussion not found', 404);
+    const account = await this.users.findById(user.id, tx, true);
+    if (
+      !account ||
+      account.sessionVersion !== user.sessionVersion ||
+      !this.access.canPostEventContent(account)
+    ) {
+      throw new AppError('The account is not eligible to manage comments', 403);
+    }
+
+    const event = await this.events.inTransaction(tx).lockEvent(eventId);
+    if (!event) throw new AppError('Discussion not found', 404);
     const now = this.clock();
-    const blockedIds = await this.visibleDiscussion(event, user, now, tx);
+    const blockedIds = await this.visibleDiscussion(event, account, now, tx);
     return { event, now, blockedIds };
   }
 
@@ -213,15 +216,15 @@ export class EventDiscussionUseCase {
     ) {
       throw new AppError('Discussion not found', 404);
     }
-    const blockerIds = user ? await this.blocks.listBlockerIds(user.id, tx) : [];
-    if (
-      user?.id !== event.organizerId &&
-      !(user && this.access.canAccessAdmin(user, 'ADMIN')) &&
-      (event.isHiddenByAdmin ||
-        blockerIds.includes(event.organizerId) ||
-        !this.access.canViewEvent(user, event.ageRestriction, now))
-    ) {
-      throw new AppError('Discussion not found', 404);
+    const admin = user !== null && this.access.canAccessAdmin(user, 'ADMIN');
+    if (event.isHiddenByAdmin && !admin) throw new AppError('Discussion not found', 404);
+    if (!admin && user?.id !== event.organizerId) {
+      if (
+        !this.access.canViewEvent(user, event.ageRestriction, now) ||
+        (user && (await this.blocks.listBlockerIds(user.id, tx)).includes(event.organizerId))
+      ) {
+        throw new AppError('Discussion not found', 404);
+      }
     }
     return user ? this.blocks.listBlockedIds(user.id, tx) : [];
   }

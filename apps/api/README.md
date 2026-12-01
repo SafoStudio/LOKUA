@@ -43,13 +43,28 @@ Variable Description
 
 #### APP_URL _Public API URL_
 
-Set `TRUST_PROXY_HOPS` to the exact number of trusted proxy hops only when clients cannot
-reach the API directly or through a shorter path. The default is `0`.
+Use the public HTTPS API URL in production; account email links and OAuth callback validation use this origin.
+
+#### BIND_HOST _Network interface_
+
+`BIND_HOST` defaults to `127.0.0.1` locally and `0.0.0.0` in production. Render requires
+the service to listen on `0.0.0.0:$PORT`; set `BIND_HOST=0.0.0.0` in its environment.
+
+#### TRUST_PROXY_HOPS _Trusted reverse-proxy hops_
+
+`TRUST_PROXY_HOPS` defaults to `0` locally. In the Render deployment described below, set it
+to `1`: Render's ingress appends the client address to `X-Forwarded-For`, and Express then uses
+the address nearest the trusted proxy. Do not set this to `true` or increase the hop count without
+checking the actual ingress path. A different hosting provider must set the count to match its
+proxy chain. In production, startup validation rejects `0`.
+
 Most HTTP rate limits use fixed windows in each API process. Authentication limits are shared
 across API replicas through PostgreSQL. Geocoding separately coordinates its upstream request
 limit across replicas.
 
 #### CLIENT_URL _Client URL (CORS + redirects)_
+
+Use the public frontend origin. OAuth success redirects and the WebAuthn origin must use this origin in production.
 
 #### DATABASE_URL _PostgreSQL connection string (runtime)_
 
@@ -63,6 +78,8 @@ The API coordinates a one-request-per-second upstream limit across replicas. See
 [OSMF public Nominatim policy](https://operations.osmfoundation.org/policies/nominatim/) for restrictions on the public instance.
 
 #### JWT_ACCESS_SECRET / JWT_REFRESH_SECRET _Secrets (≥ 32 chars)_
+
+Generate two independent secrets for production. The API rejects matching values and the development values from `.env.example` at production startup.
 
 #### JWT_ACCESS_TTL / JWT_REFRESH_TTL _Token TTLs (15m / 7d)_
 
@@ -112,6 +129,10 @@ If no district can be resolved, the API uses the city center.
 #### STORAGE_MAX_UPLOAD_BYTES _Max upload size (default 10 MiB)_
 
 _Env is validated by Zod at startup — the process exits with an error log on invalid values._
+Production validation requires HTTPS for public API/client and OAuth/WebAuthn URLs, checks that
+callback origins match `APP_URL` and `CLIENT_URL`, checks the WebAuthn RP ID against its origin,
+requires a direct database URL for migrations, and rejects local SMTP/storage and path-style
+storage configuration. Local development keeps HTTP localhost URLs and local service addresses.
 
 ## Local development
 
@@ -121,7 +142,7 @@ From the repository root, run:
 pnpm dev:local
 ```
 
-This prepares the workspace and starts the API in watch mode. Use `pnpm setup:local` for setup alone or `pnpm api` to restart the API against prepared local services. Setup preserves an existing `apps/api/.env` and applies migrations to both local databases.
+This installs dependencies, builds and starts the Docker services including Ollama, initializes the storage buckets, and applies migrations to both local databases before starting the API in watch mode. The first Ollama build downloads the model weights. Use `pnpm setup:local` for setup alone or `pnpm api` to restart the API against prepared local services. Setup preserves an existing `apps/api/.env`.
 
 | Local service        | Address                                                                          |
 | -------------------- | -------------------------------------------------------------------------------- |
@@ -130,6 +151,7 @@ This prepares the workspace and starts the API in watch mode. Use `pnpm setup:lo
 | pgAdmin              | http://localhost:5050                                                            |
 | MinIO                | Port 9000 for S3, port 9001 for the console                                      |
 | Mailpit              | Port 1025 for SMTP, http://localhost:8025 for the inbox                          |
+| Ollama               | http://127.0.0.1:11434                                                           |
 
 The Compose initializer creates `lokua-uploads` and `lokua-uploads-test`. Keep `LOCAL_SMTP_PORT=1025` for local delivery to Mailpit. Docker runs the infrastructure services and Node.js runs the API on the host.
 
@@ -153,7 +175,7 @@ Test database is lokua_test (container lokua-db-test, port 5433), separate from 
 
 ```
 # Start the test database (if not running)
-docker compose up -d db-test
+docker compose -f infra/docker/compose.yml up -d db-test
 
 # Run all tests
 pnpm --filter api test
@@ -231,22 +253,48 @@ Storage: Cloudflare R2 (S3-compatible)
 
 Frontend: Cloudflare Pages
 
-_Neon Runtime — pooled connection string (-pooler in the host) + ?sslmode=require&connect_timeout=10. PgBouncer runs in transaction mode, so extra.max in data-source.ts is capped at 10 to avoid double pooling._
+_Neon Runtime — pooled connection string (-pooler in the host) + ?sslmode=require&connect_timeout=10. PgBouncer runs in transaction mode, so the TypeORM client pool in data-source.ts is capped at 10._
 
 _Migrations — direct connection string (no -pooler), because TypeORM migrations use session-level operations that PgBouncer in transaction mode does not support._
 
-In Render:
+Create separate local and production environments. Keep `apps/api/.env` local and ignored by Git;
+put production values in the Render service's Environment settings. Do not copy the local `.env`
+to Render or use a single variable to switch its database and storage endpoints.
 
+In Render set:
+
+- NODE_ENV=production
+- PORT is provided by Render
+- BIND_HOST=0.0.0.0
+- TRUST_PROXY_HOPS=1
+- APP_URL=https://<public-api-domain>
+- CLIENT_URL=https://<frontend-domain>
 - DATABASE_URL=<pooled>
 - DATABASE_URL_DIRECT=<direct>
+- Google redirect URI: `https://<public-api-domain>/api/v1/auth/google/callback`
+- Google success redirect and `WEBAUTHN_ORIGIN`: the frontend origin
+- `WEBAUTHN_RP_ID`: frontend hostname or its parent domain
+- Brevo SMTP credentials and sender address
+- R2 bucket credentials, stable `STORAGE_IMAGE_SIGNING_SECRET`, and `STORAGE_FORCE_PATH_STYLE=false`
 
-Migrations in production:
+Use distinct production JWT secrets and a stable image signing secret. Verify the sender domain
+with Brevo (including its SPF/DKIM records) before sending account emails. Confirm the Render
+health check at `/health`. In a staging deployment, verify that requests from different clients
+produce distinct `req.ip` values and that a caller-supplied `X-Forwarded-For` value cannot replace
+the address added by Render.
+
+Build the API, then run production migrations with the direct URL selected by the dedicated
+migration data source (no shell-specific environment assignment needed):
 
 ```
-DATABASE_URL=$DATABASE_URL_DIRECT pnpm --filter api m:run:prod
+pnpm --filter api build
+pnpm --filter api m:run:prod
 ```
 
-Run once per deploy (Render pre-deploy command or manually).
+Run once per deploy, using the same production environment variables. Configure these commands
+as the Render build and pre-deploy commands where available, or run the migration command manually
+after building and before sending traffic to the new release. The runtime continues to use the
+pooled `DATABASE_URL`; migration commands use `DATABASE_URL_DIRECT`.
 
 Cloudflare R2
 
@@ -255,6 +303,12 @@ Cloudflare R2
 - STORAGE_FORCE_PATH_STYLE=false
 
 _Bucket — same as local (lokua-uploads) or a dedicated production bucket._
+
+Use a dedicated production bucket and an R2 API token scoped to it with the object read/write
+and list permissions needed by the API and account-deletion cleanup. The API currently uploads
+through the backend and serves reads via short-lived signed URLs; bucket CORS is only needed if
+the browser later uploads/downloads directly from R2. If that flow is added, restrict CORS to the
+deployed frontend origin and the exact methods and headers used by the browser.
 
 Render
 
@@ -283,3 +337,76 @@ _Graceful shutdown: server.ts handles SIGTERM/SIGINT — closes the HTTP server,
 | `m:drop`       | Drop the schema (dev only!)                   |
 | `m:show`       | List applied/pending migrations (dev)         |
 | `m:run:prod`   | Apply migrations in production (from `dist/`) |
+
+## Local event draft assistant
+
+The quick start builds and starts Ollama. To start Ollama on its own, run
+`docker compose -f infra/docker/compose.yml --profile assistant up -d --build --wait ollama`
+from the repository root.
+The build downloads the quantized Qwen3 weights into the `lokua-ollama:qwen3-1.7b` image.
+The local environment template sets `ASSISTANT_OLLAMA_URL=http://127.0.0.1:11434`.
+If you already have an `apps/api/.env`, add that setting there and restart the API.
+Use `http://ollama:11434` for an API on the same Compose network.
+
+### Connect the event form
+
+Add a «Заповнити з опису» action to the event creation screen. Enable it for users eligible to create events (active user account, verified email, completed onboarding, age 16+). The browser calls the LOKUA API. Keep the Ollama URL in the backend configuration.
+
+Send `POST /api/v1/assistant/event-draft` with a single `text` property (1–2000 characters after trimming). The route allows 10 requests per minute per account using the shared database rate-limit store and processes at most two model requests concurrently per API process. The model context is fixed at 4096 tokens and generated output at 512 tokens. Category context is capped at 30 entries. For browser sessions, reuse the existing API client with cookies enabled. In local development use `localhost` for both the frontend and the API, and set `CLIENT_URL` to the frontend's exact origin, including its port. For Postman, Bearer authentication is also supported.
+
+```js
+async function suggestEventDraft(apiBaseUrl, description) {
+  const response = await fetch(`${apiBaseUrl}/api/v1/assistant/event-draft`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text: description.trim() })
+  });
+
+  if (!response.ok) {
+    return { status: response.status, retryAfter: response.headers.get('Retry-After') };
+  }
+
+  const { data } = await response.json();
+  return { status: response.status, ...data };
+}
+```
+
+For example, given «Настільні ігри у Києві в суботу о 17:00, 5 місць, безкоштовно, за заявкою», a response may look like this.
+
+```json
+{
+  "data": {
+    "fields": {
+      "title": "Настільні ігри у Києві",
+      "description": "Зустріч для любителів настільних ігор.",
+      "categoryId": null,
+      "format": null,
+      "capacityLimit": 5,
+      "participationMode": "REQUEST",
+      "ageRestriction": null,
+      "isFree": true,
+      "priceText": null,
+      "itemsToBring": null
+    },
+    "hints": { "when": "в суботу о 17:00", "where": "у Києві" }
+  }
+}
+```
+
+1. While waiting, show a loading state and disable repeat submission. The API makes one model call with a 60-second timeout and returns JSON at the end.
+2. Use non-null fields as editable suggestions. Preserve user edits, including edits made while the request was pending. Treat `false` as a valid suggestion. Validate the final form normally. The category ID comes from the active dictionary, and an age restriction the organizer cannot set is returned as `null`.
+3. Display `hints.when` and `hints.where` next to the date and location controls. They contain phrases from the input. Let the organizer confirm dates in the form and select a location through the existing geolocation flow. A location UUID is required for offline events, and an HTTP(S) URL is required for online events. Supply both dates as ISO 8601 timestamps with offsets, or omit both while saving a draft. Clear `priceText` when `isFree` is true and require it when the event is paid.
+4. Save the reviewed form with `POST /api/v1/events`. The request requires `title`, `description`, `categoryId`, `format`, `participationMode`, `ageRestriction`, and `isFree`, alongside the location or URL required by the selected format. Send these fields from the reviewed form. The API returns `201` with the saved draft. Publish only after the organizer chooses to do so, using `POST /api/v1/events/{id}/publish`.
+
+| Status | Frontend behavior                                                                                                      |
+| ------ | ---------------------------------------------------------------------------------------------------------------------- |
+| 400    | Ask the organizer to enter a description of 1–2000 characters.                                                         |
+| 401    | Use the existing session refresh or sign-in flow.                                                                      |
+| 403    | Explain that the account cannot use event creation or show the API access error.                                       |
+| 404    | Treat the assistant as unavailable and keep the manual form usable.                                                    |
+| 429    | The route allows 10 requests per minute per account. Use `Retry-After` when accessible, or show a retry-later message. |
+| 502    | Keep the description and form entries. Let the organizer retry manually.                                               |
+| 503    | Show that the assistant is temporarily unavailable and keep manual entry usable.                                       |
+
+The current contract returns a single set of suggestions. Conversation history and a dedicated off-topic response are outside this endpoint's contract. See the [assistant API schema](docs/openapi/paths/assistant.yaml), [geolocation API](docs/openapi/paths/geolocation.yaml), and [event creation API](docs/openapi/paths/events.yaml).

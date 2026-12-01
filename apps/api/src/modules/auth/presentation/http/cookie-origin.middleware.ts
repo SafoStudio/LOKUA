@@ -3,7 +3,7 @@ import { AppError } from '../../../../common/index.js';
 import { env } from '../../../../config/env.js';
 import { ACCESS_TOKEN_COOKIE, REFRESH_TOKEN_COOKIE } from './cookies.js';
 
-const clientOrigin = new URL(env.CLIENT_URL).origin;
+const trustedOrigins = new Set([new URL(env.APP_URL).origin, new URL(env.CLIENT_URL).origin]);
 const safeMethods = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 export const requireTrustedCookieOrigin: RequestHandler = (req, _res, next) => {
@@ -15,7 +15,7 @@ export const requireTrustedCookieOrigin: RequestHandler = (req, _res, next) => {
   const origin = req.get('Origin');
   const fetchSite = req.get('Sec-Fetch-Site');
   if (
-    (origin !== undefined && origin !== clientOrigin) ||
+    (origin !== undefined && !trustedOrigins.has(origin)) ||
     (origin === undefined && fetchSite !== undefined)
   ) {
     return next(new AppError('Untrusted request origin', 403));

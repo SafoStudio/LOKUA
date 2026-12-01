@@ -40,8 +40,9 @@ export class UserRepositoryAdapter implements UserRepository {
     return this.toDomain(saved);
   }
 
-  async markEmailVerified(id: string): Promise<void> {
-    await this.repo.update({ id, status: Not('DELETED') }, { emailVerified: true });
+  async markEmailVerified(id: string, tx?: TransactionContext): Promise<void> {
+    const repo = tx ? toEntityManager(tx).getRepository(UserEntity) : this.repo;
+    await repo.update({ id, status: Not('DELETED') }, { emailVerified: true });
   }
 
   async setBirthDate(id: string, birthDate: Date, tx?: TransactionContext): Promise<User> {

@@ -1,11 +1,7 @@
-
 import { describe, it, expect, vi } from 'vitest';
 import { CreateLocationUseCase } from '../../../../src/modules/geolocation/application/index.js';
 import type { LocationRepository } from '../../../../src/modules/geolocation/application/index.js';
-import type {
-  CityProvider,
-  CountryProvider
-} from '../../../../src/modules/dictionaries/index.js';
+import type { CityProvider, CountryProvider } from '../../../../src/modules/dictionaries/index.js';
 import type { UserProvider } from '../../../../src/modules/users/index.js';
 import { InvalidCoordinatesError } from '../../../../src/modules/geolocation/index.js';
 
@@ -14,12 +10,12 @@ describe('CreateLocationUseCase', () => {
     findById: vi.fn(),
     districtBelongsToCity: vi.fn(),
     create: vi.fn().mockImplementation((input) =>
-        Promise.resolve({
-          id: 'mock-loc-uuid',
-          ...input,
-          createdAt: new Date(),
-          updatedAt: new Date()
-        })
+      Promise.resolve({
+        id: 'mock-loc-uuid',
+        ...input,
+        createdAt: new Date(),
+        updatedAt: new Date()
+      })
     ),
     findNearby: vi.fn(),
     findInBBox: vi.fn(),
@@ -39,10 +35,10 @@ describe('CreateLocationUseCase', () => {
   } as unknown as UserProvider;
 
   const useCase = new CreateLocationUseCase(
-      mockLocationRepo,
-      mockCityProvider,
-      mockCountryProvider,
-      mockUserProvider
+    mockLocationRepo,
+    mockCityProvider,
+    mockCountryProvider,
+    mockUserProvider
   );
 
   it('should create location and generate public coordinates if not provided', async () => {
@@ -69,14 +65,14 @@ describe('CreateLocationUseCase', () => {
 
   it('should throw InvalidCoordinatesError if latitude is invalid', async () => {
     await expect(
-        useCase.execute({
-          name: 'Invalid Point',
-          address: 'Nowhere',
-          cityId: 'city-kyiv',
-          districtId: null,
-          exactCoordinates: { latitude: 100, longitude: 30 },
-          createdBy: null
-        })
+      useCase.execute({
+        name: 'Invalid Point',
+        address: 'Nowhere',
+        cityId: 'city-kyiv',
+        districtId: null,
+        exactCoordinates: { latitude: 100, longitude: 30 },
+        createdBy: null
+      })
     ).rejects.toThrow(InvalidCoordinatesError);
 
     expect(mockLocationRepo.create).not.toHaveBeenCalled();

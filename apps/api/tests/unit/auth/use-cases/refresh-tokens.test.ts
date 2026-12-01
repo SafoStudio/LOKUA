@@ -7,10 +7,9 @@ import type {
   RefreshSessionRepository,
   SecurityEventRepository
 } from '../../../../src/modules/auth/application/index.js';
-import {createMockAuthUser} from "../../../fixtures/users.fixture.js";
+import { createMockAuthUser } from '../../../fixtures/users.fixture.js';
 
-const hashOf = (value: string): string =>
-    createHash('sha256').update(value).digest('hex');
+const hashOf = (value: string): string => createHash('sha256').update(value).digest('hex');
 
 describe('RefreshTokensUseCase', () => {
   const users: AuthUserProvider = {
@@ -43,7 +42,13 @@ describe('RefreshTokensUseCase', () => {
 
   const context = { ip: '127.0.0.1', userAgent: 'vitest' };
 
-  const useCase = new RefreshTokensUseCase(users, tokens, refreshSessions, securityEvents, 7 * 24 * 60 * 60 * 1000);
+  const useCase = new RefreshTokensUseCase(
+    users,
+    tokens,
+    refreshSessions,
+    securityEvents,
+    7 * 24 * 60 * 60 * 1000
+  );
 
   it('refreshes tokens and returns user with new pair of tokens', async () => {
     const user = createMockAuthUser({
@@ -80,16 +85,19 @@ describe('RefreshTokensUseCase', () => {
     expect(tokens.verifyRefreshToken).toHaveBeenCalledWith('valid-refresh-token');
     expect(refreshSessions.findById).toHaveBeenCalledWith('session-1');
     expect(users.findById).toHaveBeenCalledWith('user-1');
-    expect(refreshSessions.rotate).toHaveBeenCalledWith('session-1', expect.objectContaining({
-      userId: expect.any(String),
-      tokenHash: expect.any(String)
-    }));
+    expect(refreshSessions.rotate).toHaveBeenCalledWith(
+      'session-1',
+      expect.objectContaining({
+        userId: expect.any(String),
+        tokenHash: expect.any(String)
+      })
+    );
     expect(refreshSessions.revokeAllByUserId).not.toHaveBeenCalled();
   });
 
   it('throws AppError 401 when token verification fails', async () => {
     vi.mocked(tokens.verifyRefreshToken).mockRejectedValueOnce(
-        new Error('signature verification failed')
+      new Error('signature verification failed')
     );
 
     await expect(useCase.execute('invalid-refresh-token', context)).rejects.toMatchObject({
@@ -125,20 +133,18 @@ describe('RefreshTokensUseCase', () => {
       revokedAt: new Date()
     });
 
-    await expect(
-        useCase.execute('stolen-old-token', context)
-    ).rejects.toMatchObject({
+    await expect(useCase.execute('stolen-old-token', context)).rejects.toMatchObject({
       statusCode: 401,
       message: 'Invalid refresh token'
     });
 
     expect(refreshSessions.revokeAllByUserId).toHaveBeenCalledWith('user-1');
     expect(securityEvents.record).toHaveBeenCalledWith(
-        expect.objectContaining({
-          userId: 'user-1',
-          eventType: 'REFRESH_TOKEN_REUSE_DETECTED',
-          metadata: { sessionId: 'session-1' }
-        })
+      expect.objectContaining({
+        userId: 'user-1',
+        eventType: 'REFRESH_TOKEN_REUSE_DETECTED',
+        metadata: { sessionId: 'session-1' }
+      })
     );
   });
 

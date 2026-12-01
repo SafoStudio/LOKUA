@@ -55,7 +55,6 @@ import { FullSchema1794817225368 } from '../../../src/db/migrations/179481722536
 import { SeedDictionaries1794817300000 } from '../../../src/db/migrations/1794817300000-SeedDictionaries.js';
 import { AddOnboardingSchema1794923437553 } from '../../../src/db/migrations/1794923437553-AddOnboardingSchema.js';
 
-
 import { SeedEventsData1795000000000 } from '../../../src/db/migrations/1795000000000-SeedEventsData.js';
 
 import { TrackApprovedEventParticipants1795010000000 } from '../../../src/db/migrations/1795010000000-TrackApprovedEventParticipants.js';
@@ -65,7 +64,7 @@ import { SeedKyivDistricts1795040000000 } from '../../../src/db/migrations/17950
 import { TrackParticipationEntryMode1795784659655 } from '../../../src/db/migrations/1795784659655-TrackParticipationEntryMode.js';
 
 export const TEST_DATABASE_URL =
-    process.env.TEST_DATABASE_URL ?? 'postgres://lokua:lokua@localhost:5433/lokua_test';
+  process.env.TEST_DATABASE_URL ?? 'postgres://lokua:lokua@localhost:5433/lokua_test';
 
 export function createTestDataSource(url: string = TEST_DATABASE_URL): DataSource {
   const parsed = new URL(url);
@@ -73,7 +72,7 @@ export function createTestDataSource(url: string = TEST_DATABASE_URL): DataSourc
 
   if (dbName !== 'lokua_test' || !['localhost', '127.0.0.1', '[::1]'].includes(parsed.hostname)) {
     throw new Error(
-        'Integration tests require a loopback connection to the dedicated lokua_test database.'
+      'Integration tests require a loopback connection to the dedicated lokua_test database.'
     );
   }
 

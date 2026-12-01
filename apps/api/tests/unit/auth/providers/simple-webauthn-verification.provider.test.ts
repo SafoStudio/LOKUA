@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { COSEALG } from '@simplewebauthn/server/helpers';
 import { SimpleWebAuthnVerificationProvider } from '../../../../src/modules/auth/infrastructure/index.js';
 
 describe('SimpleWebAuthnVerificationProvider', () => {
@@ -24,11 +25,17 @@ describe('SimpleWebAuthnVerificationProvider', () => {
       challenge: string;
       rp: { id: string; name: string };
       user: { name: string; displayName: string };
+      pubKeyCredParams: Array<{ alg: number }>;
     };
 
     expect(options.rp.name).toBe('LOKUA');
     expect(options.rp.id).toBe('localhost');
     expect(options.user.name).toBe('test@example.com');
+    expect(options.pubKeyCredParams.map(({ alg }) => alg)).toEqual([
+      COSEALG.EdDSA,
+      COSEALG.ES256,
+      COSEALG.RS256
+    ]);
   });
 
   it('excludes existing credentials in registration options', async () => {

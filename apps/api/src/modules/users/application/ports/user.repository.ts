@@ -6,6 +6,6 @@ export interface UserRepository {
   findById(id: string, tx?: TransactionContext, lockForUpdate?: boolean): Promise<User | null>;
   findByEmail(email: string): Promise<User | null>;
   create(data: CreateUserData, tx?: TransactionContext): Promise<User>;
-  markEmailVerified(id: string): Promise<void>;
+  markEmailVerified(id: string, tx?: TransactionContext): Promise<void>;
   setBirthDate(id: string, birthDate: Date, tx?: TransactionContext): Promise<User>;
 }
