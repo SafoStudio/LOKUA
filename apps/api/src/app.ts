@@ -10,6 +10,7 @@ import { createDocsRouter } from './docs/index.js';
 import { requireTrustedCookieOrigin } from './modules/auth/index.js';
 
 interface AppDependencies {
+  assistantRouter?: express.Router;
   authRouter: express.Router;
   onboardingRouter?: express.Router;
   geolocationRouter?: express.Router;
@@ -29,6 +30,7 @@ interface AppDependencies {
 const API_PREFIX = '/api/v1';
 
 export function createApp({
+  assistantRouter,
   authRouter,
   onboardingRouter,
   geolocationRouter,
@@ -111,6 +113,7 @@ export function createApp({
   app.use('/docs', createDocsRouter());
 
   app.use(`${API_PREFIX}/auth`, authRouter);
+  if (assistantRouter) app.use(`${API_PREFIX}/assistant`, assistantRouter);
   if (accountDeletionRouter) app.use(`${API_PREFIX}/auth`, accountDeletionRouter);
 
   if (onboardingRouter) {
