@@ -14,11 +14,12 @@
     "lint:fix:api": "pnpm --filter api lint:fix",
     "format:api": "pnpm --filter api format",
     "format:check:api": "pnpm --filter api format:check",
+    "check:api": "pnpm --filter api check:quality",
     "build": "pnpm -r build",
     "prepare": "husky"
   },
   "lint-staged": {
-    "apps/*/src/**/*.ts": [
+    "apps/api/**/*.{ts,js,mjs}": [
       "prettier --write",
       "eslint --fix --max-warnings=0"
     ],

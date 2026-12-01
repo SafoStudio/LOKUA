@@ -1,4 +1,19 @@
+name: lokua
+
 services:
+  ollama:
+    profiles: ['assistant']
+    image: lokua-ollama:qwen3-1.7b
+    build: ./ollama
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:11434:11434'
+    healthcheck:
+      test: ['CMD', 'ollama', 'list']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
   db:
     image: postgis/postgis:16-3.4-alpine
     container_name: lokua-db

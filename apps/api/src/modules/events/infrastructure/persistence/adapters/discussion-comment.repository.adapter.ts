@@ -47,13 +47,6 @@ export class DiscussionCommentRepositoryAdapter implements DiscussionCommentRepo
     return builder.getMany();
   }
 
-  async lockAuthor(authorId: string): Promise<void> {
-    await this.repository.query(
-      "SELECT pg_advisory_xact_lock(hashtext('discussion-comment-quota'), hashtext($1))",
-      [authorId]
-    );
-  }
-
   async consumeQuota(
     authorId: string,
     now: Date,

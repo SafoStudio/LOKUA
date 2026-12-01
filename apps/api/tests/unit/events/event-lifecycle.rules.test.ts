@@ -32,10 +32,7 @@ describe('publication window', () => {
 
 describe('event tags', () => {
   it('normalizes before deduplication and caps each tag at 30 characters', () => {
-    expect(validateEventTags([' Київ ', 'КИЇВ', 'A'.repeat(30)])).toEqual([
-      'київ',
-      'a'.repeat(30)
-    ]);
+    expect(validateEventTags([' Київ ', 'КИЇВ', 'A'.repeat(30)])).toEqual(['київ', 'a'.repeat(30)]);
     expect(() => validateEventTags(['a'.repeat(31)])).toThrow();
   });
 });

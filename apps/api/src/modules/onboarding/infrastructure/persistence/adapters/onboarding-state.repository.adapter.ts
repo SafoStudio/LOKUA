@@ -3,7 +3,7 @@ import type {
   OnboardingStateRepository,
   UpdateOnboardingStepData
 } from '../../../application/index.js';
-import type { OnboardingState, OnboardingStep } from '../../../domain/index.js';
+import type { OnboardingState } from '../../../domain/index.js';
 import { OnboardingStateEntity } from '../entities/onboarding-state.entity.js';
 import type { TransactionContext } from '../../../../../common/index.js';
 import { toEntityManager } from '../../../../../common/index.js';
@@ -72,8 +72,8 @@ export class OnboardingStateRepositoryAdapter implements OnboardingStateReposito
     return {
       id: entity.id,
       userId: entity.userId,
-      currentStep: entity.currentStep as OnboardingStep,
-      completedSteps: entity.completedSteps as OnboardingStep[],
+      currentStep: entity.currentStep,
+      completedSteps: entity.completedSteps,
       dateOfBirth: entity.dateOfBirth,
       name: entity.name,
       mainPhotoUrl: entity.mainPhotoUrl,

@@ -26,11 +26,8 @@ import type {
   LogoutAllUseCase,
   TokenService
 } from '../../../src/modules/auth/application/index.js';
-import type {
-  AuthUserProvider,
-  AccessService
-} from '../../../src/modules/users/index.js';
-import {Router} from "express";
+import type { AuthUserProvider, AccessService } from '../../../src/modules/users/index.js';
+import { Router } from 'express';
 
 export function createMockDependencies() {
   const register = {
@@ -54,9 +51,7 @@ export function createMockDependencies() {
   } as unknown as IssueAuthTokensUseCase;
 
   const googleOAuth = {
-    buildAuthUrl: vi.fn().mockReturnValue(
-        'https://accounts.google.com/o/oauth2/v2/auth?mock=true'
-    )
+    buildAuthUrl: vi.fn().mockReturnValue('https://accounts.google.com/o/oauth2/v2/auth?mock=true')
   } as unknown as GoogleOAuthProvider;
 
   const startPasskeySignup = {

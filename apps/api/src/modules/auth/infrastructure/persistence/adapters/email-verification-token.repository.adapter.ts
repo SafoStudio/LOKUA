@@ -26,7 +26,16 @@ export class EmailVerificationTokenRepositoryAdapter implements EmailVerificatio
 
     if (!entity) return null;
 
-    const deleteResult = await this.repository.delete({ id: entity.id });
+    const manager = this.repository.manager;
+    if (manager.queryRunner?.isTransactionActive) {
+      // Email changes also lock the user before deleting verification tokens.
+      await manager.query('SELECT id FROM users WHERE id = $1 FOR NO KEY UPDATE', [entity.userId]);
+    }
+
+    const deleteResult = await this.repository.delete({
+      id: entity.id,
+      expiresAt: MoreThan(new Date())
+    });
 
     if (!deleteResult.affected) return null;
 

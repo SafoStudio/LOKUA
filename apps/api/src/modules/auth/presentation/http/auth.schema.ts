@@ -6,7 +6,7 @@ const passkeyResponseSchema = z.looseObject({
 
 export const registerSchema = z.object({
   email: z.email(),
-  name: z.string().min(1).max(100),
+  name: z.string().trim().min(2).max(50).optional(),
   password: z.string().min(8).max(72),
   termsAccepted: z.literal(true)
 });
@@ -18,7 +18,7 @@ export const loginSchema = z.object({
 
 export const passkeySignupOptionsSchema = z.object({
   email: z.email(),
-  name: z.string().min(1).max(100)
+  name: z.string().trim().min(2).max(50).optional()
 });
 
 export const passkeySignupVerifySchema = z.object({

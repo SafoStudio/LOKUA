@@ -20,6 +20,10 @@ export class UserPhotoProviderAdapter implements UserPhotoProvider {
     return photos.map(({ url }) => url);
   }
 
+  isAttached(userId: string, url: string): Promise<boolean> {
+    return this.dataSource.getRepository(UserPhotoEntity).existsBy({ userId, url });
+  }
+
   replace(
     userId: string,
     photoUrls: string[],

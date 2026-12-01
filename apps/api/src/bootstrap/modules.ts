@@ -1,4 +1,6 @@
 import type { DataSource } from 'typeorm';
+import { env } from '../config/env.js';
+import { createAssistantRouter } from '../modules/assistant/assistant.module.js';
 import { startBatchWorker } from '../common/start-batch-worker.js';
 import { createDictionariesModule } from '../modules/dictionaries/index.js';
 import {
@@ -9,7 +11,7 @@ import {
   createUsersModule,
   ProfileSettingsService
 } from '../modules/users/index.js';
-import { createAccountRecoveryLink, createAuthModule } from '../modules/auth/index.js';
+import { createAuthModule } from '../modules/auth/index.js';
 import { createStorageModule } from '../modules/storage/index.js';
 import { createGeolocationModule } from '../modules/geolocation/index.js';
 import { createEventsModule } from '../modules/events/index.js';
@@ -29,7 +31,9 @@ export function createModules(dataSource: DataSource) {
   });
 
   const storageModule = createStorageModule();
-  const imageMedia = storageModule.createImageMedia(authModule.requireAuth);
+  const imageMedia = storageModule.createImageMedia(authModule.requireAuth, (ownerId, url) =>
+    usersModule.photos.isAttached(ownerId, url)
+  );
   const profilePhotosRouter = createProfilePhotosRouter(
     authModule.requireAuth,
     new ProfilePhotosService(usersModule.photos, (url, userId) =>
@@ -41,12 +45,13 @@ export function createModules(dataSource: DataSource) {
     dataSource,
     requireAuth: authModule.requireAuth,
     sendEmail: authModule.sendNotificationEmail,
-    accountRecoveryLink: createAccountRecoveryLink
+    accountRecoveryLink: authModule.createAccountRecoveryLink
   });
 
   const moderationModule = createModerationModule({
     dataSource,
     users: usersModule.users,
+    authUsers: usersModule.authUsers,
     access: usersModule.access,
     blocks: usersModule.blocks,
     notifications: notificationsModule.publisher,
@@ -95,6 +100,15 @@ export function createModules(dataSource: DataSource) {
   );
 
   return {
+    assistantRouter: env.ASSISTANT_OLLAMA_URL
+      ? createAssistantRouter({
+          baseUrl: env.ASSISTANT_OLLAMA_URL,
+          requireAuth: authModule.requireAuth,
+          access: usersModule.access,
+          categories: dictionariesModule.categories,
+          rateLimit: authModule.rateLimit
+        })
+      : undefined,
     dictionaries: dictionariesModule,
     users: usersModule,
     auth: authModule,

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { eventText } from './event-text.schema.js';
 
 const feedBoolean = z.enum(['true', 'false']).transform((value) => value === 'true');
 const feedDate = z.iso.datetime({ offset: true }).transform((value) => new Date(value));
@@ -19,7 +20,7 @@ const feedFilters = z.object({
   freeOnly: feedBoolean.optional(),
   participationMode: z.enum(['FREE', 'REQUEST']).optional(),
   availableOnly: feedBoolean.optional(),
-  search: z.string().trim().min(1).max(200).optional(),
+  search: eventText(1, 200).optional(),
   byInterests: feedBoolean.optional(),
   categoryId: z.uuid().optional(),
   format: z.enum(['OFFLINE', 'ONLINE']).optional()
@@ -47,7 +48,6 @@ export const getEventsQuerySchema = feedFilters
   }));
 
 export const getEventsMapQuerySchema = feedFilters
-  .omit({ format: true, limit: true })
   .extend({
     limit: z.coerce.number().int().min(1).max(200).default(100),
     minLat: latitude,

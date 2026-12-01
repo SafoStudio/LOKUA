@@ -1,4 +1,7 @@
 import { z } from 'zod';
+import { optionalProfileSchema } from '../../application/optional-profile.schema.js';
+
+export { optionalProfileSchema };
 
 const normalizedId = z.uuid().transform((id) => id.toLowerCase());
 
@@ -7,7 +10,7 @@ export const dateOfBirthSchema = z.object({
 });
 
 export const profileSchema = z.object({
-  name: z.string().trim().min(1).max(100),
+  name: z.string().trim().min(2).max(50),
   mainPhotoUrl: z.url().max(2048)
 });
 
@@ -21,19 +24,6 @@ export const interestsSchema = z.object({
     .min(3, 'At least 3 interests required')
     .max(20, 'Maximum 20 interests allowed')
 });
-
-export const optionalProfileSchema = z
-  .object({
-    bio: z.string().trim().max(300).nullable().optional(),
-    languages: z.array(z.string().trim().min(1).max(10)).nullable().optional(),
-    socialLinks: z
-      .record(z.string(), z.url({ protocol: /^https?$/ }))
-      .nullable()
-      .optional()
-  })
-  .refine((data) => Object.keys(data).length > 0, {
-    message: 'At least one optional field required'
-  });
 
 export type DateOfBirthInput = z.infer<typeof dateOfBirthSchema>;
 export type ProfileInput = z.infer<typeof profileSchema>;

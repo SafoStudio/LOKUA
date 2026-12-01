@@ -49,41 +49,86 @@ describe('image processing', () => {
     }
     const png = await pixels().png().toBuffer();
     await expect(processImage(png, 'image/jpeg')).rejects.toMatchObject({ statusCode: 415 });
-    await expect(processImage(png.subarray(0, 16), 'image/png')).rejects.toMatchObject({ statusCode: 415 });
+    await expect(processImage(png.subarray(0, 16), 'image/png')).rejects.toMatchObject({
+      statusCode: 415
+    });
   });
 
   it('authenticates uploads and restricts attachment URLs to their owner and scope', async () => {
     const storage = mockStorage();
-    const images = new ImageMediaService(storage, processImage, appUrl, signingSecret, 1024);
+    const attachedUrls = new Set<string>();
+    const images = new ImageMediaService(
+      storage,
+      processImage,
+      appUrl,
+      signingSecret,
+      async (id, url) => id === ownerId && attachedUrls.has(url),
+      1024
+    );
     const owner: AuthUser = {
-      id: ownerId, email: 'example@example.com', name: 'Photo owner', role: 'USER',
-      status: 'ACTIVE', emailVerified: true, onboardingCompleted: true, birthDate: new Date('2000-01-01')
+      id: ownerId,
+      email: 'example@example.com',
+      name: 'Photo owner',
+      role: 'USER',
+      status: 'ACTIVE',
+      emailVerified: true,
+      onboardingCompleted: true,
+      birthDate: new Date('2000-01-01')
     };
     const app = express();
-    app.use('/api/v1/media', createImageMediaRouter((req, res, next) => {
-      if (!req.get('Authorization')) {
-        res.sendStatus(401);
-        return;
-      }
-      req.user = owner;
-      next();
-    }, images, 1024));
+    app.use(
+      '/api/v1/media',
+      createImageMediaRouter(
+        (req, res, next) => {
+          if (!req.get('Authorization')) {
+            res.sendStatus(401);
+            return;
+          }
+          req.user = owner;
+          next();
+        },
+        images,
+        1024
+      )
+    );
     app.use(errorHandler);
     const api = request(app);
     const path = '/api/v1/media/images?scope=PROFILE';
     const png = await pixels().png().toBuffer();
     await api.post(path).set('Content-Type', 'image/png').send(png).expect(401);
-    await api.post(path).set('Authorization', 'Bearer token')
-      .set('Content-Type', 'image/png').send(Buffer.alloc(1025)).expect(413);
-    const created = await api.post(path).set('Authorization', 'Bearer token')
-      .set('Content-Type', 'image/png').send(png).expect(201);
+    await api
+      .post(path)
+      .set('Authorization', 'Bearer token')
+      .set('Content-Type', 'image/png')
+      .send(Buffer.alloc(1025))
+      .expect(413);
+    const created = await api
+      .post(path)
+      .set('Authorization', 'Bearer token')
+      .set('Content-Type', 'image/png')
+      .send(png)
+      .expect(201);
     const url = String(created.body.data.url);
     expect(storage.upload).toHaveBeenCalledOnce();
     expect(() => images.assertOwnedUrl(url, ownerId, 'PROFILE')).not.toThrow();
     expect(() => images.assertOwnedUrl(url, otherId, 'PROFILE')).toThrow();
     expect(() => images.assertOwnedUrl(url, ownerId, 'EVENT')).toThrow();
     const imagePath = new URL(url).pathname;
+    expect(created.body.data.previewUrl).toBe('https://storage.example.com/signed');
+    expect(storage.getSignedDownloadUrl).toHaveBeenLastCalledWith(expect.any(String), {
+      expiresInSeconds: 300
+    });
+    await api.get(imagePath).expect(404);
+
+    attachedUrls.add(url);
     await api.get(imagePath).expect(302).expect('Location', 'https://storage.example.com/signed');
+    expect(storage.getSignedDownloadUrl).toHaveBeenLastCalledWith(expect.any(String), {
+      expiresInSeconds: 60
+    });
     await api.get(`${imagePath}x`).expect(404);
+
+    attachedUrls.delete(url);
+    await api.get(imagePath).expect(404);
+    expect(storage.getSignedDownloadUrl).toHaveBeenCalledTimes(2);
   });
 });

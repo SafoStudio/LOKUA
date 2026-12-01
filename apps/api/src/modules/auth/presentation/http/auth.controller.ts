@@ -53,7 +53,7 @@ interface AuthControllerDependencies {
   startPasskeyLogin: StartPasskeyLoginUseCase;
   completePasskeyLogin: CompletePasskeyLoginUseCase;
   sendVerificationEmail: SendVerificationEmailUseCase;
-  verifyEmail: VerifyEmailUseCase;
+  verifyEmail: Pick<VerifyEmailUseCase, 'execute'>;
   requestPasswordReset: RequestPasswordResetUseCase;
   resetPassword: Pick<ResetPasswordUseCase, 'execute'>;
   changePassword: Pick<ChangePasswordUseCase, 'execute'>;

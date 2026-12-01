@@ -25,7 +25,7 @@ export class CompletePasskeySignupUseCase {
   ) {}
 
   async execute(input: CompletePasskeySignupInput, context: SecurityContext): Promise<AuthResult> {
-    if (input.termsAccepted !== true)
+    if (!input.termsAccepted)
       throw new AppError('Потрібно прийняти умови та політику конфіденційності', 400);
     const challenge = await this.challenges.consume({
       challenge: input.challenge,
@@ -34,7 +34,7 @@ export class CompletePasskeySignupUseCase {
 
     if (!challenge) throw new AppError('Invalid or expired Passkey challenge', 400);
 
-    if (!challenge.userId || !challenge.email || !challenge.name) {
+    if (!challenge.userId || !challenge.email) {
       throw new AppError('Invalid Passkey signup challenge', 400);
     }
 
@@ -48,7 +48,7 @@ export class CompletePasskeySignupUseCase {
     const user = await this.signupTransaction.createUserWithPasskeyCredential({
       userId: challenge.userId,
       email: challenge.email,
-      name: challenge.name,
+      name: challenge.name ?? '',
       credential,
       termsAcceptedAt: new Date()
     });

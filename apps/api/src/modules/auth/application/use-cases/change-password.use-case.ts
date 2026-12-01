@@ -14,41 +14,40 @@ export interface ChangePasswordInput {
 
 export class ChangePasswordUseCase {
   constructor(
-    private readonly passwordCredentials: PasswordCredentialRepository,
+    private readonly passwordCredentials: Pick<PasswordCredentialRepository, 'findByUserId'> & {
+      replacePasswordHash(userId: string, previousHash: string, nextHash: string): Promise<boolean>;
+    },
     private readonly passwordHasher: PasswordHasher,
     private readonly refreshSessions: RefreshSessionRepository,
     private readonly securityEvents: SecurityEventRepository
   ) {}
 
   async execute(input: ChangePasswordInput, context: SecurityContext): Promise<void> {
+    validatePasswordLength(input.currentPassword);
+    validatePasswordLength(input.newPassword);
     const credential = await this.passwordCredentials.findByUserId(input.userId);
 
-    if (!credential) {
-      throw new AppError('Password is not set for this account', 400);
-    }
+    if (!credential) throw new AppError('Password is not set for this account', 400);
 
     const currentMatches = await this.passwordHasher.compare(
       input.currentPassword,
       credential.passwordHash
     );
 
-    if (!currentMatches) {
-      throw new AppError('Current password is incorrect', 401);
-    }
+    if (!currentMatches) throw new AppError('Current password is incorrect', 401);
 
-    const isSamePassword = await this.passwordHasher.compare(
-      input.newPassword,
-      credential.passwordHash
-    );
-
-    if (isSamePassword) {
+    if (input.newPassword === input.currentPassword) {
       throw new AppError('New password must differ from current', 400);
     }
 
-    validatePasswordLength(input.newPassword);
     const passwordHash = await this.passwordHasher.hash(input.newPassword);
 
-    await this.passwordCredentials.updatePasswordHash(input.userId, passwordHash);
+    const replaced = await this.passwordCredentials.replacePasswordHash(
+      input.userId,
+      credential.passwordHash,
+      passwordHash
+    );
+    if (!replaced) throw new AppError('Password changed concurrently', 409);
 
     await this.refreshSessions.revokeAllByUserId(input.userId);
 

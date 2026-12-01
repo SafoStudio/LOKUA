@@ -6,35 +6,61 @@ import { getSetCookies } from '../helpers/get-set-cookies.js';
 import { createMockAuthUser } from '../fixtures/users.fixture.js';
 
 describe('Auth Password API', () => {
+  it('limits password sign-in by normalized email independently of the IP budget', async () => {
+    const { app, mocks } = createTestApp();
+    vi.mocked(mocks.login.execute).mockRejectedValue(new AppError('Invalid credentials', 401));
+    const api = request(app);
+    const signIn = (email: string) =>
+      api.post('/api/v1/auth/login').send({ email, password: 'Password123' });
+
+    for (let attempt = 0; attempt < 10; attempt++) {
+      await signIn(attempt % 2 === 0 ? 'User@example.com' : 'user@EXAMPLE.com').expect(401);
+    }
+    await signIn('user@example.com')
+      .expect(429)
+      .expect('Retry-After', /^[1-9]\d*$/);
+    await signIn('other@example.com').expect(401);
+    expect(mocks.login.execute).toHaveBeenCalledTimes(11);
+  });
+
   it('shares limits across sign-in and signup routes while keeping their budgets separate', async () => {
     const { app } = createTestApp();
     const api = request(app);
     for (let attempt = 0; attempt < 10; attempt++) {
       await api.post('/api/v1/auth/register').send({}).expect(400);
     }
-    await api.post('/api/v1/auth/passkey/signup/options').send({}).expect(429)
+    await api
+      .post('/api/v1/auth/passkey/signup/options')
+      .send({})
+      .expect(429)
       .expect('Retry-After', /^[1-9]\d*$/);
     for (let attempt = 0; attempt < 20; attempt++) {
       await api.post('/api/v1/auth/login').send({}).expect(400);
     }
-    await api.get('/api/v1/auth/google').expect(429).expect('Retry-After', /^[1-9]\d*$/);
+    await api
+      .get('/api/v1/auth/google')
+      .expect(429)
+      .expect('Retry-After', /^[1-9]\d*$/);
   });
 
   describe('POST /api/v1/auth/register', () => {
     it('requires explicit consent before registering', async () => {
       const { app, mocks } = createTestApp();
-      await request(app).post('/api/v1/auth/register').send({
-        email: 'test@example.com',
-        name: 'Test User',
-        password: 'Password123!'
-      }).expect(400);
+      await request(app)
+        .post('/api/v1/auth/register')
+        .send({
+          email: 'test@example.com',
+          name: 'Test User',
+          password: 'Password123!'
+        })
+        .expect(400);
       expect(mocks.register.execute).not.toHaveBeenCalled();
     });
 
     it('returns 201 with user and sets auth cookies on successful registration', async () => {
       const { app, mocks } = createTestApp();
 
-      const mockUser = createMockAuthUser ({
+      const mockUser = createMockAuthUser({
         id: 'usr-123',
         email: 'test@example.com',
         name: 'Test User',
@@ -50,7 +76,6 @@ describe('Auth Password API', () => {
 
       const res = await request(app).post('/api/v1/auth/register').send({
         email: 'test@example.com',
-        name: 'Test User',
         password: 'Password123!',
         termsAccepted: true
       });
@@ -95,7 +120,7 @@ describe('Auth Password API', () => {
       const { app, mocks } = createTestApp();
 
       vi.mocked(mocks.register.execute).mockRejectedValueOnce(
-          new AppError('Email already registered', 409)
+        new AppError('Email already registered', 409)
       );
 
       const res = await request(app).post('/api/v1/auth/register').send({
@@ -149,7 +174,7 @@ describe('Auth Password API', () => {
       const { app, mocks } = createTestApp();
 
       vi.mocked(mocks.login.execute).mockRejectedValueOnce(
-          new AppError('Invalid credentials', 401)
+        new AppError('Invalid credentials', 401)
       );
 
       const res = await request(app).post('/api/v1/auth/login').send({

@@ -3,6 +3,7 @@ import type { AuthUserProvider } from '../../../users/index.js';
 import type { EmailVerificationTokenRepository } from '../ports/email-verification-token.repository.js';
 import type { SecurityEventRepository } from '../ports/security-event.repository.js';
 import type { SecurityContext } from '../security-context.js';
+import type { TransactionContext } from '../../../../common/index.js';
 import { AppError } from '../../../../common/index.js';
 
 export class VerifyEmailUseCase {
@@ -12,7 +13,7 @@ export class VerifyEmailUseCase {
     private readonly securityEvents: SecurityEventRepository
   ) {}
 
-  async execute(token: string, context: SecurityContext): Promise<void> {
+  async execute(token: string, context: SecurityContext, tx?: TransactionContext): Promise<void> {
     if (!token) throw new AppError('Verification token is required', 400);
 
     const tokenHash = createHash('sha256').update(token).digest('hex');
@@ -21,7 +22,7 @@ export class VerifyEmailUseCase {
 
     if (!consumed) throw new AppError('Invalid or expired verification token', 400);
 
-    await this.users.markEmailVerified(consumed.userId);
+    await this.users.markEmailVerified(consumed.userId, tx);
 
     await this.securityEvents.record({
       userId: consumed.userId,

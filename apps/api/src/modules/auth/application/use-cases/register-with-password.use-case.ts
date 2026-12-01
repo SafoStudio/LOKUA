@@ -11,7 +11,7 @@ import { validatePasswordLength } from '../validation/password.validation.js';
 
 export interface RegisterWithPasswordInput {
   email: string;
-  name: string;
+  name?: string;
   password: string;
   termsAccepted: true;
 }
@@ -26,7 +26,7 @@ export class RegisterWithPasswordUseCase {
   ) {}
 
   async execute(input: RegisterWithPasswordInput, context: SecurityContext): Promise<AuthUser> {
-    if (input.termsAccepted !== true)
+    if (!input.termsAccepted)
       throw new AppError('Потрібно прийняти умови та політику конфіденційності', 400);
     const email = input.email.trim().toLowerCase();
 
@@ -39,7 +39,7 @@ export class RegisterWithPasswordUseCase {
 
     const user = await this.registrationTransaction.createUserWithPasswordCredential({
       email,
-      name: input.name.trim(),
+      name: input.name?.trim() ?? '',
       passwordHash,
       termsAcceptedAt: new Date()
     });

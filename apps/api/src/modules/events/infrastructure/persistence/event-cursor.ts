@@ -1,7 +1,7 @@
 import type { MyEventsQuery } from '../../application/ports/my-events.repository.js';
 
 export interface EventCursor {
-  firstStartsAt: string | null;
+  firstStartsAt: string;
   id: string;
   source?: 'CITY' | 'ONLINE' | 'MAP';
   distanceMeters?: number;
@@ -58,7 +58,7 @@ export function decodeEventCursor(value: string): EventCursor {
         !Number.isFinite(parsed.distanceMeters) ||
         parsed.distanceMeters < 0)) ||
     !('firstStartsAt' in parsed) ||
-    !(parsed.firstStartsAt === null || isCursorDate(parsed.firstStartsAt))
+    !isCursorDate(parsed.firstStartsAt)
   ) {
     throw new Error('Invalid event cursor');
   }

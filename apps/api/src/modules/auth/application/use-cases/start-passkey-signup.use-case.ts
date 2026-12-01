@@ -8,7 +8,7 @@ const CHALLENGE_TTL_MS = 5 * 60 * 1000;
 
 export interface StartPasskeySignupInput {
   email: string;
-  name: string;
+  name?: string;
 }
 
 export interface StartPasskeySignupResult {
@@ -24,7 +24,7 @@ export class StartPasskeySignupUseCase {
 
   async execute(input: StartPasskeySignupInput): Promise<StartPasskeySignupResult> {
     const email = input.email.trim().toLowerCase();
-    const name = input.name.trim();
+    const name = input.name?.trim() ?? '';
 
     const existingUser = await this.users.findByEmail(email);
 
@@ -35,7 +35,7 @@ export class StartPasskeySignupUseCase {
     const { challenge, options } = await this.passkey.generateRegistrationOptions({
       userId,
       email,
-      name,
+      name: name || 'LOKUA',
       existingCredentials: []
     });
 

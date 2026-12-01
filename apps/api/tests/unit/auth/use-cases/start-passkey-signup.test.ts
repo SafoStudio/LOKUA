@@ -5,7 +5,7 @@ import type {
   PasskeyChallengeRepository,
   PasskeyVerificationService
 } from '../../../../src/modules/auth/application/index.js';
-import {createMockAuthUser} from "../../../fixtures/users.fixture.js";
+import { createMockAuthUser } from '../../../fixtures/users.fixture.js';
 
 describe('StartPasskeySignupUseCase', () => {
   const users: AuthUserProvider = {
@@ -65,11 +65,11 @@ describe('StartPasskeySignupUseCase', () => {
   it('throws AppError 409 if email is already registered', async () => {
     vi.mocked(users.findByEmail).mockResolvedValueOnce(
       createMockAuthUser({
-                           id: 'existing-id',
-                           email: 'alice@example.com',
-                           name: 'Alice',
-                           emailVerified: true
-                         })
+        id: 'existing-id',
+        email: 'alice@example.com',
+        name: 'Alice',
+        emailVerified: true
+      })
     );
 
     await expect(

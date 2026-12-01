@@ -1,7 +1,13 @@
 import type { DataSource } from 'typeorm';
 import type { RequestHandler } from 'express';
 import type { AuditLogger } from './application/index.js';
-import type { AccessService, UserBlockProvider, UserProvider, UserRole } from '../users/index.js';
+import type {
+  AccessService,
+  AuthUserProvider,
+  UserBlockProvider,
+  UserProvider,
+  UserRole
+} from '../users/index.js';
 import type { NotificationPublisher } from '../notifications/index.js';
 import { ChangeUserBirthDateUseCase } from './application/index.js';
 import { AuditLogEntity, AuditLoggerAdapter } from './infrastructure/index.js';
@@ -22,6 +28,7 @@ import {
 interface CreateModerationModuleDependencies {
   dataSource: DataSource;
   users: UserProvider;
+  authUsers: AuthUserProvider;
   access: AccessService;
   blocks: UserBlockProvider;
   notifications: NotificationPublisher;
@@ -32,6 +39,7 @@ interface CreateModerationModuleDependencies {
 export function createModerationModule({
   dataSource,
   users,
+  authUsers,
   access,
   blocks,
   notifications,
@@ -45,6 +53,7 @@ export function createModerationModule({
     unitOfWork,
     audit,
     access,
+    authUsers,
     blocks,
     notifications,
     () => new Date()

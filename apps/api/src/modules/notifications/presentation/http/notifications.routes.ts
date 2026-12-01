@@ -22,7 +22,10 @@ export function createNotificationsRouter(requireAuth: RequestHandler, store: No
   router.get('/', validate({ query: pageSchema }), async (req, res) => {
     if (!req.user) throw new AppError('Authentication required', 401);
     const { limit, cursor } = req.query as unknown as z.infer<typeof pageSchema>;
-    const rows = await store.list(req.user.id, limit + 1, cursor);
+    const [rows, unreadCount] = await Promise.all([
+      store.list(req.user.id, limit + 1, cursor),
+      store.countUnread(req.user.id)
+    ]);
     const page = rows.slice(0, limit);
     const nextCursor = rows.length > limit ? (page.at(-1)?.id ?? null) : null;
     res.json({
@@ -36,6 +39,7 @@ export function createNotificationsRouter(requireAuth: RequestHandler, store: No
         isRead,
         createdAt
       })),
+      unreadCount,
       pagination: { nextCursor, hasMore: nextCursor !== null }
     });
   });
