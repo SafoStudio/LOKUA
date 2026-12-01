@@ -39,6 +39,22 @@ describe('Auth Change Password API', () => {
             );
         });
 
+        it('limits password change attempts per authenticated user', async () => {
+            const { app, mocks } = authenticatedApp();
+            vi.mocked(mocks.changePassword.execute)
+                .mockRejectedValue(new AppError('Current password is incorrect', 401));
+            const change = () => request(app)
+                .post('/api/v1/auth/change-password')
+                .set('Authorization', 'Bearer valid-token')
+                .send({ currentPassword: 'WrongPassword', newPassword: 'NewPassword123' });
+
+            for (let attempt = 0; attempt < 8; attempt++) {
+                await change().expect(401);
+            }
+            await change().expect(429).expect('Retry-After', /^[1-9]\d*$/);
+            expect(mocks.changePassword.execute).toHaveBeenCalledTimes(8);
+        });
+
         it('returns 401 when not authenticated', async () => {
             const { app } = createTestApp();
 

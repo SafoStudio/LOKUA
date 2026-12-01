@@ -6,6 +6,21 @@ import { getSetCookies } from '../helpers/get-set-cookies.js';
 import { createMockAuthUser } from '../fixtures/users.fixture.js';
 
 describe('Auth Password API', () => {
+  it('limits password sign-in by normalized email independently of the IP budget', async () => {
+    const { app, mocks } = createTestApp();
+    vi.mocked(mocks.login.execute).mockRejectedValue(new AppError('Invalid credentials', 401));
+    const api = request(app);
+    const signIn = (email: string) =>
+      api.post('/api/v1/auth/login').send({ email, password: 'Password123' });
+
+    for (let attempt = 0; attempt < 10; attempt++) {
+      await signIn(attempt % 2 === 0 ? 'User@example.com' : 'user@EXAMPLE.com').expect(401);
+    }
+    await signIn('user@example.com').expect(429).expect('Retry-After', /^[1-9]\d*$/);
+    await signIn('other@example.com').expect(401);
+    expect(mocks.login.execute).toHaveBeenCalledTimes(11);
+  });
+
   it('shares limits across sign-in and signup routes while keeping their budgets separate', async () => {
     const { app } = createTestApp();
     const api = request(app);
@@ -50,7 +65,6 @@ describe('Auth Password API', () => {
 
       const res = await request(app).post('/api/v1/auth/register').send({
         email: 'test@example.com',
-        name: 'Test User',
         password: 'Password123!',
         termsAccepted: true
       });

@@ -1,4 +1,5 @@
 import type { DataSource } from 'typeorm';
+import type { TransactionContext } from '../../common/index.js';
 import type { AuthUserProvider, AccessService, UserProfileProvider } from '../users/index.js';
 import {
   RegisterWithPasswordUseCase,
@@ -136,7 +137,18 @@ export function createAuthModule({
     emailService
   );
 
-  const verifyEmail = new VerifyEmailUseCase(emailVerificationTokens, users, securityEvents);
+  const verifyEmail: Pick<VerifyEmailUseCase, 'execute'> = {
+    execute: (token, context) =>
+      dataSource.transaction((manager) =>
+        new VerifyEmailUseCase(
+          new EmailVerificationTokenRepositoryAdapter(
+            manager.getRepository(EmailVerificationTokenEntity)
+          ),
+          users,
+          new SecurityEventRepositoryAdapter(manager.getRepository(SecurityEventEntity))
+        ).execute(token, context, manager as unknown as TransactionContext)
+      )
+  };
 
   const register = new RegisterWithPasswordUseCase(
     users,

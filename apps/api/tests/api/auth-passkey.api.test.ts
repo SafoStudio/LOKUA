@@ -15,8 +15,7 @@ describe('Passkey API Endpoints', () => {
       });
 
       const res = await request(app).post('/api/v1/auth/passkey/signup/options').send({
-        email: 'dave@example.com',
-        name: 'Dave'
+        email: 'dave@example.com'
       });
 
       expect(res.status).toBe(200);
@@ -24,8 +23,7 @@ describe('Passkey API Endpoints', () => {
         options: { challenge: 'signup-challenge-xyz', rp: { name: 'LOKUA' } }
       });
       expect(mocks.startPasskeySignup.execute).toHaveBeenCalledWith({
-        email: 'dave@example.com',
-        name: 'Dave'
+        email: 'dave@example.com'
       });
     });
 

@@ -1,5 +1,7 @@
+import { ChangeUserBirthDateUseCase } from '../../src/modules/moderation/application/use-cases/change-user-birth-date.use-case.js';
+import { TypeOrmUnitOfWork } from '../../src/common/index.js';
 import { createUsersModule } from '../../src/modules/users/index.js';
-import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
 import type { DataSource } from 'typeorm';
 import { createTestDataSource, clearAllTables, TEST_DATABASE_URL } from './helpers/test-db.js';
 import { UserEntity, UserRepositoryAdapter } from '../../src/modules/users/infrastructure/index.js';
@@ -16,6 +18,7 @@ import {
   PasskeyChallengeRepositoryAdapter,
   RefreshSessionEntity,
   RefreshSessionRepositoryAdapter,
+  SecurityEventRepositoryAdapter,
   TypeOrmRegistrationTransaction,
   TypeOrmGoogleLoginTransaction,
   TypeOrmPasskeySignupTransaction,
@@ -115,9 +118,95 @@ describe('Database & Transactions Integration Tests', () => {
         tokenHash: createHash('sha256').update(verification).digest('hex'),
         expiresAt: new Date(Date.now() + 60_000)
       });
-      await api.get('/api/v1/auth/verify-email').query({ token: verification }).expect(200);
+      const verify = () => api.get('/api/v1/auth/verify-email').query({ token: verification });
+      const audit = vi.spyOn(SecurityEventRepositoryAdapter.prototype, 'record')
+        .mockRejectedValueOnce(new Error('Simulated audit write failure'));
+      try {
+        await verify().expect(500);
+      } finally {
+        audit.mockRestore();
+      }
+      expect((await users.authUsers.findById(user.id))?.emailVerified).toBe(false);
+      await verify().expect(200);
       await post('complete').expect(200);
-      expect((await users.authUsers.findById(user.id))?.onboardingCompleted).toBe(true);
+      const completed = await users.authUsers.findById(user.id);
+      expect(completed?.onboardingCompleted).toBe(true);
+      expect(completed && users.access.canJoinEvent(completed, 'ALL')).toBe(true);
+
+      const changeBirthDate = new ChangeUserBirthDateUseCase(
+        new TypeOrmUnitOfWork(dataSource), users.users, { async log() {} }
+      );
+      await changeBirthDate.execute({
+        actorId: user.id,
+        targetUserId: user.id,
+        birthDate: new Date(),
+        reason: 'Corrected birth date',
+        ip: null
+      });
+      const corrected = await users.authUsers.findById(user.id);
+      expect(corrected && users.access.canJoinEvent(corrected, 'ALL')).toBe(false);
+    });
+
+    it('uses the birth date set by moderation before the first onboarding step', async (ctx) => {
+      if (!dbAvailable) ctx.skip();
+
+      const users = createUsersModule({ dataSource });
+      const { cities, interests } = createDictionariesModule({ dataSource });
+      const user = await users.authUsers.create({ email: 'birth-date@example.com', name: 'Example' });
+      const changeBirthDate = new ChangeUserBirthDateUseCase(
+        new TypeOrmUnitOfWork(dataSource), users.users, { async log() {} }
+      );
+      await changeBirthDate.execute({
+        actorId: user.id,
+        targetUserId: user.id,
+        birthDate: new Date('1995-06-15'),
+        reason: 'Corrected birth date',
+        ip: null
+      });
+
+      const auth = createAuthModule({
+        dataSource, users: users.authUsers, access: users.access, profiles: users.profiles
+      });
+      const onboarding = createOnboardingModule({
+        dataSource, onboardingUsers: users.onboarding, cities, interests,
+        audit: { async log() {} }, requireAuth: auth.requireAuth,
+        images: { assertOwnedUrl() {} }
+      });
+      const api = request(createApiApp({
+        authRouter: auth.router, onboardingRouter: onboarding.router, eventsRouter: express.Router()
+      }));
+      const token = await new JwtTokenService().signAccessToken({ userId: user.id });
+      const postBirthDate = () => api.post('/api/v1/onboarding/date-of-birth')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ birthDate: '1996-07-16' });
+      const result = await postBirthDate().expect(200);
+      expect(result.body.data).toMatchObject({
+        dateOfBirth: '1995-06-15',
+        currentStep: 'PROFILE'
+      });
+      expect((await users.authUsers.findById(user.id))?.birthDate).toEqual(new Date('1995-06-15'));
+      await postBirthDate().expect(409);
+    });
+
+    it('allows only one concurrent write for the same previous password hash', async (ctx) => {
+      if (!dbAvailable) ctx.skip();
+
+      const users = createUsersModule({ dataSource });
+      const user = await users.authUsers.create({ email: 'change@example.com', name: 'Change' });
+      const credentials = new PasswordCredentialRepositoryAdapter(
+        dataSource.getRepository(PasswordCredentialEntity)
+      );
+      await credentials.create({ userId: user.id, passwordHash: 'old-hash' });
+
+      const hashes = ['new-hash-1', 'new-hash-2'];
+      const results = await Promise.all(
+        hashes.map((hash) => credentials.replacePasswordHash(user.id, 'old-hash', hash))
+      );
+
+      expect(results.filter(Boolean)).toHaveLength(1);
+      expect(await credentials.findByUserId(user.id)).toMatchObject({
+        passwordHash: hashes[results.indexOf(true)]
+      });
     });
 
     it('keeps the reset token on failed password update and invalidates access on success', async (ctx) => {
@@ -144,6 +233,19 @@ describe('Database & Transactions Integration Tests', () => {
 
       await reset('я'.repeat(40)).expect(400);
       expect(await tokens.findOneBy({ tokenHash })).not.toBeNull();
+
+      const securityEvents = vi.spyOn(SecurityEventRepositoryAdapter.prototype, 'record')
+        .mockRejectedValueOnce(new Error('Simulated audit write failure'));
+      try {
+        await reset('New Password 123').expect(500);
+      } finally {
+        securityEvents.mockRestore();
+      }
+      expect(await tokens.findOneBy({ tokenHash })).not.toBeNull();
+      expect(await dataSource.getRepository(PasswordCredentialEntity).findOneBy({ userId: user.id }))
+        .toMatchObject({ passwordHash: 'old-hash' });
+      await api.get('/api/v1/auth/me').set('Authorization', `Bearer ${accessToken}`).expect(200);
+
       await reset('New Password 123').expect(200);
       expect(await tokens.findOneBy({ tokenHash })).toBeNull();
       await api.get('/api/v1/auth/me').set('Authorization', `Bearer ${accessToken}`).expect(401);

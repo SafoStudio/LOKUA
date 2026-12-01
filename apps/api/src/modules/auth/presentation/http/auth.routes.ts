@@ -38,6 +38,9 @@ export function createAuthRouter(
   const router = Router();
   const signupLimit = rateLimit('signup', 10, 60 * 60_000);
   const loginLimit = rateLimit('login', 20, 15 * 60_000);
+  const loginEmailLimit = rateLimit('login-email', 10, 15 * 60_000, (req) =>
+    (req.body.email as string).trim().toLowerCase()
+  );
   const mailWindowMs = 15 * 60_000;
   const resetIpLimit = rateLimit('reset-ip', 10, mailWindowMs);
   const resetEmailLimit = rateLimit('reset-email', 3, mailWindowMs, (req) =>
@@ -53,7 +56,13 @@ export function createAuthRouter(
     controller.registerWithPassword
   );
 
-  router.post('/login', loginLimit, validate({ body: loginSchema }), controller.loginWithPassword);
+  router.post(
+    '/login',
+    loginLimit,
+    validate({ body: loginSchema }),
+    loginEmailLimit,
+    controller.loginWithPassword
+  );
 
   router.post('/refresh', middleware.requireRefreshToken, controller.refreshTokens);
 
@@ -90,6 +99,7 @@ export function createAuthRouter(
   router.post(
     '/change-password',
     middleware.requireAuth,
+    rateLimit('change-password', 8, mailWindowMs, (req) => req.user?.id ?? 'unknown'),
     validate({ body: changePasswordSchema }),
     controller.changePassword
   );

@@ -1,17 +1,15 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ChangePasswordUseCase } from '../../../../src/modules/auth/application/index.js';
 import type {
-    PasswordCredentialRepository,
     PasswordHasher,
     RefreshSessionRepository,
     SecurityEventRepository
 } from '../../../../src/modules/auth/application/index.js';
 
 describe('ChangePasswordUseCase', () => {
-    const passwordCredentials: PasswordCredentialRepository = {
+    const passwordCredentials = {
         findByUserId: vi.fn(),
-        create: vi.fn(),
-        updatePasswordHash: vi.fn()
+        replacePasswordHash: vi.fn().mockResolvedValue(true)
     };
 
     const passwordHasher: PasswordHasher = {
@@ -52,7 +50,6 @@ describe('ChangePasswordUseCase', () => {
             passwordHash: 'old-hash'
         });
         vi.mocked(passwordHasher.compare).mockResolvedValueOnce(true);
-        vi.mocked(passwordHasher.compare).mockResolvedValueOnce(false);
         vi.mocked(passwordHasher.hash).mockResolvedValueOnce('new-hash');
 
         await useCase.execute(
@@ -64,9 +61,8 @@ describe('ChangePasswordUseCase', () => {
             context
         );
 
-        expect(passwordHasher.compare).toHaveBeenNthCalledWith(1, 'OldPassword123', 'old-hash');
-        expect(passwordHasher.compare).toHaveBeenNthCalledWith(2, 'NewPassword123', 'old-hash');
-        expect(passwordCredentials.updatePasswordHash).toHaveBeenCalledWith('user-1', 'new-hash');
+        expect(passwordHasher.compare).toHaveBeenCalledExactlyOnceWith('OldPassword123', 'old-hash');
+        expect(passwordCredentials.replacePasswordHash).toHaveBeenCalledWith('user-1', 'old-hash', 'new-hash');
         expect(refreshSessions.revokeAllByUserId).toHaveBeenCalledWith('user-1');
         expect(securityEvents.record).toHaveBeenCalledWith(
             expect.objectContaining({
@@ -74,6 +70,24 @@ describe('ChangePasswordUseCase', () => {
                 eventType: 'PASSWORD_CHANGED'
             })
         );
+    });
+
+    it('returns a conflict without revoking sessions when the previous hash is stale', async () => {
+        vi.mocked(passwordCredentials.findByUserId).mockResolvedValueOnce({
+            userId: 'user-1',
+            passwordHash: 'old-hash'
+        });
+        vi.mocked(passwordHasher.compare).mockResolvedValueOnce(true);
+        vi.mocked(passwordHasher.hash).mockResolvedValueOnce('new-hash');
+        passwordCredentials.replacePasswordHash.mockResolvedValueOnce(false);
+
+        await expect(useCase.execute({
+            userId: 'user-1',
+            currentPassword: 'OldPassword123',
+            newPassword: 'NewPassword123'
+        }, context)).rejects.toMatchObject({ statusCode: 409 });
+        expect(refreshSessions.revokeAllByUserId).not.toHaveBeenCalled();
+        expect(securityEvents.record).not.toHaveBeenCalled();
     });
 
     it('throws AppError 400 when account has no password credential', async () => {
@@ -93,7 +107,7 @@ describe('ChangePasswordUseCase', () => {
             message: 'Password is not set for this account'
         });
 
-        expect(passwordCredentials.updatePasswordHash).not.toHaveBeenCalled();
+        expect(passwordCredentials.replacePasswordHash).not.toHaveBeenCalled();
         expect(refreshSessions.revokeAllByUserId).not.toHaveBeenCalled();
     });
 
@@ -118,7 +132,7 @@ describe('ChangePasswordUseCase', () => {
             message: 'Current password is incorrect'
         });
 
-        expect(passwordCredentials.updatePasswordHash).not.toHaveBeenCalled();
+        expect(passwordCredentials.replacePasswordHash).not.toHaveBeenCalled();
         expect(refreshSessions.revokeAllByUserId).not.toHaveBeenCalled();
     });
 
@@ -127,7 +141,6 @@ describe('ChangePasswordUseCase', () => {
             userId: 'user-1',
             passwordHash: 'old-hash'
         });
-        vi.mocked(passwordHasher.compare).mockResolvedValueOnce(true);
         vi.mocked(passwordHasher.compare).mockResolvedValueOnce(true);
 
         await expect(
@@ -144,7 +157,7 @@ describe('ChangePasswordUseCase', () => {
             message: 'New password must differ from current'
         });
 
-        expect(passwordCredentials.updatePasswordHash).not.toHaveBeenCalled();
+        expect(passwordCredentials.replacePasswordHash).not.toHaveBeenCalled();
         expect(refreshSessions.revokeAllByUserId).not.toHaveBeenCalled();
     });
 
@@ -170,6 +183,6 @@ describe('ChangePasswordUseCase', () => {
             message: 'Password must not exceed 72 bytes'
         });
 
-        expect(passwordCredentials.updatePasswordHash).not.toHaveBeenCalled();
+        expect(passwordCredentials.replacePasswordHash).not.toHaveBeenCalled();
     });
 });

@@ -16,5 +16,5 @@ export interface AuthUserProvider {
     },
     tx?: TransactionContext
   ): Promise<AuthUser>;
-  markEmailVerified(id: string): Promise<void>;
+  markEmailVerified(id: string, tx?: TransactionContext): Promise<void>;
 }

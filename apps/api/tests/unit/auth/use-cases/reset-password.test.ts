@@ -108,15 +108,6 @@ describe('ResetPasswordUseCase', () => {
 
     it('throws AppError 400 when new password exceeds 72 bytes', async () => {
         const rawToken = 'a'.repeat(64);
-        const expectedHash = createHash('sha256').update(rawToken).digest('hex');
-
-        vi.mocked(tokens.consumeByHash).mockResolvedValueOnce({
-            id: 'tok-1',
-            userId: 'user-1',
-            tokenHash: expectedHash,
-            expiresAt: new Date(Date.now() + 60_000),
-            createdAt: new Date()
-        });
 
         await expect(
             useCase.execute({ token: rawToken, password: 'a'.repeat(73) }, context)
@@ -125,6 +116,7 @@ describe('ResetPasswordUseCase', () => {
             message: 'Password must not exceed 72 bytes'
         });
 
+        expect(tokens.consumeByHash).not.toHaveBeenCalled();
         expect(passwordCredentials.updatePasswordHash).not.toHaveBeenCalled();
         expect(refreshSessions.revokeAllByUserId).not.toHaveBeenCalled();
     });
