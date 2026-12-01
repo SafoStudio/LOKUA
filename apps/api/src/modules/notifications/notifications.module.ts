@@ -29,7 +29,7 @@ export function createNotificationsModule({
     publisher,
     router: createNotificationsRouter(requireAuth, store),
     startDeliveryWorker: () =>
-      startBatchWorker(() => store.processDelivery(), 15_000, 'Notification delivery failed')
+      startBatchWorker(() => store.processDeliveryBatch(), 15_000, 'Notification delivery failed')
   };
 }
 

@@ -5,6 +5,7 @@ import { notificationCopy } from '../notification-copy.js';
 import type { NotificationInput, NotificationPublisher } from '../notification-publisher.js';
 import type { NotificationReader } from '../application/index.js';
 import { NotificationEntity } from './persistence/entities/notification.entity.js';
+import { safeError } from '../../../common/safe-error.js';
 
 export type NotificationEmailSender = (email: {
   to: string;
@@ -25,6 +26,14 @@ interface DeliveryRow {
   deletionRequestedAt: Date | null;
 }
 
+const maxDeliveryAttempts = 8;
+const deliveryBatchSize = 5;
+
+function getDeliveryErrorCode(error: unknown): string {
+  const safe = safeError(error);
+  return safe.code ?? safe.type;
+}
+
 function visibleTarget(table: 'notification' | 'notifications'): string {
   return `(${table}.target_type <> 'EVENT' OR EXISTS (
     SELECT 1 FROM events event
@@ -40,7 +49,8 @@ export class NotificationStore implements NotificationPublisher, NotificationRea
   constructor(
     private readonly dataSource: DataSource,
     private readonly sendEmail: NotificationEmailSender,
-    private readonly accountRecoveryLink?: AccountRecoveryLink
+    private readonly accountRecoveryLink?: AccountRecoveryLink,
+    private readonly clock: () => Date = () => new Date()
   ) {
     this.repository = dataSource.getRepository(NotificationEntity);
   }
@@ -135,13 +145,26 @@ export class NotificationStore implements NotificationPublisher, NotificationRea
   }
 
   async processDelivery(): Promise<boolean> {
-    const row = await this.claimDelivery();
+    const [row] = await this.claimDeliveries(1);
     if (!row) return false;
+    await this.deliver(row);
+    return true;
+  }
 
+  async processDeliveryBatch(): Promise<boolean> {
+    const rows = await this.claimDeliveries(deliveryBatchSize);
+    if (rows.length === 0) return false;
+    await Promise.all(rows.map((row) => this.deliver(row)));
+    return true;
+  }
+
+  private async deliver(row: DeliveryRow): Promise<void> {
     const recoveryRequestedAt =
       row.type === 'ACCOUNT_DELETION_REQUESTED' ? row.deletionRequestedAt : null;
     const canSend = row.type === 'ACCOUNT_STATUS_CHANGED' ? row.statusEmailAllowed : row.allowed;
     let nextAttempt: Date | null = null;
+    let failedAt: Date | null = null;
+    let lastErrorCode: string | null = null;
     if (
       recoveryRequestedAt ||
       (row.type !== 'ACCOUNT_DELETION_REQUESTED' && notificationCopy[row.type].email && canSend)
@@ -154,23 +177,35 @@ export class NotificationStore implements NotificationPublisher, NotificationRea
           message = `${message}\nВідновити акаунт: ${link}`;
         }
         await this.sendEmail({ to: row.email, title: row.title, message });
-      } catch {
-        const delay = Math.min(60 * 2 ** row.attempts, 3600);
-        nextAttempt = new Date(Date.now() + delay * 1000);
-        logger.warn({ notificationId: row.id }, 'Notification email delivery failed');
+      } catch (error) {
+        const attempt = row.attempts;
+        const delay = Math.min(60 * 2 ** (attempt - 1), 3600);
+        lastErrorCode = getDeliveryErrorCode(error);
+        if (attempt >= maxDeliveryAttempts) {
+          failedAt = this.clock();
+          logger.warn(
+            { notificationId: row.id, attempt, errorCode: lastErrorCode },
+            'Notification email retries exhausted'
+          );
+        } else {
+          nextAttempt = new Date(this.clock().getTime() + delay * 1000);
+          logger.warn(
+            { notificationId: row.id, attempt, errorCode: lastErrorCode },
+            'Notification email retry scheduled'
+          );
+        }
       }
     }
 
     await this.repository.update(
-      { id: row.id, emailAttempts: row.attempts + 1 },
-      { emailDueAt: nextAttempt }
+      { id: row.id, emailAttempts: row.attempts },
+      { emailDueAt: nextAttempt, emailFailedAt: failedAt, emailLastErrorCode: lastErrorCode }
     );
-    return true;
   }
 
-  private claimDelivery(): Promise<DeliveryRow | undefined> {
+  private claimDeliveries(limit: number): Promise<DeliveryRow[]> {
     return this.dataSource.transaction(async (manager) => {
-      const [row] = await manager.query<DeliveryRow[]>(
+      const rows = await manager.query<DeliveryRow[]>(
         `SELECT notification.id, notification.type, notification.title, notification.message,
                 recipient.id AS "recipientId", recipient.email,
                 recipient.email_verified
@@ -202,18 +237,22 @@ export class NotificationStore implements NotificationPublisher, NotificationRea
                    AS allowed, notification.email_attempts AS attempts
          FROM notifications notification
          JOIN users recipient ON recipient.id = notification.recipient_id
-         WHERE notification.email_due_at <= now()
+          WHERE notification.email_due_at <= now()
+            AND notification.email_failed_at IS NULL
          ORDER BY notification.email_due_at, notification.id
-         LIMIT 1 FOR UPDATE OF notification SKIP LOCKED`
+          LIMIT $1 FOR UPDATE OF notification SKIP LOCKED`,
+        [limit]
       );
-      if (!row) return undefined;
+      if (rows.length === 0) return rows;
 
-      // A stopped worker leaves this delivery available again after the lease expires.
-      await manager.getRepository(NotificationEntity).update(row.id, {
-        emailDueAt: () => "now() + interval '5 minutes'",
-        emailAttempts: row.attempts + 1
-      });
-      return row;
+      // A stopped worker leaves these deliveries available again after the lease expires.
+      await manager.query(
+        `UPDATE notifications
+         SET email_due_at = now() + interval '5 minutes', email_attempts = email_attempts + 1
+         WHERE id = ANY($1::uuid[])`,
+        [rows.map(({ id }) => id)]
+      );
+      return rows.map((row) => ({ ...row, attempts: row.attempts + 1 }));
     });
   }
 }
