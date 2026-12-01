@@ -50,6 +50,10 @@
         description: Image exceeds the byte limit
       '415':
         description: Unsupported, animated, invalid or oversized-in-pixels image
+      '429':
+        description: User upload limit exceeded (10 uploads per minute). Retry-After contains seconds.
+      '503':
+        description: Both process image-processing slots are busy. Retry-After contains seconds.
 
 /api/v1/media/images/{token}:
   get:

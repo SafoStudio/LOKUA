@@ -13,6 +13,7 @@ import type { OnboardingStep } from '../../../domain/index.js';
 import { dateTransformer } from '../../../../../common/index.js';
 
 @Entity({ name: 'onboarding_states' })
+@Index('idx_onboarding_image_key', { synchronize: false })
 @Unique('uq_onboarding_states_user_id', ['userId'])
 export class OnboardingStateEntity {
   @PrimaryGeneratedColumn('uuid')

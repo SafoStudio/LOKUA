@@ -1,5 +1,6 @@
 import { env } from '../../config/env.js';
 import type { RequestHandler } from 'express';
+import type { RequestRateLimitFactory } from '../../middlewares/request-rate-limit.js';
 import {
   UploadFileUseCase,
   DeleteFileUseCase,
@@ -11,6 +12,9 @@ import { S3StorageService } from './infrastructure/index.js';
 import { ImageMediaService, maxImageUploadBytes } from './application/image-media.service.js';
 import { processImage } from './infrastructure/process-image.js';
 import { createImageMediaRouter } from './presentation/http/image-media.routes.js';
+import type { DataSource } from 'typeorm';
+import { ImageCleanupStore } from './infrastructure/image-cleanup.store.js';
+import { startBatchWorker } from '../../common/start-batch-worker.js';
 
 export function createStorageModule() {
   const storage = new S3StorageService({
@@ -44,11 +48,16 @@ export function createStorageModule() {
   };
 
   return {
+    startImageCleanupWorker(dataSource: DataSource) {
+      const cleanup = new ImageCleanupStore(dataSource, storage, env.STORAGE_IMAGE_CLEANUP_DRY_RUN);
+      return startBatchWorker(() => cleanup.processBatch(), 60_000, 'Image cleanup failed');
+    },
     storage: facade,
     deleteAccountImages: storage.deleteAccountImages.bind(storage),
     createImageMedia(
       requireAuth: RequestHandler,
-      isAttachedProfilePhoto: (ownerId: string, url: string) => Promise<boolean>
+      isAttachedProfilePhoto: (ownerId: string, url: string) => Promise<boolean>,
+      rateLimit?: RequestRateLimitFactory
     ) {
       const limit = Math.min(maxImageUploadBytes, env.STORAGE_MAX_UPLOAD_BYTES);
       const images = new ImageMediaService(
@@ -59,7 +68,7 @@ export function createStorageModule() {
         isAttachedProfilePhoto,
         limit
       );
-      return { images, router: createImageMediaRouter(requireAuth, images, limit) };
+      return { images, router: createImageMediaRouter(requireAuth, images, limit, rateLimit) };
     }
   };
 }

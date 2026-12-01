@@ -57,6 +57,10 @@ export const envSchema = z
     STORAGE_ACCESS_KEY_ID: z.string().min(1),
     STORAGE_SECRET_ACCESS_KEY: z.string().min(1),
     STORAGE_IMAGE_SIGNING_SECRET: z.string().min(32).optional(),
+    STORAGE_IMAGE_CLEANUP_DRY_RUN: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((value) => value === 'true'),
 
     STORAGE_FORCE_PATH_STYLE: z
       .enum(['true', 'false'])
