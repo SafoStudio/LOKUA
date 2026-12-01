@@ -55,7 +55,6 @@ export function createEventReviewController(reviews: EventReviewsUseCase) {
           name: profile.name,
           age,
           avatarUrl: profile.avatarUrl,
-          photoUrls: profile.photoUrls ?? (profile.avatarUrl ? [profile.avatarUrl] : []),
           ...rating,
           reviews: toReviewPageView(page),
           history: historyView(history)

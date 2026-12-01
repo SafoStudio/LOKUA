@@ -32,7 +32,6 @@ export interface ModerationStorePort {
     hidden: boolean,
     tx: TransactionContext
   ): Promise<boolean | undefined>;
-  lockReporter(id: string, tx: TransactionContext): Promise<void>;
   countRecent(reporterId: string, since: Date, tx: TransactionContext): Promise<number>;
   hasOpenReport(
     reporterId: string,

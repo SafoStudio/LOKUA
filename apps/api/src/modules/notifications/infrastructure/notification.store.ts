@@ -25,6 +25,13 @@ interface DeliveryRow {
   deletionRequestedAt: Date | null;
 }
 
+function visibleTarget(table: 'notification' | 'notifications'): string {
+  return `(${table}.target_type <> 'EVENT' OR EXISTS (
+    SELECT 1 FROM events event
+    WHERE event.id = ${table}.target_id AND NOT event.is_hidden_by_admin
+  ))`;
+}
+
 export type AccountRecoveryLink = (userId: string, requestedAt: Date) => Promise<string>;
 
 export class NotificationStore implements NotificationPublisher, NotificationReader {
@@ -77,6 +84,7 @@ export class NotificationStore implements NotificationPublisher, NotificationRea
     const builder = this.repository
       .createQueryBuilder('notification')
       .where('notification.recipient_id = :userId', { userId })
+      .andWhere(visibleTarget('notification'))
       .orderBy('notification.createdAt', 'DESC')
       .addOrderBy('notification.id', 'DESC')
       .limit(limit);
@@ -90,6 +98,14 @@ export class NotificationStore implements NotificationPublisher, NotificationRea
       );
     }
     return builder.getMany();
+  }
+
+  countUnread(userId: string): Promise<number> {
+    return this.repository
+      .createQueryBuilder('notification')
+      .where('notification.recipient_id = :userId AND NOT notification.is_read', { userId })
+      .andWhere(visibleTarget('notification'))
+      .getCount();
   }
 
   async getPreferences(userId: string): Promise<{ emailEnabled: boolean } | undefined> {
@@ -108,7 +124,13 @@ export class NotificationStore implements NotificationPublisher, NotificationRea
   }
 
   async markRead(userId: string, id: string): Promise<boolean> {
-    const result = await this.repository.update({ id, recipientId: userId }, { isRead: true });
+    const result = await this.repository
+      .createQueryBuilder()
+      .update()
+      .set({ isRead: true })
+      .where('id = :id AND recipient_id = :userId', { id, userId })
+      .andWhere(visibleTarget('notifications'))
+      .execute();
     return Boolean(result.affected);
   }
 
@@ -120,7 +142,10 @@ export class NotificationStore implements NotificationPublisher, NotificationRea
       row.type === 'ACCOUNT_DELETION_REQUESTED' ? row.deletionRequestedAt : null;
     const canSend = row.type === 'ACCOUNT_STATUS_CHANGED' ? row.statusEmailAllowed : row.allowed;
     let nextAttempt: Date | null = null;
-    if (recoveryRequestedAt || (row.type !== 'ACCOUNT_DELETION_REQUESTED' && canSend)) {
+    if (
+      recoveryRequestedAt ||
+      (row.type !== 'ACCOUNT_DELETION_REQUESTED' && notificationCopy[row.type].email && canSend)
+    ) {
       try {
         let message = row.message;
         if (recoveryRequestedAt) {
@@ -160,13 +185,13 @@ export class NotificationStore implements NotificationPublisher, NotificationRea
                 END AS "deletionRequestedAt",
                 recipient.email_notifications_enabled AND recipient.email_verified
                    AND recipient.status = 'ACTIVE'
+                   AND ${visibleTarget('notification')}
                    AND (
                      notification.type <> 'EVENT_REMINDER_24H' OR EXISTS (
                        SELECT 1 FROM events event
                        JOIN event_participations participation ON participation.event_id = event.id
                        WHERE event.id = notification.target_id
                          AND event.status IN ('PUBLISHED', 'FULL')
-                         AND NOT event.is_hidden_by_admin
                          AND event.first_starts_at > now()
                          AND participation.user_id = recipient.id AND participation.status = 'APPROVED'
                          AND notification.deduplication_key = concat(
@@ -174,16 +199,7 @@ export class NotificationStore implements NotificationPublisher, NotificationRea
                          )
                      )
                    )
-                   AND (
-                     notification.type <> 'REVIEW_REMINDER' OR EXISTS (
-                       SELECT 1 FROM events event
-                       JOIN event_participations participation ON participation.event_id = event.id
-                       WHERE event.id = notification.target_id AND event.status = 'COMPLETED'
-                         AND NOT event.is_hidden_by_admin
-                         AND event.first_ends_at > now() - interval '7 days'
-                         AND participation.user_id = recipient.id AND participation.status = 'APPROVED'
-                     )
-                   ) AS allowed, notification.email_attempts AS attempts
+                   AS allowed, notification.email_attempts AS attempts
          FROM notifications notification
          JOIN users recipient ON recipient.id = notification.recipient_id
          WHERE notification.email_due_at <= now()

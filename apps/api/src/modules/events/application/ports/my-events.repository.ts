@@ -22,6 +22,7 @@ export interface MyEventsRepository {
       now: Date;
       blockedOrganizerIds: string[];
       ageRestrictions: AgeRestriction[];
+      includeHidden: boolean;
     }
   ): Promise<{ items: MyEventItem[]; nextCursor: string | null }>;
 }

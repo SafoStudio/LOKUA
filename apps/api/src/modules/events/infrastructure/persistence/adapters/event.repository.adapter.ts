@@ -58,7 +58,9 @@ const myEventViews = {
   PAST: {
     filter: `(event.status IN ('COMPLETED', 'CANCELLED')
       OR (event.status IN ('PUBLISHED', 'FULL') AND event.first_ends_at <= :now))
-      AND (event.organizer_id = :userId OR participation.status = 'APPROVED')`,
+      AND (event.organizer_id = :userId OR participation.status IN (
+        'APPROVED', 'CANCELLED_BY_USER', 'REMOVED_BY_ORGANIZER'
+      ))`,
     sort: 'COALESCE(event.first_ends_at, event.updated_at)',
     direction: 'DESC'
   }
@@ -122,14 +124,6 @@ export class EventRepositoryAdapter
       'events-organizer',
       id
     ]);
-  }
-
-  async isOrganizerActive(id: string): Promise<boolean> {
-    const [user] = await this.repository.query<{ status: string }[]>(
-      'SELECT status FROM users WHERE id = $1',
-      [id]
-    );
-    return user?.status === 'ACTIVE';
   }
 
   async lockUpcoming(organizerId: string, now: Date): Promise<Event[]> {
@@ -381,7 +375,7 @@ export class EventRepositoryAdapter
   }
 
   async findMyEvents(query: Parameters<MyEventsRepository['findMyEvents']>[0]) {
-    const { tab, userId, now, ageRestrictions, blockedOrganizerIds, limit } = query;
+    const { tab, userId, now, ageRestrictions, blockedOrganizerIds, includeHidden, limit } = query;
     const { filter, sort, direction } = myEventViews[tab];
     const builder = this.repository
       .createQueryBuilder('event')
@@ -401,8 +395,9 @@ export class EventRepositoryAdapter
       .addOrderBy('event.id', direction)
       .limit(limit + 1);
 
+    if (!includeHidden) builder.andWhere('event.is_hidden_by_admin = false');
     if (tab !== 'ORGANIZING' && tab !== 'DRAFTS') {
-      const conditions = ['event.is_hidden_by_admin = false'];
+      const conditions: string[] = [];
       if (ageRestrictions.length) {
         conditions.push('event.age_restriction IN (:...ageRestrictions)');
       } else {

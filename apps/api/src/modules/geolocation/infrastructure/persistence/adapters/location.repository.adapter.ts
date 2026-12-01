@@ -13,11 +13,11 @@ import { DistrictEntity } from '../entities/district.entity.js';
 // Both the current event location and its stored snapshot are private references.
 const discoverableLocation = `NOT loc.is_private AND NOT EXISTS (
   SELECT 1 FROM events event
-  WHERE event.primary_location_id = loc.id AND event.hide_exact_address
+  WHERE event.primary_location_id = loc.id AND event.format = 'OFFLINE'
 ) AND NOT EXISTS (
   SELECT 1 FROM event_location_snapshot snapshot
   JOIN events event ON event.id = snapshot.event_id
-  WHERE snapshot.location_id = loc.id AND event.hide_exact_address
+  WHERE snapshot.location_id = loc.id AND event.format = 'OFFLINE'
 )`;
 
 export class LocationRepositoryAdapter implements LocationRepository {

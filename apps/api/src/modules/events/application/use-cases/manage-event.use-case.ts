@@ -3,7 +3,7 @@ import type { TransactionContext, UnitOfWork } from '../../../../common/index.js
 import type { CategoryProvider } from '../../../dictionaries/index.js';
 import type { LocationProvider } from '../../../geolocation/index.js';
 import type { ImageOwnership } from '../../../storage/index.js';
-import type { AccessService, AuthUser } from '../../../users/index.js';
+import type { AccessService, AuthUser, AuthUserProvider } from '../../../users/index.js';
 import type { Event } from '../../domain/index.js';
 import { validateCreateEvent } from '../../domain/index.js';
 import {
@@ -23,6 +23,7 @@ export class ManageEventUseCase {
     private readonly events: EventManagementRepository,
     private readonly unitOfWork: UnitOfWork,
     private readonly access: AccessService,
+    private readonly users: AuthUserProvider,
     private readonly categories: CategoryProvider,
     private readonly locations: LocationProvider,
     private readonly clock: () => Date,
@@ -40,8 +41,8 @@ export class ManageEventUseCase {
     this.assertNewImages(user.id, data);
     return this.unitOfWork.run(async (tx) => {
       const events = this.events.inTransaction(tx);
-      await this.lockActiveOrganizer(events, user.id);
-      const { tags } = await this.validate(user, data, tx);
+      const account = await this.lockActiveOrganizer(events, user, tx);
+      const { tags } = await this.validate(account, data, tx);
       await this.ensureLocationAvailable(events, user.id, data.primaryLocationId);
       const event = await events.create(user.id, data);
       await events.replaceTags(event.id, tags);
@@ -50,7 +51,7 @@ export class ManageEventUseCase {
   }
 
   update(user: AuthUser, id: string, patch: Partial<CreateEventData>): Promise<Event> {
-    return this.change(user, id, async (events, event, now, tx) => {
+    return this.change(user, id, async (events, event, now, tx, account) => {
       if (event.status !== 'DRAFT' && event.status !== 'PUBLISHED' && event.status !== 'FULL') {
         throw new AppError('Event cannot be edited in its current status', 409);
       }
@@ -60,7 +61,7 @@ export class ManageEventUseCase {
       const published = event.status !== 'DRAFT';
       if (patch.isFree && patch.priceText === undefined) next.priceText = null;
       const { location, tags } = await this.validate(
-        user,
+        account,
         { ...next, mediaUrls: patch.mediaUrls },
         tx,
         event.categoryId
@@ -131,9 +132,9 @@ export class ManageEventUseCase {
   }
 
   publish(user: AuthUser, id: string): Promise<Event> {
-    return this.change(user, id, async (events, event, now, tx) => {
+    return this.change(user, id, async (events, event, now, tx, account) => {
       if (event.status !== 'DRAFT') throw new AppError('Only drafts can be published', 409);
-      const { location } = await this.validate(user, event, tx);
+      const { location } = await this.validate(account, event, tx);
       await this.ensureLocationAvailable(events, user.id, event.primaryLocationId);
       validatePublicationDates(event, now);
       if ((await events.countUpcoming(user.id, now)) >= 10) {
@@ -212,14 +213,15 @@ export class ManageEventUseCase {
   }
 
   duplicate(user: AuthUser, id: string): Promise<Event> {
-    return this.change(user, id, async (events, event, _now, tx) => {
+    return this.change(user, id, async (events, event, _now, tx, account) => {
+      if (event.isHiddenByAdmin) throw new AppError('Event not found', 404);
       const data = {
         ...event,
         firstStartsAt: null,
         firstEndsAt: null,
         tags: await events.readTags(id)
       };
-      const { tags } = await this.validate(user, data, tx);
+      const { tags } = await this.validate(account, data, tx);
       await this.ensureLocationAvailable(events, user.id, data.primaryLocationId);
       const draft = await events.create(user.id, data);
       await events.replaceTags(draft.id, tags);
@@ -234,21 +236,34 @@ export class ManageEventUseCase {
       events: ReturnType<EventManagementRepository['inTransaction']>,
       event: Event,
       now: Date,
-      tx: TransactionContext
+      tx: TransactionContext,
+      account: AuthUser
     ) => Promise<T>
   ): Promise<T> {
     return this.unitOfWork.run(async (tx) => {
       const events = this.events.inTransaction(tx);
-      await this.lockActiveOrganizer(events, user.id);
+      const account = await this.lockActiveOrganizer(events, user, tx);
       const event = await events.findOwned(id, user.id, true);
       if (!event) throw new AppError('Event not found', 404);
-      return execute(events, event, this.clock(), tx);
+      return execute(events, event, this.clock(), tx, account);
     });
   }
 
-  private async lockActiveOrganizer(events: EventManagementRepository, userId: string) {
-    await events.lockOrganizer(userId);
-    if (!(await events.isOrganizerActive(userId))) throw new AppError('Account is inactive', 403);
+  private async lockActiveOrganizer(
+    events: EventManagementRepository,
+    user: AuthUser,
+    tx: TransactionContext
+  ): Promise<AuthUser> {
+    await events.lockOrganizer(user.id);
+    const account = await this.users.findById(user.id, tx, true);
+    if (
+      !account ||
+      this.access.isBlocked(account) ||
+      account.sessionVersion !== user.sessionVersion
+    ) {
+      throw new AppError('Account is unavailable', 403);
+    }
+    return account;
   }
 
   private async ensureLocationAvailable(

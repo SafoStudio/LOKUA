@@ -7,7 +7,7 @@ import type {
 } from '../../../application/ports/event.repository.js';
 import { decodeEventCursor, encodeEventCursor } from '../event-cursor.js';
 import type { EventCursor } from '../event-cursor.js';
-import { areaPoint, foreignPrivateLocation, snapshotDistrict } from '../event-location-query.js';
+import { areaPoint, snapshotDistrict } from '../event-location-query.js';
 import { toEvent } from '../event.mapper.js';
 import type { EventEntity } from '../entities/event.entity.js';
 import { EventLocationSnapshotEntity } from '../entities/event-location-snapshot.entity.js';
@@ -21,11 +21,8 @@ interface FeedRow {
   feed_district_name?: string | null;
 }
 
-const foreignPrivateSnapshot = foreignPrivateLocation('snapshot.location_id', 'event.organizer_id');
-const publicPoint = `CASE WHEN event.hide_exact_address OR ${foreignPrivateSnapshot}
-  THEN ${areaPoint} ELSE CAST(snapshot.coordinates AS geometry) END`;
 const feedDistance = `ST_Distance(
-  CAST((${publicPoint}) AS geography),
+  CAST((${areaPoint}) AS geography),
   CAST(ST_SetSRID(ST_MakePoint(:originLongitude, :originLatitude), 4326) AS geography)
 )`;
 
@@ -41,18 +38,25 @@ export class EventFeedRepositoryAdapter implements EventFeedRepository {
         throw new AppError('Invalid cursor', 400);
       }
     }
+    const requestedSource = query.bounds
+      ? 'MAP'
+      : query.format === 'ONLINE'
+        ? 'ONLINE'
+        : query.format === 'OFFLINE' || query.origin
+          ? 'CITY'
+          : undefined;
     if (
       cursor &&
-      ((cursor.source === 'MAP') !== Boolean(query.bounds) ||
-        (cursor.distanceMeters !== undefined) !== Boolean(query.origin) ||
-        (cursor.distanceMeters !== undefined && cursor.source !== 'CITY'))
+      ((requestedSource !== undefined && cursor.source !== requestedSource) ||
+        (cursor.source === 'MAP' && !query.bounds) ||
+        (cursor.distanceMeters !== undefined) !== Boolean(query.origin))
     ) {
       throw new AppError('Invalid cursor for the requested event view', 400);
     }
     if (
       !query.ageRestrictions.length ||
       query.interestIds?.length === 0 ||
-      cursor?.firstStartsAt === null
+      (query.bounds && query.format === 'ONLINE')
     ) {
       return { items: [], nextCursor: null };
     }
@@ -185,11 +189,7 @@ export class EventFeedRepositoryAdapter implements EventFeedRepository {
       return scoped.getRawAndEntities<FeedRow>();
     };
 
-    let source: 'CITY' | 'ONLINE' | 'MAP' = query.bounds
-      ? 'MAP'
-      : query.format === 'ONLINE'
-        ? 'ONLINE'
-        : (cursor?.source ?? 'CITY');
+    let source = requestedSource ?? cursor?.source ?? 'CITY';
     let page = await run(source);
     if (!cursor && !query.format && !query.bounds && !query.origin && !page.entities.length) {
       source = 'ONLINE';
@@ -228,7 +228,7 @@ export class EventFeedRepositoryAdapter implements EventFeedRepository {
     builder: SelectQueryBuilder<EventEntity>,
     bounds: NonNullable<FindPublishedEventsQuery['bounds']>
   ): void {
-    const point = `(${publicPoint})`;
+    const point = `(${areaPoint})`;
     const envelope = 'ST_MakeEnvelope(:minLng, :minLat, :maxLng, :maxLat, 4326)';
     builder
       .andWhere(`ST_Intersects(${point}, ${envelope})`, { ...bounds })

@@ -36,7 +36,11 @@ const transition = z.discriminatedUnion('status', [
   z.strictObject({ status: z.literal('IN_PROGRESS') }),
   z.strictObject({ status: z.enum(['RESOLVED', 'REJECTED']), notes: moderationText.optional() })
 ]);
-const visibility = z.strictObject({ isHiddenByAdmin: z.boolean(), reason: moderationText });
+const visibility = z.strictObject({
+  isHiddenByAdmin: z.boolean(),
+  reason: moderationText,
+  reportId: z.uuid().optional()
+});
 const account = z.discriminatedUnion('status', [
   z.strictObject({
     status: z.literal('BLOCKED_TEMPORARY'),
@@ -106,7 +110,8 @@ export function createAdminModerationRouter(moderation: ModerationUseCase) {
         id,
         input.isHiddenByAdmin,
         input.reason,
-        req.ip ?? null
+        req.ip ?? null,
+        input.reportId
       );
       res.json({ data: result });
     }

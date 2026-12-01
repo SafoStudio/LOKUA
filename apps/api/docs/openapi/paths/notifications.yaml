@@ -2,7 +2,7 @@
   get:
     tags: [Notifications]
     summary: List the current user's notifications
-    description: Notifications are ordered by creation time and ID, newest first.
+    description: Notifications are ordered by creation time and ID, newest first. The unread count covers all visible notifications, regardless of pagination.
     security: &notificationSecurity
       - CookieAuth: []
       - BearerAuth: []
@@ -20,12 +20,13 @@
           application/json:
             schema:
               type: object
-              required: [data, pagination]
+              required: [data, pagination, unreadCount]
               properties:
                 data:
                   type: array
                   items:
                     $ref: '#/components/schemas/Notification'
+                unreadCount: { type: integer, minimum: 0 }
                 pagination:
                   type: object
                   required: [nextCursor, hasMore]

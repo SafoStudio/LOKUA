@@ -60,7 +60,7 @@
         schema: { type: string, enum: [OFFLINE, ONLINE] }
       - name: sort
         in: query
-        description: DISTANCE sorts offline events in the selected city by distance, then start time and ID.
+        description: DISTANCE sorts by distance to the district center (or city center), then start time and ID.
         schema: { type: string, enum: [DATE, DISTANCE], default: DATE }
       - name: latitude
         in: query
@@ -168,10 +168,10 @@
       ORGANIZING lists the caller's ongoing or upcoming published and full events.
       DRAFTS lists the caller's drafts by latest edit.
       PAST lists ended, completed and cancelled events organized by the caller or with their
-      approved participation, ordered by end time descending. Ended events may still have
+      approved, withdrawn or organizer-removed participation, ordered by end time descending. Ended events may still have
       PUBLISHED or FULL status until their status is updated.
       GOING and ORGANIZING sort by start time ascending. All tabs use the event ID to break ties.
-      Age, moderation and blocking rules apply to events organized by other users.
+      Age and blocking rules apply to events organized by other users. Moderation-hidden events are only visible to active administrators.
     security:
       - CookieAuth: []
       - BearerAuth: []
@@ -226,9 +226,16 @@
     summary: Get event details
     description: |
       Published, full and completed events follow age, blocking and moderation visibility rules.
-      Organizers and administrators can read drafts and moderation-hidden events.
+      Guests can view events without an age restriction. Signed-in viewers are subject to age checks.
+      Organizers and administrators can read drafts. Only administrators can read moderation-hidden events.
       Cancelled events are available to the organizer, administrators and viewers with a pending
       or approved participation, subject to visibility rules.
+      The organizer, administrators and approved participants who still meet the participation
+      requirements can see exact location details or the online meeting link. Other viewers receive
+      only district or city coordinates for offline events.
+      Existing location privacy rules for venues linked to another organizer still apply.
+      Completed events expose their own review aggregate. The organizer rating is a separate
+      aggregate across the organizer's events and is shown after at least three ratings.
     security:
       - {}
       - CookieAuth: []
@@ -376,6 +383,7 @@
   post:
     tags: [Event Management]
     summary: Duplicate your event as a draft without dates
+    description: Events hidden by moderation cannot be duplicated.
     security: *eventOwnerSecurity
     parameters: *eventIdParameters
     responses:
@@ -402,8 +410,8 @@
     description: >
       Returns markers ordered by start time and ID. Bounds include their edges and may span
       up to five degrees per axis. The viewport determines the area when cityId is omitted.
-      Hidden addresses use the district center for bounds and markers, with the city center as a fallback.
-      Use the same viewport and filters on subsequent pages.
+      All offline events use the district center for bounds and markers, with the city center as a fallback.
+      Use the same viewport and filters on subsequent pages. An ONLINE filter returns no markers.
     security:
       - {}
       - CookieAuth: []
@@ -462,6 +470,10 @@
         in: query
         schema: { type: string, minLength: 1, maxLength: 200 }
       - *feedByInterests
+      - name: format
+        in: query
+        description: ONLINE returns an empty map. OFFLINE and an omitted format return offline markers.
+        schema: { type: string, enum: [OFFLINE, ONLINE] }
     responses:
       '200':
         description: Page of upcoming offline event markers
@@ -499,8 +511,8 @@
     summary: List event comments or replies
     description: |
       Returns top-level comments by default, or replies to the selected top-level comment.
-      Active discussions follow event visibility rules. Viewers do not see comments from authors
-      they have blocked.
+      Active discussions follow event visibility rules. Only administrators can read discussions
+      on moderation-hidden events. Viewers do not see comments from authors they have blocked.
       After the event ends, the discussion is available to administrators through archive mode.
       Archive mode includes soft-deleted and moderation-hidden comments.
     security:
@@ -753,6 +765,7 @@
   get:
     tags: [Participation]
     summary: List pending applications as the organizer
+    description: Moderation-hidden events are unavailable on this endpoint.
     security: *eventOwnerSecurity
     parameters: &eventParticipationPageParameters
       - name: id
@@ -798,6 +811,7 @@
   post:
     tags: [Participation]
     summary: Approve a pending application as the organizer
+    description: Moderation-hidden events are unavailable on this endpoint.
     security: *eventOwnerSecurity
     parameters: &eventParticipationIdParameters
       - name: id
@@ -834,6 +848,7 @@
   post:
     tags: [Participation]
     summary: Reject a pending application as the organizer
+    description: Moderation-hidden events are unavailable on this endpoint.
     security: *eventOwnerSecurity
     parameters: *eventParticipationIdParameters
     responses: *eventParticipationDecisionResponses
@@ -842,7 +857,7 @@
   get:
     tags: [Participation]
     summary: List approved participants and the organizer
-    description: Available to the organizer, approved participants and active administrators.
+    description: Available to the organizer, eligible approved participants and active administrators. Only active administrators can read the roster of a moderation-hidden event.
     security: *eventOwnerSecurity
     parameters: *eventParticipationPageParameters
     responses:
@@ -872,6 +887,7 @@
   delete:
     tags: [Participation]
     summary: Remove an approved participant as the organizer before the event starts
+    description: Moderation-hidden events are unavailable on this endpoint.
     security: *eventOwnerSecurity
     parameters: *eventParticipationIdParameters
     requestBody:

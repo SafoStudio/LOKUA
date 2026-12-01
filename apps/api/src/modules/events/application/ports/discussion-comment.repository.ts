@@ -14,7 +14,6 @@ export interface DiscussionCommentRepository {
   list(
     query: DiscussionQuery & { eventId: string; excludedAuthorIds: string[] }
   ): Promise<DiscussionComment[]>;
-  lockAuthor(authorId: string): Promise<void>;
   consumeQuota(authorId: string, now: Date, windowStart: Date, limit: number): Promise<boolean>;
   create(
     comment: Pick<DiscussionComment, 'eventId' | 'authorId' | 'parentId' | 'text' | 'createdAt'>
