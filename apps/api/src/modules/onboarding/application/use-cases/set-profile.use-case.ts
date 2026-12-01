@@ -31,8 +31,8 @@ export class SetProfileUseCase {
     }
 
     const name = assertString(data.name, 'name').trim();
-    if (name.length < 1 || name.length > 100) {
-      throw new AppError('Name must be 1-100 characters', 422);
+    if (name.length < 2 || name.length > 50) {
+      throw new AppError('Name must be 2-50 characters', 422);
     }
 
     const mainPhotoUrl = assertString(data.mainPhotoUrl, 'mainPhotoUrl').trim();

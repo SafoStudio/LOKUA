@@ -45,23 +45,32 @@ export class ManageParticipationUseCase {
       }
       const applicationMessage = this.normalizeText(message);
       let participation = await events.findParticipation(event.id, user.id);
+      const isRejoining = participation?.status === 'CANCELLED_BY_USER';
       if (
         participation &&
+        !isRejoining &&
         participation.status !== 'APPROVED' &&
         participation.status !== 'PENDING'
       ) {
         throw new AppError('This participation cannot be reopened', 409);
       }
-      if (!participation) {
+      if (!participation || isRejoining) {
         const entry = {
+          ...(participation ? { id: participation.id } : {}),
           eventId: event.id,
           userId: user.id,
           entryMode: mode,
-          statusUpdatedAt: now
+          statusUpdatedAt: now,
+          applicationMessage: mode === 'REQUEST' ? applicationMessage : null,
+          removalReason: null
         };
         participation =
           mode === 'REQUEST'
-            ? await events.saveParticipation({ ...entry, status: 'PENDING', applicationMessage })
+            ? await events.saveParticipation({
+                ...entry,
+                status: 'PENDING',
+                applicationMessage
+              })
             : await this.approve(events, event, entry);
         await publishEventNotification(
           this.notifications,

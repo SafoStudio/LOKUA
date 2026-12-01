@@ -94,11 +94,17 @@ describe('SetProfileUseCase', () => {
         ).rejects.toMatchObject({ statusCode: 422 });
     });
 
-    it('throws 422 for name longer than 100', async () => {
+    it('throws 422 for names outside the 2-50 character limit', async () => {
         await expect(
             useCase.execute(
                 { user: createMockAuthUser(), ip: null },
-                { name: 'a'.repeat(101), mainPhotoUrl: validData.mainPhotoUrl }
+                { name: 'A', mainPhotoUrl: validData.mainPhotoUrl }
+            )
+        ).rejects.toMatchObject({ statusCode: 422 });
+        await expect(
+            useCase.execute(
+                { user: createMockAuthUser(), ip: null },
+                { name: 'a'.repeat(51), mainPhotoUrl: validData.mainPhotoUrl }
             )
         ).rejects.toMatchObject({ statusCode: 422 });
     });

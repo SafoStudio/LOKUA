@@ -1270,11 +1270,35 @@ describe('event management and feed with PostgreSQL', () => {
     await expect(manageEvent.delete(owner, event.id)).rejects.toMatchObject({ statusCode: 409 });
     await expect(manageEvent.update(owner, event.id, { ageRestriction: 'EIGHTEEN_PLUS' }))
       .rejects.toMatchObject({ statusCode: 409 });
-    await expect(manageParticipation.join(winner, event.id))
-      .rejects.toMatchObject({ statusCode: 409 });
-    await expect(manageParticipation.join(other, event.id)).resolves.toMatchObject({
-      participation: { status: 'APPROVED' }
+    await expect(manageParticipation.join(winner, event.id)).resolves.toMatchObject({
+      participation: { id: approved.id, status: 'APPROVED' }
     });
+    expect(await participations.countBy({ eventId: event.id })).toBe(1);
+    await expect(manageParticipation.join(other, event.id))
+      .rejects.toMatchObject({ statusCode: 409 });
+  });
+
+  it('allows a cancelled applicant to apply again without reopening a rejected application', async () => {
+    const owner = await createUser();
+    const applicant = await createUser();
+    const rejectedApplicant = await createUser();
+    const event = await publishForFeed(owner, { participationMode: 'REQUEST' });
+
+    const first = (await manageParticipation.join(applicant, event.id, 'First')).participation;
+    await manageParticipation.cancel(applicant, event.id);
+    const second = (await manageParticipation.join(applicant, event.id, 'Updated')).participation;
+    expect(second).toMatchObject({
+      id: first.id,
+      status: 'PENDING',
+      applicationMessage: 'Updated'
+    });
+
+    const rejected = (await manageParticipation.join(rejectedApplicant, event.id)).participation;
+    await manageParticipation.decide(owner, event.id, rejected.id, 'REJECTED');
+    await expect(manageParticipation.join(rejectedApplicant, event.id))
+      .rejects.toMatchObject({ statusCode: 409 });
+    expect(await dataSource.getRepository(EventParticipationEntity).countBy({ eventId: event.id }))
+      .toBe(2);
   });
 
   it('rejects participation writes authorized before the session was revoked', async () => {

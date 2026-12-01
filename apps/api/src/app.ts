@@ -89,7 +89,7 @@ export function createApp({
 
   app.use(
     cors({
-      origin: env.CLIENT_URL,
+      origin: [new URL(env.APP_URL).origin, new URL(env.CLIENT_URL).origin],
       credentials: true
     })
   );
