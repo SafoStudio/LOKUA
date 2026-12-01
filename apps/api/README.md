@@ -301,7 +301,7 @@ Use `http://ollama:11434` for an API on the same Compose network.
 
 Add a «Заповнити з опису» action to the event creation screen. Enable it for users eligible to create events (active user account, verified email, completed onboarding, age 16+). The browser calls the LOKUA API. Keep the Ollama URL in the backend configuration.
 
-Send `POST /api/v1/assistant/event-draft` with a single `text` property (1–2000 characters after trimming). For browser sessions, reuse the existing API client with cookies enabled. In local development use `localhost` for both the frontend and the API, and set `CLIENT_URL` to the frontend's exact origin, including its port. For Postman, Bearer authentication is also supported.
+Send `POST /api/v1/assistant/event-draft` with a single `text` property (1–2000 characters after trimming). The route allows 10 requests per minute per account using the shared database rate-limit store and processes at most two model requests concurrently per API process. The model context is fixed at 4096 tokens and generated output at 512 tokens. Category context is capped at 30 entries. For browser sessions, reuse the existing API client with cookies enabled. In local development use `localhost` for both the frontend and the API, and set `CLIENT_URL` to the frontend's exact origin, including its port. For Postman, Bearer authentication is also supported.
 
 ```js
 async function suggestEventDraft(apiBaseUrl, description) {

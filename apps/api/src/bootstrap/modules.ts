@@ -105,7 +105,8 @@ export function createModules(dataSource: DataSource) {
           baseUrl: env.ASSISTANT_OLLAMA_URL,
           requireAuth: authModule.requireAuth,
           access: usersModule.access,
-          categories: dictionariesModule.categories
+          categories: dictionariesModule.categories,
+          rateLimit: authModule.rateLimit
         })
       : undefined,
     dictionaries: dictionariesModule,
