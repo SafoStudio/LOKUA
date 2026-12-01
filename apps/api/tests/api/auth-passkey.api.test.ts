@@ -31,7 +31,7 @@ describe('Passkey API Endpoints', () => {
       const { app, mocks } = createTestApp();
 
       vi.mocked(mocks.startPasskeySignup.execute).mockRejectedValueOnce(
-          new AppError('Email already registered', 409)
+        new AppError('Email already registered', 409)
       );
 
       const res = await request(app).post('/api/v1/auth/passkey/signup/options').send({
@@ -63,17 +63,17 @@ describe('Passkey API Endpoints', () => {
       });
 
       const res = await request(app)
-          .post('/api/v1/auth/passkey/signup/verify')
-          .send({
-            challenge: 'signup-challenge-xyz',
-            termsAccepted: true,
-            response: {
-              id: 'cred-id-abc',
-              rawId: 'cred-id-abc',
-              response: { clientDataJSON: 'xyz' },
-              type: 'public-key'
-            }
-          });
+        .post('/api/v1/auth/passkey/signup/verify')
+        .send({
+          challenge: 'signup-challenge-xyz',
+          termsAccepted: true,
+          response: {
+            id: 'cred-id-abc',
+            rawId: 'cred-id-abc',
+            response: { clientDataJSON: 'xyz' },
+            type: 'public-key'
+          }
+        });
 
       expect(res.status).toBe(201);
       expect(res.body).toEqual({ user: mockUser });
@@ -87,16 +87,16 @@ describe('Passkey API Endpoints', () => {
       const { app, mocks } = createTestApp();
 
       vi.mocked(mocks.completePasskeySignup.execute).mockRejectedValueOnce(
-          new AppError('Passkey verification failed', 400)
+        new AppError('Passkey verification failed', 400)
       );
 
       const res = await request(app)
-          .post('/api/v1/auth/passkey/signup/verify')
-          .send({
-            challenge: 'bad-challenge',
-            termsAccepted: true,
-            response: { id: 'bad-cred-id' }
-          });
+        .post('/api/v1/auth/passkey/signup/verify')
+        .send({
+          challenge: 'bad-challenge',
+          termsAccepted: true,
+          response: { id: 'bad-cred-id' }
+        });
 
       expect(res.status).toBe(400);
       expect(res.body).toEqual({
@@ -126,8 +126,8 @@ describe('Passkey API Endpoints', () => {
       });
 
       const res = await request(app)
-          .post('/api/v1/auth/passkey/registration/options')
-          .set('Cookie', ['accessToken=valid-access-token']);
+        .post('/api/v1/auth/passkey/registration/options')
+        .set('Cookie', ['accessToken=valid-access-token']);
 
       expect(res.status).toBe(200);
       expect(res.body).toEqual({ options: { challenge: 'reg-opt-ch' } });
@@ -155,12 +155,12 @@ describe('Passkey API Endpoints', () => {
       vi.mocked(mocks.completePasskeyRegistration.execute).mockResolvedValueOnce();
 
       const res = await request(app)
-          .post('/api/v1/auth/passkey/registration/verify')
-          .set('Cookie', ['accessToken=valid-access-token'])
-          .send({
-            challenge: 'reg-opt-ch',
-            response: { id: 'new-cred-123' }
-          });
+        .post('/api/v1/auth/passkey/registration/verify')
+        .set('Cookie', ['accessToken=valid-access-token'])
+        .send({
+          challenge: 'reg-opt-ch',
+          response: { id: 'new-cred-123' }
+        });
 
       expect(res.status).toBe(201);
       expect(res.body).toEqual({ message: 'Passkey registered successfully' });
@@ -171,6 +171,29 @@ describe('Passkey API Endpoints', () => {
       });
     });
 
+    it('POST /api/v1/auth/passkey/registration/verify limits attempts per account', async () => {
+      const { app, mocks } = createTestApp();
+
+      vi.mocked(mocks.tokenService.verifyAccessToken).mockResolvedValue({
+        userId: authUser.id
+      });
+      vi.mocked(mocks.users.findById).mockResolvedValue(authUser);
+      vi.mocked(mocks.completePasskeyRegistration.execute).mockResolvedValue();
+
+      const agent = request.agent(app);
+      const verify = () =>
+        agent
+          .post('/api/v1/auth/passkey/registration/verify')
+          .set('Cookie', ['accessToken=valid-access-token'])
+          .send({ challenge: 'reg-opt-ch', response: { id: 'new-cred-123' } });
+
+      for (let attempt = 0; attempt < 8; attempt++) {
+        await verify().expect(201);
+      }
+      await verify().expect(429);
+      expect(mocks.completePasskeyRegistration.execute).toHaveBeenCalledTimes(8);
+    });
+
     it('POST /api/v1/auth/passkey/registration/verify returns 409 when passkey already registered', async () => {
       const { app, mocks } = createTestApp();
 
@@ -179,16 +202,16 @@ describe('Passkey API Endpoints', () => {
       });
       vi.mocked(mocks.users.findById).mockResolvedValueOnce(authUser);
       vi.mocked(mocks.completePasskeyRegistration.execute).mockRejectedValueOnce(
-          new AppError('Passkey already registered', 409)
+        new AppError('Passkey already registered', 409)
       );
 
       const res = await request(app)
-          .post('/api/v1/auth/passkey/registration/verify')
-          .set('Cookie', ['accessToken=valid-access-token'])
-          .send({
-            challenge: 'reg-opt-ch',
-            response: { id: 'duplicate-cred' }
-          });
+        .post('/api/v1/auth/passkey/registration/verify')
+        .set('Cookie', ['accessToken=valid-access-token'])
+        .send({
+          challenge: 'reg-opt-ch',
+          response: { id: 'duplicate-cred' }
+        });
 
       expect(res.status).toBe(409);
       expect(res.body.message).toBe('Passkey already registered');
@@ -226,11 +249,11 @@ describe('Passkey API Endpoints', () => {
       });
 
       const res = await request(app)
-          .post('/api/v1/auth/passkey/login/verify')
-          .send({
-            challenge: 'auth-opt-ch',
-            response: { id: 'cred-login-id' }
-          });
+        .post('/api/v1/auth/passkey/login/verify')
+        .send({
+          challenge: 'auth-opt-ch',
+          response: { id: 'cred-login-id' }
+        });
 
       expect(res.status).toBe(200);
       expect(res.body).toEqual({ user: loggedInUser });
@@ -244,15 +267,15 @@ describe('Passkey API Endpoints', () => {
       const { app, mocks } = createTestApp();
 
       vi.mocked(mocks.completePasskeyLogin.execute).mockRejectedValueOnce(
-          new AppError('Invalid Passkey credentials', 401)
+        new AppError('Invalid Passkey credentials', 401)
       );
 
       const res = await request(app)
-          .post('/api/v1/auth/passkey/login/verify')
-          .send({
-            challenge: 'auth-opt-ch',
-            response: { id: 'unknown-id' }
-          });
+        .post('/api/v1/auth/passkey/login/verify')
+        .send({
+          challenge: 'auth-opt-ch',
+          response: { id: 'unknown-id' }
+        });
 
       expect(res.status).toBe(401);
       expect(res.body).toEqual({

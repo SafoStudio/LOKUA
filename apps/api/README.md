@@ -43,13 +43,28 @@ Variable Description
 
 #### APP_URL _Public API URL_
 
-Set `TRUST_PROXY_HOPS` to the exact number of trusted proxy hops only when clients cannot
-reach the API directly or through a shorter path. The default is `0`.
+Use the public HTTPS API URL in production; account email links and OAuth callback validation use this origin.
+
+#### BIND_HOST _Network interface_
+
+`BIND_HOST` defaults to `127.0.0.1` locally and `0.0.0.0` in production. Render requires
+the service to listen on `0.0.0.0:$PORT`; set `BIND_HOST=0.0.0.0` in its environment.
+
+#### TRUST_PROXY_HOPS _Trusted reverse-proxy hops_
+
+`TRUST_PROXY_HOPS` defaults to `0` locally. In the Render deployment described below, set it
+to `1`: Render's ingress appends the client address to `X-Forwarded-For`, and Express then uses
+the address nearest the trusted proxy. Do not set this to `true` or increase the hop count without
+checking the actual ingress path. A different hosting provider must set the count to match its
+proxy chain. In production, startup validation rejects `0`.
+
 Most HTTP rate limits use fixed windows in each API process. Authentication limits are shared
 across API replicas through PostgreSQL. Geocoding separately coordinates its upstream request
 limit across replicas.
 
 #### CLIENT_URL _Client URL (CORS + redirects)_
+
+Use the public frontend origin. OAuth success redirects and the WebAuthn origin must use this origin in production.
 
 #### DATABASE_URL _PostgreSQL connection string (runtime)_
 
@@ -114,6 +129,10 @@ If no district can be resolved, the API uses the city center.
 #### STORAGE_MAX_UPLOAD_BYTES _Max upload size (default 10 MiB)_
 
 _Env is validated by Zod at startup — the process exits with an error log on invalid values._
+Production validation requires HTTPS for public API/client and OAuth/WebAuthn URLs, checks that
+callback origins match `APP_URL` and `CLIENT_URL`, checks the WebAuthn RP ID against its origin,
+requires a direct database URL for migrations, and rejects local SMTP/storage and path-style
+storage configuration. Local development keeps HTTP localhost URLs and local service addresses.
 
 ## Local development
 
@@ -234,22 +253,48 @@ Storage: Cloudflare R2 (S3-compatible)
 
 Frontend: Cloudflare Pages
 
-_Neon Runtime — pooled connection string (-pooler in the host) + ?sslmode=require&connect_timeout=10. PgBouncer runs in transaction mode, so extra.max in data-source.ts is capped at 10 to avoid double pooling._
+_Neon Runtime — pooled connection string (-pooler in the host) + ?sslmode=require&connect_timeout=10. PgBouncer runs in transaction mode, so the TypeORM client pool in data-source.ts is capped at 10._
 
 _Migrations — direct connection string (no -pooler), because TypeORM migrations use session-level operations that PgBouncer in transaction mode does not support._
 
-In Render:
+Create separate local and production environments. Keep `apps/api/.env` local and ignored by Git;
+put production values in the Render service's Environment settings. Do not copy the local `.env`
+to Render or use a single variable to switch its database and storage endpoints.
 
+In Render set:
+
+- NODE_ENV=production
+- PORT is provided by Render
+- BIND_HOST=0.0.0.0
+- TRUST_PROXY_HOPS=1
+- APP_URL=https://<public-api-domain>
+- CLIENT_URL=https://<frontend-domain>
 - DATABASE_URL=<pooled>
 - DATABASE_URL_DIRECT=<direct>
+- Google redirect URI: `https://<public-api-domain>/api/v1/auth/google/callback`
+- Google success redirect and `WEBAUTHN_ORIGIN`: the frontend origin
+- `WEBAUTHN_RP_ID`: frontend hostname or its parent domain
+- Brevo SMTP credentials and sender address
+- R2 bucket credentials, stable `STORAGE_IMAGE_SIGNING_SECRET`, and `STORAGE_FORCE_PATH_STYLE=false`
 
-Migrations in production:
+Use distinct production JWT secrets and a stable image signing secret. Verify the sender domain
+with Brevo (including its SPF/DKIM records) before sending account emails. Confirm the Render
+health check at `/health`. In a staging deployment, verify that requests from different clients
+produce distinct `req.ip` values and that a caller-supplied `X-Forwarded-For` value cannot replace
+the address added by Render.
+
+Build the API, then run production migrations with the direct URL selected by the dedicated
+migration data source (no shell-specific environment assignment needed):
 
 ```
-DATABASE_URL=$DATABASE_URL_DIRECT pnpm --filter api m:run:prod
+pnpm --filter api build
+pnpm --filter api m:run:prod
 ```
 
-Run once per deploy (Render pre-deploy command or manually).
+Run once per deploy, using the same production environment variables. Configure these commands
+as the Render build and pre-deploy commands where available, or run the migration command manually
+after building and before sending traffic to the new release. The runtime continues to use the
+pooled `DATABASE_URL`; migration commands use `DATABASE_URL_DIRECT`.
 
 Cloudflare R2
 
@@ -258,6 +303,12 @@ Cloudflare R2
 - STORAGE_FORCE_PATH_STYLE=false
 
 _Bucket — same as local (lokua-uploads) or a dedicated production bucket._
+
+Use a dedicated production bucket and an R2 API token scoped to it with the object read/write
+and list permissions needed by the API and account-deletion cleanup. The API currently uploads
+through the backend and serves reads via short-lived signed URLs; bucket CORS is only needed if
+the browser later uploads/downloads directly from R2. If that flow is added, restrict CORS to the
+deployed frontend origin and the exact methods and headers used by the browser.
 
 Render
 

@@ -7,7 +7,7 @@ import type {
   GoogleLoginTransaction,
   SecurityEventRepository
 } from '../../../../src/modules/auth/application/index.js';
-import {createMockAuthUser} from "../../../fixtures/users.fixture.js";
+import { createMockAuthUser } from '../../../fixtures/users.fixture.js';
 
 describe('LoginWithGoogleUseCase', () => {
   const users: AuthUserProvider = {
@@ -38,11 +38,11 @@ describe('LoginWithGoogleUseCase', () => {
   const context = { ip: '127.0.0.1', userAgent: 'vitest' };
 
   const useCase = new LoginWithGoogleUseCase(
-      users,
-      google,
-      credentials,
-      googleLoginTransaction,
-      securityEvents
+    users,
+    google,
+    credentials,
+    googleLoginTransaction,
+    securityEvents
   );
 
   it('logs in existing Google user found by sub', async () => {
@@ -73,25 +73,27 @@ describe('LoginWithGoogleUseCase', () => {
     expect(credentials.findByGoogleSub).toHaveBeenCalledWith('google-sub-123');
     expect(users.findById).toHaveBeenCalledWith('user-google-1');
     expect(securityEvents.record).toHaveBeenCalledWith(
-        expect.objectContaining({
-          userId: 'user-google-1',
-          eventType: 'LOGIN_SUCCESS'
-        })
+      expect.objectContaining({
+        userId: 'user-google-1',
+        eventType: 'LOGIN_SUCCESS'
+      })
     );
   });
 
   it('creates new user and Google credential when user does not exist', async () => {
-    vi.mocked(google.exchangeCode).mockResolvedValueOnce({
-      sub: 'new-google-sub',
-      email: 'newuser@gmail.com',
-      emailVerified: true,
-      name: 'New User'
-    }).mockResolvedValueOnce({
-      sub: 'new-google-sub',
-      email: 'newuser@gmail.com',
-      emailVerified: true,
-      name: 'New User'
-    });
+    vi.mocked(google.exchangeCode)
+      .mockResolvedValueOnce({
+        sub: 'new-google-sub',
+        email: 'newuser@gmail.com',
+        emailVerified: true,
+        name: 'New User'
+      })
+      .mockResolvedValueOnce({
+        sub: 'new-google-sub',
+        email: 'newuser@gmail.com',
+        emailVerified: true,
+        name: 'New User'
+      });
 
     vi.mocked(credentials.findByGoogleSub).mockResolvedValueOnce(null);
     vi.mocked(users.findByEmail).mockResolvedValueOnce(null);
@@ -116,10 +118,10 @@ describe('LoginWithGoogleUseCase', () => {
       termsAcceptedAt: expect.any(Date)
     });
     expect(securityEvents.record).toHaveBeenCalledWith(
-        expect.objectContaining({
-          userId: 'new-user-id',
-          eventType: 'LOGIN_SUCCESS'
-        })
+      expect.objectContaining({
+        userId: 'new-user-id',
+        eventType: 'LOGIN_SUCCESS'
+      })
     );
   });
 
@@ -137,10 +139,10 @@ describe('LoginWithGoogleUseCase', () => {
     });
 
     expect(securityEvents.record).toHaveBeenCalledWith(
-        expect.objectContaining({
-          userId: null,
-          eventType: 'LOGIN_FAILURE'
-        })
+      expect.objectContaining({
+        userId: null,
+        eventType: 'LOGIN_FAILURE'
+      })
     );
   });
 
@@ -153,12 +155,14 @@ describe('LoginWithGoogleUseCase', () => {
     });
 
     vi.mocked(credentials.findByGoogleSub).mockResolvedValueOnce(null);
-    vi.mocked(users.findByEmail).mockResolvedValueOnce(createMockAuthUser({
-      id: 'pwd-user-id',
-      email: 'registered@example.com',
-      name: 'Registered User',
-      emailVerified: true
-    }));
+    vi.mocked(users.findByEmail).mockResolvedValueOnce(
+      createMockAuthUser({
+        id: 'pwd-user-id',
+        email: 'registered@example.com',
+        name: 'Registered User',
+        emailVerified: true
+      })
+    );
 
     await expect(useCase.execute('code', context)).rejects.toMatchObject({
       statusCode: 409,

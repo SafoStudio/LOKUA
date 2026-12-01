@@ -7,9 +7,9 @@ import {
 } from '../../../../src/modules/auth/presentation/http/cookies.js';
 import { AppError } from '../../../../src/common/index.js';
 import type { TokenService } from '../../../../src/modules/auth/application/index.js';
-import type { AuthUserProvider  } from '../../../../src/modules/users/index.js';
+import type { AuthUserProvider } from '../../../../src/modules/users/index.js';
 import { AccessService } from '../../../../src/modules/users/index.js';
-import { createMockAuthUser } from '../../../fixtures/users.fixture.js'
+import { createMockAuthUser } from '../../../fixtures/users.fixture.js';
 
 describe('auth.middleware', () => {
   const tokenService: TokenService = {
@@ -28,7 +28,7 @@ describe('auth.middleware', () => {
 
   const access = new AccessService();
 
-  const middleware = createAuthMiddleware({ tokenService, users, access  });
+  const middleware = createAuthMiddleware({ tokenService, users, access });
 
   describe('requireAuth', () => {
     it('authenticates with valid cookie and attaches user to req', async () => {

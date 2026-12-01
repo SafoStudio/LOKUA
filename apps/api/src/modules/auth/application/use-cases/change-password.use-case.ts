@@ -27,18 +27,14 @@ export class ChangePasswordUseCase {
     validatePasswordLength(input.newPassword);
     const credential = await this.passwordCredentials.findByUserId(input.userId);
 
-    if (!credential) {
-      throw new AppError('Password is not set for this account', 400);
-    }
+    if (!credential) throw new AppError('Password is not set for this account', 400);
 
     const currentMatches = await this.passwordHasher.compare(
       input.currentPassword,
       credential.passwordHash
     );
 
-    if (!currentMatches) {
-      throw new AppError('Current password is incorrect', 401);
-    }
+    if (!currentMatches) throw new AppError('Current password is incorrect', 401);
 
     if (input.newPassword === input.currentPassword) {
       throw new AppError('New password must differ from current', 400);

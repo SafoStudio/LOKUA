@@ -12,14 +12,14 @@ describe('Google OAuth API', () => {
       const { app, mocks } = createTestApp();
 
       vi.mocked(mocks.googleOAuth.buildAuthUrl).mockReturnValueOnce(
-          'https://accounts.google.com/o/oauth2/v2/auth?client_id=mock'
+        'https://accounts.google.com/o/oauth2/v2/auth?client_id=mock'
       );
 
       const res = await request(app).get('/api/v1/auth/google');
 
       expect(res.status).toBe(302);
       expect(res.headers.location).toBe(
-          'https://accounts.google.com/o/oauth2/v2/auth?client_id=mock'
+        'https://accounts.google.com/o/oauth2/v2/auth?client_id=mock'
       );
 
       const cookies = getSetCookies(res);
@@ -54,8 +54,8 @@ describe('Google OAuth API', () => {
       });
 
       const res = await request(app)
-          .get(`/api/v1/auth/google/callback?code=${code}&state=${stateValue}`)
-          .set('Cookie', [`googleOAuthState=${stateValue}`, `googleOAuthVerifier=${'v'.repeat(43)}`]);
+        .get(`/api/v1/auth/google/callback?code=${code}&state=${stateValue}`)
+        .set('Cookie', [`googleOAuthState=${stateValue}`, `googleOAuthVerifier=${'v'.repeat(43)}`]);
 
       expect(res.status).toBe(302);
       expect(res.headers.location).toBe(env.GOOGLE_SUCCESS_REDIRECT);
@@ -73,8 +73,8 @@ describe('Google OAuth API', () => {
       const { app } = createTestApp();
 
       const res = await request(app)
-          .get('/api/v1/auth/google/callback?code=some-code&state=bad-state')
-          .set('Cookie', [`googleOAuthState=${'a'.repeat(64)}`]);
+        .get('/api/v1/auth/google/callback?code=some-code&state=bad-state')
+        .set('Cookie', [`googleOAuthState=${'a'.repeat(64)}`]);
 
       expect(res.status).toBe(400);
       expect(res.body).toEqual({
@@ -91,8 +91,8 @@ describe('Google OAuth API', () => {
 
       const stateValue = 'b'.repeat(64);
       const res = await request(app)
-          .get(`/api/v1/auth/google/callback?state=${stateValue}`)
-          .set('Cookie', [`googleOAuthState=${stateValue}`]);
+        .get(`/api/v1/auth/google/callback?state=${stateValue}`)
+        .set('Cookie', [`googleOAuthState=${stateValue}`]);
 
       expect(res.status).toBe(400);
       expect(res.body.status).toBe('error');
@@ -104,15 +104,15 @@ describe('Google OAuth API', () => {
       const stateValue = 'c'.repeat(64);
 
       vi.mocked(mocks.loginGoogle.execute).mockRejectedValueOnce(
-          new AppError(
-              'Email already registered. Log in with password and link Google in settings.',
-              409
-          )
+        new AppError(
+          'Email already registered. Log in with password and link Google in settings.',
+          409
+        )
       );
 
       const res = await request(app)
-          .get(`/api/v1/auth/google/callback?code=some-code&state=${stateValue}`)
-          .set('Cookie', [`googleOAuthState=${stateValue}`, `googleOAuthVerifier=${'v'.repeat(43)}`]);
+        .get(`/api/v1/auth/google/callback?code=some-code&state=${stateValue}`)
+        .set('Cookie', [`googleOAuthState=${stateValue}`, `googleOAuthVerifier=${'v'.repeat(43)}`]);
 
       expect(res.status).toBe(409);
       expect(res.body).toEqual({
