@@ -11,6 +11,7 @@ import {
 } from '../../domain/index.js';
 import { ensureOnboardingState } from './ensure-onboarding-state.js';
 import { advanceStep } from '../../domain/advance-step.js';
+import { optionalProfileSchema } from '../optional-profile.schema.js';
 
 export class SetOptionalProfileUseCase {
   constructor(
@@ -32,65 +33,14 @@ export class SetOptionalProfileUseCase {
       throw new OnboardingAlreadyCompletedError();
     }
 
-    const patch: {
-      bio?: string | null;
-      languages?: string[] | null;
-      socialLinks?: Record<string, string> | null;
-    } = {};
-
-    if (data.bio !== undefined) {
-      if (data.bio === null) {
-        patch.bio = null;
-      } else {
-        if (typeof data.bio !== 'string') {
-          throw new AppError('bio must be a string', 400);
-        }
-        const bio = data.bio.trim();
-        if (bio.length > 300) {
-          throw new AppError('bio must be at most 300 characters', 422);
-        }
-        patch.bio = bio.length === 0 ? null : bio;
-      }
+    const parsed = optionalProfileSchema.safeParse(data);
+    if (!parsed.success) {
+      const issue = parsed.error.issues[0];
+      const status = issue.code === 'too_big' && issue.path[0] === 'bio' ? 422 : 400;
+      throw new AppError(issue.message, status);
     }
-
-    if (data.languages !== undefined) {
-      if (data.languages === null) {
-        patch.languages = null;
-      } else {
-        if (!Array.isArray(data.languages)) {
-          throw new AppError('languages must be an array', 400);
-        }
-        patch.languages = data.languages.map((l) => {
-          if (typeof l !== 'string' || l.length === 0 || l.length > 10) {
-            throw new AppError('Each language must be a non-empty string (max 10 chars)', 400);
-          }
-          return l;
-        });
-      }
-    }
-
-    if (data.socialLinks !== undefined) {
-      if (data.socialLinks === null) {
-        patch.socialLinks = null;
-      } else {
-        if (typeof data.socialLinks !== 'object' || Array.isArray(data.socialLinks)) {
-          throw new AppError('socialLinks must be an object', 400);
-        }
-        const entries = Object.entries(data.socialLinks as Record<string, unknown>);
-        patch.socialLinks = Object.fromEntries(
-          entries.map(([key, value]) => {
-            if (typeof value !== 'string' || !/^https?:\/\//i.test(value) || !URL.canParse(value)) {
-              throw new AppError(`socialLinks.${key} must be a valid HTTP or HTTPS URL`, 400);
-            }
-            return [key, value];
-          })
-        );
-      }
-    }
-
-    if (Object.keys(patch).length === 0) {
-      throw new AppError('No optional fields provided', 400);
-    }
+    const patch = parsed.data;
+    if (patch.bio === '') patch.bio = null;
 
     return this.unitOfWork.run(async (tx) => {
       await this.onboardingUsers.lockActiveAccount(context.user.id, tx);
@@ -119,7 +69,7 @@ export class SetOptionalProfileUseCase {
           action: 'ONBOARDING_STEP_OPTIONAL',
           targetType: 'USER',
           targetId: context.user.id,
-          afterState: patch as Record<string, unknown>,
+          afterState: patch,
           ip: context.ip
         },
         tx

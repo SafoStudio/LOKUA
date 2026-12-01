@@ -26,28 +26,26 @@ export class SetDateOfBirthUseCase {
       throw new OnboardingAlreadyCompletedError();
     }
 
-    const age = calculateAge(birthDate);
-    if (age === null || age < 14) {
-      throw new AppError('Minimum registration age is 14', 422);
-    }
-
-    if (context.user.birthDate !== null) {
-      throw new OnboardingStepImmutableError('DATE_OF_BIRTH');
-    }
-
     return this.unitOfWork.run(async (tx) => {
-      await this.onboardingUsers.lockActiveAccount(context.user.id, tx);
+      const account = await this.onboardingUsers.lockActiveAccount(context.user.id, tx);
+      const effectiveDate = account.birthDate ?? birthDate;
+      const age = calculateAge(effectiveDate);
+      if (age === null || age < 14) {
+        throw new AppError('Minimum registration age is 14', 422);
+      }
       const state = await ensureOnboardingState(this.stateRepository, context.user.id, tx);
       if (state.dateOfBirth || state.completedSteps.includes('DATE_OF_BIRTH')) {
         throw new OnboardingStepImmutableError('DATE_OF_BIRTH');
       }
 
-      await this.onboardingUsers.applyDateOfBirth(context.user.id, birthDate, tx);
+      if (account.birthDate === null) {
+        await this.onboardingUsers.applyDateOfBirth(context.user.id, effectiveDate, tx);
+      }
 
       const updated = await this.stateRepository.updateStep(
         state.id,
         {
-          dateOfBirth: birthDate,
+          dateOfBirth: effectiveDate,
           ...advanceStep(state, 'DATE_OF_BIRTH')
         },
         tx
@@ -59,7 +57,7 @@ export class SetDateOfBirthUseCase {
           action: 'ONBOARDING_STEP_DATE_OF_BIRTH',
           targetType: 'USER',
           targetId: context.user.id,
-          afterState: { dateOfBirth: birthDate.toISOString() },
+          afterState: { dateOfBirth: effectiveDate.toISOString() },
           ip: context.ip
         },
         tx

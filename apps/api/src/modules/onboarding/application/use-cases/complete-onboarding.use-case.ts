@@ -1,4 +1,4 @@
-import type { UserOnboardingProvider } from '../../../users/index.js';
+import { calculateAge, type UserOnboardingProvider } from '../../../users/index.js';
 import { AppError } from '../../../../common/index.js';
 import type { UnitOfWork } from '../../../../common/index.js';
 import type { AuditLogger } from '../../../moderation/index.js';
@@ -21,7 +21,7 @@ export class CompleteOnboardingUseCase {
     }
 
     return this.unitOfWork.run(async (tx) => {
-      await this.onboardingUsers.lockActiveAccount(context.user.id, tx);
+      const account = await this.onboardingUsers.lockActiveAccount(context.user.id, tx);
       const state = await this.stateRepository.findByUserId(context.user.id, tx);
       if (!state) {
         throw new AppError('Onboarding not started', 400);
@@ -40,6 +40,10 @@ export class CompleteOnboardingUseCase {
       const missing = required.filter((step) => !state.completedSteps.includes(step));
       if (missing.length > 0) {
         throw new OnboardingIncompleteError(missing);
+      }
+
+      if ((calculateAge(account.birthDate) ?? 0) < 14) {
+        throw new AppError('Minimum registration age is 14', 422);
       }
 
       const completedAt = new Date();

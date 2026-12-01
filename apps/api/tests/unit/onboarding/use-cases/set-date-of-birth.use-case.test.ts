@@ -92,7 +92,12 @@ describe('SetDateOfBirthUseCase', () => {
         ).rejects.toThrow(OnboardingAlreadyCompletedError);
     });
 
-    it('throws 409 if birthDate already set (immutable)', async () => {
+    it('throws 409 if the birth-date step is already completed', async () => {
+        vi.mocked(onboardingUsers.lockActiveAccount).mockResolvedValueOnce({ birthDate: validBirthDate });
+        vi.mocked(stateRepository.findByUserId).mockResolvedValueOnce(createMockOnboardingState({
+            dateOfBirth: validBirthDate,
+            completedSteps: ['DATE_OF_BIRTH']
+        }));
         await expect(
             useCase.execute(
                 { user: createMockAuthUser({ birthDate: validBirthDate }), ip: null },
