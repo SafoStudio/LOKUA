@@ -6,5 +6,6 @@ export interface RegistrationTransaction {
     name: string;
     termsAcceptedAt?: Date;
     passwordHash: string;
+    verificationToken: string;
   }): Promise<AuthUser>;
 }

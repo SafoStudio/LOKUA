@@ -7,6 +7,8 @@ export interface PasskeyChallengeRepository {
     userId?: string | null;
     email?: string | null;
     name?: string | null;
+    sessionVersion?: string | null;
+    signupVerificationId?: string | null;
     expiresAt: Date;
   }): Promise<void>;
 
@@ -14,4 +16,8 @@ export interface PasskeyChallengeRepository {
     challenge: string;
     type: PasskeyChallengeType;
   }): Promise<PasskeyChallenge | null>;
+
+  find(data: { challenge: string; type: PasskeyChallengeType }): Promise<PasskeyChallenge | null>;
+
+  deleteExpiredBatch(limit: number): Promise<boolean>;
 }

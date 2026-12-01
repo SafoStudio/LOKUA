@@ -10,9 +10,7 @@ import type { SecurityContext } from '../security-context.js';
 function getCredentialId(response: unknown): string {
   const id = response && typeof response === 'object' && 'id' in response ? response.id : undefined;
 
-  if (typeof id !== 'string' || !id) {
-    throw new AppError('Invalid Passkey response', 400);
-  }
+  if (typeof id !== 'string' || !id) throw new AppError('Invalid Passkey response', 400);
 
   return id;
 }
@@ -88,7 +86,12 @@ export class CompletePasskeyLoginUseCase {
 
     if (!user) throw new AppError('User not found', 401);
 
-    await this.credentials.updateCounter(credential.credentialId, verification.newCounter);
+    const updated = await this.credentials.updateCounter(
+      credential.credentialId,
+      credential.counter,
+      verification.newCounter
+    );
+    if (!updated) throw new AppError('Passkey authentication must be retried', 401);
 
     await this.securityEvents.record({
       userId: user.id,

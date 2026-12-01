@@ -1,0 +1,8 @@
+type: string
+minLength: 43
+maxLength: 43
+pattern: '^[a-zA-Z0-9_-]{43}$'
+description: >
+  Secret from the signup email link. Bound to the normalized email and this registration
+  process, valid for 15 minutes and consumed atomically with account creation. Never use
+  an enrollment, password reset or legacy email verification token here.

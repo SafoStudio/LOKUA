@@ -30,16 +30,20 @@ export class TypeOrmEmailChangeStore implements EmailChangeStore {
     userId: string,
     currentEmail: string,
     email: string,
-    tokenHash: string
+    tokenHash: string,
+    sessionVersion: string | null
   ): Promise<void> {
     try {
       await this.unitOfWork.run(async (tx) => {
         const manager = toEntityManager(tx);
-        const [account] = await manager.query<{ email: string; status: string }[]>(
-          'SELECT email, status FROM users WHERE id = $1 FOR UPDATE',
-          [userId]
-        );
-        if (account?.status !== 'ACTIVE' || account.email !== currentEmail) {
+        const [account] = await manager.query<
+          { email: string; status: string; session_version: string | null }[]
+        >('SELECT email, status, session_version FROM users WHERE id = $1 FOR UPDATE', [userId]);
+        if (
+          account?.status !== 'ACTIVE' ||
+          account.email !== currentEmail ||
+          account.session_version !== sessionVersion
+        ) {
           throw new AppError('Посилання для зміни email недійсне або прострочене', 400);
         }
         const [matched] = await manager.query<{ id: string }[]>(

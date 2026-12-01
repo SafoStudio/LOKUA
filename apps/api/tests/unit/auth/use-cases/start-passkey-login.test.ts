@@ -7,8 +7,10 @@ import type {
 
 describe('StartPasskeyLoginUseCase', () => {
   const challenges: PasskeyChallengeRepository = {
+    find: vi.fn(),
     create: vi.fn(),
-    consume: vi.fn()
+    consume: vi.fn(),
+    deleteExpiredBatch: vi.fn()
   };
 
   const passkey: PasskeyVerificationService = {

@@ -9,7 +9,6 @@ import {
   PasswordCredentialEntity,
   PasswordCredentialRepositoryAdapter,
   PasswordResetTokenEntity,
-  EmailVerificationTokenEntity,
   GoogleCredentialEntity,
   GoogleCredentialRepositoryAdapter,
   PasskeyCredentialEntity,
@@ -23,6 +22,7 @@ import {
   TypeOrmGoogleLoginTransaction,
   TypeOrmPasskeySignupTransaction
 } from '../../src/modules/auth/infrastructure/index.js';
+import { hashSignupVerification } from '../../src/modules/auth/application/use-cases/request-signup-email.use-case.js';
 import { createHash, randomUUID } from 'node:crypto';
 import express from 'express';
 import request from 'supertest';
@@ -126,23 +126,9 @@ describe('Database & Transactions Integration Tests', () => {
       expect(edited.body.data.currentStep).toBe('OPTIONAL');
       await post('complete').expect(403);
       expect((await users.authUsers.findById(user.id))?.onboardingCompleted).toBe(false);
-      const verification = randomUUID();
-      await dataSource.getRepository(EmailVerificationTokenEntity).insert({
-        userId: user.id,
-        tokenHash: createHash('sha256').update(verification).digest('hex'),
-        expiresAt: new Date(Date.now() + 60_000)
-      });
-      const verify = () => api.get('/api/v1/auth/verify-email').query({ token: verification });
-      const audit = vi
-        .spyOn(SecurityEventRepositoryAdapter.prototype, 'record')
-        .mockRejectedValueOnce(new Error('Simulated audit write failure'));
-      try {
-        await verify().expect(500);
-      } finally {
-        audit.mockRestore();
-      }
-      expect((await users.authUsers.findById(user.id))?.emailVerified).toBe(false);
-      await verify().expect(200);
+      // Legacy links cannot activate credentials created before email ownership was proven.
+      await api.get('/api/v1/auth/verify-email').query({ token: 'legacy-token' }).expect(410);
+      await users.authUsers.markEmailVerified(user.id);
       await post('complete').expect(200);
       const completed = await users.authUsers.findById(user.id);
       expect(completed?.onboardingCompleted).toBe(true);
@@ -425,7 +411,14 @@ describe('Database & Transactions Integration Tests', () => {
         createUsersModule({ dataSource }).authUsers
       );
 
+      await dataSource.getRepository(PasskeyChallengeEntity).insert({
+        challenge: hashSignupVerification('tx-proof'),
+        type: 'SIGNUP_EMAIL',
+        email: 'transaction-pwd@example.com',
+        expiresAt: new Date(Date.now() + 60000)
+      });
       const user = await transaction.createUserWithPasswordCredential({
+        verificationToken: 'tx-proof',
         email: 'transaction-pwd@example.com',
         name: 'Tx User',
         passwordHash: 'hash-value'
@@ -440,8 +433,15 @@ describe('Database & Transactions Integration Tests', () => {
       const cred = await pwdRepo.findByUserId(user.id);
       expect(cred?.passwordHash).toBe('hash-value');
 
+      await dataSource.getRepository(PasskeyChallengeEntity).insert({
+        challenge: hashSignupVerification('tx-proof-2'),
+        type: 'SIGNUP_EMAIL',
+        email: 'transaction-pwd@example.com',
+        expiresAt: new Date(Date.now() + 60000)
+      });
       await expect(
         transaction.createUserWithPasswordCredential({
+          verificationToken: 'tx-proof-2',
           email: 'transaction-pwd@example.com',
           name: 'Another User',
           passwordHash: 'another-hash'
@@ -495,7 +495,24 @@ describe('Database & Transactions Integration Tests', () => {
       );
       const preGeneratedUserId = randomUUID();
 
+      const proof = await dataSource.getRepository(PasskeyChallengeEntity).save({
+        challenge: hashSignupVerification('passkey-proof'),
+        type: 'SIGNUP_EMAIL',
+        email: 'passkey-tx@example.com',
+        expiresAt: new Date(Date.now() + 60000)
+      });
+      await dataSource.getRepository(PasskeyChallengeEntity).insert({
+        challenge: 'tx-passkey-challenge',
+        type: 'SIGNUP',
+        signupVerificationId: proof.id,
+        userId: preGeneratedUserId,
+        email: 'passkey-tx@example.com',
+        name: 'Passkey Tx',
+        expiresAt: new Date(Date.now() + 60000)
+      });
       const user = await transaction.createUserWithPasskeyCredential({
+        verificationToken: 'passkey-proof',
+        challenge: 'tx-passkey-challenge',
         userId: preGeneratedUserId,
         email: 'passkey-tx@example.com',
         name: 'Passkey Tx',

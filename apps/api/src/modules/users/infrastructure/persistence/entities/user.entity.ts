@@ -65,6 +65,16 @@ export class UserEntity {
   @Column({ type: 'uuid', name: 'session_version', nullable: true })
   sessionVersion!: string | null;
 
+  @Column({
+    type: 'timestamptz',
+    name: 'auth_changed_at',
+    nullable: true,
+    select: false,
+    insert: false,
+    update: false
+  })
+  authChangedAt!: Date | null;
+
   @Column({ type: 'timestamptz', name: 'media_cleanup_at', nullable: true })
   mediaCleanupAt!: Date | null;
 

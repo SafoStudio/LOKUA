@@ -2,12 +2,14 @@ import type { PasswordCredentialRepository } from '../ports/password-credential.
 import type { PasswordHasher } from '../ports/password-hasher.js';
 import type { RefreshSessionRepository } from '../ports/refresh-session.repository.js';
 import type { SecurityEventRepository } from '../ports/security-event.repository.js';
+import type { PasswordResetTokenRepository } from '../ports/password-reset-token.repository.js';
 import type { SecurityContext } from '../security-context.js';
 import { AppError } from '../../../../common/index.js';
 import { validatePasswordLength } from '../validation/password.validation.js';
 
 export interface ChangePasswordInput {
   userId: string;
+  sessionVersion: string | null;
   currentPassword: string;
   newPassword: string;
 }
@@ -19,6 +21,7 @@ export class ChangePasswordUseCase {
     },
     private readonly passwordHasher: PasswordHasher,
     private readonly refreshSessions: RefreshSessionRepository,
+    private readonly resetTokens: PasswordResetTokenRepository,
     private readonly securityEvents: SecurityEventRepository
   ) {}
 
@@ -50,6 +53,7 @@ export class ChangePasswordUseCase {
     if (!replaced) throw new AppError('Password changed concurrently', 409);
 
     await this.refreshSessions.revokeAllByUserId(input.userId);
+    await this.resetTokens.invalidateForUser(input.userId);
 
     await this.securityEvents.record({
       userId: input.userId,

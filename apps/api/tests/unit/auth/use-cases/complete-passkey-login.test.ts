@@ -15,6 +15,7 @@ import { createMockAuthUser } from '../../../fixtures/users.fixture.js';
 
 describe('CompletePasskeyLoginUseCase', () => {
   const users: AuthUserProvider = {
+    findByIdForUpdate: vi.fn(),
     findById: vi.fn(),
     findByEmail: vi.fn(),
     create: vi.fn(),
@@ -22,14 +23,18 @@ describe('CompletePasskeyLoginUseCase', () => {
   };
 
   const challenges: PasskeyChallengeRepository = {
+    find: vi.fn(),
     create: vi.fn(),
-    consume: vi.fn()
+    consume: vi.fn(),
+    deleteExpiredBatch: vi.fn()
   };
 
   const credentials: PasskeyCredentialRepository = {
+    deleteByUserId: vi.fn(),
     findByCredentialId: vi.fn(),
     findByUserId: vi.fn(),
     create: vi.fn(),
+    createForSession: vi.fn(),
     updateCounter: vi.fn(),
     delete: vi.fn()
   };
@@ -110,7 +115,7 @@ describe('CompletePasskeyLoginUseCase', () => {
     vi.mocked(credentials.findByCredentialId).mockResolvedValueOnce(mockStoredCredential);
     vi.mocked(passkey.verifyAuthentication).mockResolvedValueOnce({ newCounter: '11' });
     vi.mocked(users.findById).mockResolvedValueOnce(mockUser);
-    vi.mocked(credentials.updateCounter).mockResolvedValueOnce();
+    vi.mocked(credentials.updateCounter).mockResolvedValueOnce(true);
 
     const result = await useCase.execute(
       {
@@ -129,7 +134,7 @@ describe('CompletePasskeyLoginUseCase', () => {
       type: 'AUTHENTICATION'
     });
 
-    expect(credentials.updateCounter).toHaveBeenCalledWith('cred-charlie-id', '11');
+    expect(credentials.updateCounter).toHaveBeenCalledWith('cred-charlie-id', '10', '11');
     expect(securityEvents.record).toHaveBeenCalledWith(
       expect.objectContaining({
         userId: 'user-passkey-1',

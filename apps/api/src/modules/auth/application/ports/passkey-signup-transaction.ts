@@ -6,6 +6,8 @@ export interface PasskeySignupTransaction {
     email: string;
     name: string;
     termsAcceptedAt?: Date;
+    verificationToken: string;
+    challenge: string;
     credential: {
       credentialId: string;
       publicKey: Buffer;

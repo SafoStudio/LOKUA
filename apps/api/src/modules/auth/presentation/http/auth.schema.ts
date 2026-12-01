@@ -4,24 +4,33 @@ const passkeyResponseSchema = z.looseObject({
   id: z.string().min(1)
 });
 
+const signupVerificationToken = z.string().regex(/^[a-zA-Z0-9_-]{43}$/);
+
+export const requestSignupEmailSchema = z.strictObject({
+  email: z.string().trim().toLowerCase().max(255).pipe(z.email())
+});
+
 export const registerSchema = z.object({
-  email: z.email(),
+  verificationToken: signupVerificationToken,
+  email: z.email().max(255),
   name: z.string().trim().min(2).max(50).optional(),
   password: z.string().min(8).max(72),
   termsAccepted: z.literal(true)
 });
 
 export const loginSchema = z.object({
-  email: z.email(),
+  email: z.email().max(255),
   password: z.string().min(1).max(72)
 });
 
 export const passkeySignupOptionsSchema = z.object({
-  email: z.email(),
+  verificationToken: signupVerificationToken,
+  email: z.email().max(255),
   name: z.string().trim().min(2).max(50).optional()
 });
 
 export const passkeySignupVerifySchema = z.object({
+  verificationToken: signupVerificationToken,
   termsAccepted: z.literal(true),
   challenge: z.string().min(1),
   response: passkeyResponseSchema
@@ -42,7 +51,7 @@ export const verifyEmailSchema = z.object({
 });
 
 export const requestPasswordResetSchema = z.object({
-  email: z.email()
+  email: z.email().max(255)
 });
 
 export const resetPasswordSchema = z.object({

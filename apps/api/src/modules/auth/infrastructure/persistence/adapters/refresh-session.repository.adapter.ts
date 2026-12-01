@@ -68,13 +68,34 @@ export class RefreshSessionRepositoryAdapter implements RefreshSessionRepository
   }
 
   async revokeByTokenHash(tokenHash: string): Promise<void> {
-    await this.repository
-      .createQueryBuilder()
-      .update(RefreshSessionEntity)
-      .set({ revokedAt: new Date() })
-      .where('token_hash = :tokenHash', { tokenHash })
-      .andWhere('revoked_at IS NULL')
-      .execute();
+    await this.repository.manager.transaction(async (manager) => {
+      const [candidate] = await manager.query<{ user_id: string }[]>(
+        'SELECT user_id FROM refresh_sessions WHERE token_hash = $1',
+        [tokenHash]
+      );
+      if (!candidate) return;
+
+      await this.lockUser(manager, candidate.user_id);
+      const [session] = await manager.query<
+        { id: string; user_id: string; family_id: string | null }[]
+      >('SELECT id, user_id, family_id FROM refresh_sessions WHERE token_hash = $1 FOR UPDATE', [
+        tokenHash
+      ]);
+      if (!session) return;
+
+      const sessions = manager.getRepository(RefreshSessionEntity);
+      if (session.family_id) {
+        await sessions.update(
+          { userId: session.user_id, familyId: session.family_id, revokedAt: IsNull() },
+          { revokedAt: new Date() }
+        );
+      } else {
+        await sessions.update(
+          { userId: session.user_id, id: session.id, revokedAt: IsNull() },
+          { revokedAt: new Date() }
+        );
+      }
+    });
   }
 
   async revokeAllByUserId(userId: string): Promise<void> {

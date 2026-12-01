@@ -10,6 +10,7 @@ import { createMockAuthUser } from '../../../fixtures/users.fixture.js';
 
 describe('StartPasskeyRegistrationUseCase', () => {
   const users: AuthUserProvider = {
+    findByIdForUpdate: vi.fn(),
     findById: vi.fn(),
     findByEmail: vi.fn(),
     create: vi.fn(),
@@ -17,16 +18,20 @@ describe('StartPasskeyRegistrationUseCase', () => {
   };
 
   const credentials: PasskeyCredentialRepository = {
+    deleteByUserId: vi.fn(),
     findByCredentialId: vi.fn(),
     findByUserId: vi.fn(),
     create: vi.fn(),
+    createForSession: vi.fn(),
     updateCounter: vi.fn(),
     delete: vi.fn()
   };
 
   const challenges: PasskeyChallengeRepository = {
+    find: vi.fn(),
     create: vi.fn(),
-    consume: vi.fn()
+    consume: vi.fn(),
+    deleteExpiredBatch: vi.fn()
   };
 
   const passkey: PasskeyVerificationService = {
@@ -37,6 +42,14 @@ describe('StartPasskeyRegistrationUseCase', () => {
   };
 
   const useCase = new StartPasskeyRegistrationUseCase(users, credentials, challenges, passkey);
+
+  it('rejects enrollment before email ownership is verified', async () => {
+    vi.mocked(users.findById).mockResolvedValueOnce(createMockAuthUser({ emailVerified: false }));
+    await expect(useCase.execute({ userId: 'user-1', sessionVersion: null })).rejects.toMatchObject(
+      { statusCode: 403 }
+    );
+    expect(challenges.create).not.toHaveBeenCalled();
+  });
 
   it('generates options and populates existing credentials in exclude list', async () => {
     const user = createMockAuthUser({
@@ -64,7 +77,7 @@ describe('StartPasskeyRegistrationUseCase', () => {
       options: { challenge: 'reg-ch-123' }
     });
 
-    const result = await useCase.execute({ userId: 'existing-user-1' });
+    const result = await useCase.execute({ userId: 'existing-user-1', sessionVersion: null });
 
     expect(result).toEqual({ options: { challenge: 'reg-ch-123' } });
 
@@ -92,9 +105,21 @@ describe('StartPasskeyRegistrationUseCase', () => {
   it('throws AppError 404 when user is not found', async () => {
     vi.mocked(users.findById).mockResolvedValueOnce(null);
 
-    await expect(useCase.execute({ userId: 'unknown' })).rejects.toMatchObject({
+    await expect(
+      useCase.execute({ userId: 'unknown', sessionVersion: null })
+    ).rejects.toMatchObject({
       statusCode: 404,
       message: 'User not found'
     });
+  });
+
+  it('rejects enrollment authorized before the session was revoked', async () => {
+    vi.mocked(users.findById).mockResolvedValueOnce(
+      createMockAuthUser({ id: 'existing-user-1', sessionVersion: 'new-version' })
+    );
+    await expect(
+      useCase.execute({ userId: 'existing-user-1', sessionVersion: null })
+    ).rejects.toMatchObject({ statusCode: 401 });
+    expect(challenges.create).not.toHaveBeenCalled();
   });
 });
