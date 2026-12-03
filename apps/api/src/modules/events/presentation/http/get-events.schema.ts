@@ -13,7 +13,7 @@ const longitude = mapCoordinate(-180, 180);
 
 const feedFilters = z.object({
   limit: z.coerce.number().int().min(1).max(50).default(20),
-  cursor: z.string().min(1).optional(),
+  cursor: z.string().min(1).max(512).optional(),
   cityId: z.uuid().optional(),
   from: feedDate.optional(),
   to: feedDate.optional(),

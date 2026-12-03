@@ -29,7 +29,7 @@ export function encodeEventCursor(cursor: EventCursor): string {
 }
 
 function decodeCursor(value: string): unknown {
-  if (!/^[A-Za-z0-9_-]+$/.test(value)) {
+  if (value.length > 512 || !/^[A-Za-z0-9_-]+$/.test(value)) {
     throw new Error('Invalid event cursor');
   }
 

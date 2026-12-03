@@ -189,6 +189,24 @@ WHERE email_failed_at IS NOT NULL
 ORDER BY email_failed_at DESC;
 ```
 
+## Cursor pagination
+
+Event feeds, personal events, participation lists, discussions, reviews, notifications and reports
+use keyset pagination with a stable ID tie breaker. Queries fetch at most `limit + 1` rows to return
+`limit` items and determine `pagination.hasMore` without counting the entire result set. The notification
+inbox also counts unread items for its badge.
+
+Pass `pagination.nextCursor` back as `cursor` with the same filters, sort order and view. Reset the
+cursor when those change, and stop loading when `hasMore` is false. Feed pages default to 20 items
+(maximum 50); map pages default to 100 (maximum 200). Feed and map cursors are limited to 512 characters.
+Other list limits are documented in OpenAPI. Geographic searches return bounded matches, and dictionary
+endpoints return their catalogs; these do not expose continuation cursors.
+
+`IndexCursorPagination` adds indexes matching the common list filters and cursor ordering. Distance
+sorting and organizer-wide review sorting can still require sorting matching rows; a page limit alone
+does not bound database work. Check query plans on representative production data before promising
+latency at scale. UUID-only cursors used by some lists require their anchor row to remain in the database.
+
 ## Geolocation behavior
 
 Account-owned locations stay private, including after the creator reference is cleared. Public location

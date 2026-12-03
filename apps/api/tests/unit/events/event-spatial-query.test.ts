@@ -5,6 +5,20 @@ import {
 } from '../../../src/modules/events/presentation/http/get-events.schema.js';
 
 describe('event spatial query validation', () => {
+  it('bounds feed and map pages and rejects oversized cursors', () => {
+    const bounds = { minLat: '50', minLng: '30', maxLat: '51', maxLng: '31' };
+    expect(getEventsQuerySchema.parse({}).limit).toBe(20);
+    expect(getEventsMapQuerySchema.parse(bounds).limit).toBe(100);
+    for (const limit of ['0', '-1', '1.5', '51', 'Infinity']) {
+      expect(getEventsQuerySchema.safeParse({ limit }).success).toBe(false);
+    }
+    expect(getEventsMapQuerySchema.safeParse({ ...bounds, limit: '201' }).success).toBe(false);
+    expect(getEventsQuerySchema.safeParse({ cursor: 'a'.repeat(513) }).success).toBe(false);
+    expect(getEventsMapQuerySchema.safeParse({ ...bounds, cursor: 'a'.repeat(513) }).success).toBe(
+      false
+    );
+  });
+
   it('requires both distance coordinates and accepts the equator and prime meridian', () => {
     expect(
       getEventsQuerySchema.parse({

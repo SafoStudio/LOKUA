@@ -23,7 +23,9 @@ export class DiscussionCommentRepositoryAdapter implements DiscussionCommentRepo
     const builder = this.repository
       .createQueryBuilder('comment')
       .where('comment.event_id = :eventId', { eventId })
-      .andWhere('comment.parent_id IS NOT DISTINCT FROM CAST(:parentId AS uuid)', { parentId })
+      .andWhere(parentId === null ? 'comment.parent_id IS NULL' : 'comment.parent_id = :parentId', {
+        parentId
+      })
       .orderBy('comment.createdAt', 'ASC')
       .addOrderBy('comment.id', 'ASC')
       .limit(limit);
@@ -39,7 +41,7 @@ export class DiscussionCommentRepositoryAdapter implements DiscussionCommentRepo
         `(comment.created_at, comment.id) > (
            SELECT anchor.created_at, anchor.id FROM discussion_comments anchor
            WHERE anchor.id = :cursor AND anchor.event_id = :eventId
-             AND anchor.parent_id IS NOT DISTINCT FROM CAST(:parentId AS uuid)
+             AND ${parentId === null ? 'anchor.parent_id IS NULL' : 'anchor.parent_id = :parentId'}
          )`,
         { cursor }
       );
