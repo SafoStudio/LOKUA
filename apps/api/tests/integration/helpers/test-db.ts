@@ -53,6 +53,8 @@ import { OnboardingStateEntity } from '../../../src/modules/onboarding/infrastru
 
 import { IndexCursorPagination1795784659670 } from '../../../src/db/migrations/1795784659670-IndexCursorPagination.js';
 import { IndexLocationMapBounds1795784659671 } from '../../../src/db/migrations/1795784659671-IndexLocationMapBounds.js';
+import { IndexModerationQueries1795784659672 } from '../../../src/db/migrations/1795784659672-IndexModerationQueries.js';
+import { NarrowOrganizerPaginationIndex1795784659673 } from '../../../src/db/migrations/1795784659673-NarrowOrganizerPaginationIndex.js';
 import { InitialSchema1794056977895 } from '../../../src/db/migrations/1794056977895-InitialSchema.js';
 import { HardenAuthSessions1795784659656 } from '../../../src/db/migrations/1795784659656-HardenAuthSessions.js';
 import { QueueDeletedAccountMedia1795784659657 } from '../../../src/db/migrations/1795784659657-QueueDeletedAccountMedia.js';
@@ -161,7 +163,9 @@ export function createTestDataSource(url: string = TEST_DATABASE_URL): DataSourc
       DeferAuthEmailEligibility1795784659668,
       FenceQueuedPasswordResetRequests1795784659669,
       IndexCursorPagination1795784659670,
-      IndexLocationMapBounds1795784659671
+      IndexLocationMapBounds1795784659671,
+      IndexModerationQueries1795784659672,
+      NarrowOrganizerPaginationIndex1795784659673
     ]
   });
 }

@@ -1,0 +1,1111 @@
+{
+  "workload": {
+    "counts": {
+      "users": 100000,
+      "reports": 200000,
+      "events": 100000,
+      "event_participations": 200000
+    },
+    "now": "2026-12-03T00:00:00Z",
+    "runs": 5,
+    "warmup": 1,
+    "timing": "median execution time, TIMING OFF",
+    "data": "Synthetic, temporary tables; no production latency claim. Hot reporter owns 20% of reports. Temporary blocks are 0.2% of users. Statistics cover one day and one year."
+  },
+  "server": "PostgreSQL 16.4 on x86_64-pc-linux-musl, compiled by gcc (Alpine 13.2.1_git20240309) 13.2.1 20240309, 64-bit",
+  "baselineIndexes": [
+    {
+      "table": "users",
+      "name": "bench_base_0",
+      "original": "PK_a3ffb1c0c8416b9fc6f907b7433",
+      "definition": "CREATE UNIQUE INDEX \"PK_a3ffb1c0c8416b9fc6f907b7433\" ON public.users USING btree (id)"
+    },
+    {
+      "table": "users",
+      "name": "bench_base_1",
+      "original": "UQ_97672ac88f789774dd47f7c8be3",
+      "definition": "CREATE UNIQUE INDEX \"UQ_97672ac88f789774dd47f7c8be3\" ON public.users USING btree (email)"
+    },
+    {
+      "table": "users",
+      "name": "bench_base_2",
+      "original": "idx_users_city_id",
+      "definition": "CREATE INDEX idx_users_city_id ON public.users USING btree (city_id)"
+    },
+    {
+      "table": "users",
+      "name": "bench_base_3",
+      "original": "idx_users_media_cleanup_at",
+      "definition": "CREATE INDEX idx_users_media_cleanup_at ON public.users USING btree (media_cleanup_at, id) WHERE (media_cleanup_at IS NOT NULL)"
+    },
+    {
+      "table": "reports",
+      "name": "bench_base_4",
+      "original": "PK_d9013193989303580053c0b5ef6",
+      "definition": "CREATE UNIQUE INDEX \"PK_d9013193989303580053c0b5ef6\" ON public.reports USING btree (id)"
+    },
+    {
+      "table": "reports",
+      "name": "bench_base_5",
+      "original": "idx_reports_cursor",
+      "definition": "CREATE INDEX idx_reports_cursor ON public.reports USING btree (created_at, id)"
+    },
+    {
+      "table": "reports",
+      "name": "bench_base_6",
+      "original": "idx_reports_moderator_id",
+      "definition": "CREATE INDEX idx_reports_moderator_id ON public.reports USING btree (assigned_moderator_id)"
+    },
+    {
+      "table": "reports",
+      "name": "bench_base_7",
+      "original": "idx_reports_object",
+      "definition": "CREATE INDEX idx_reports_object ON public.reports USING btree (object_type, object_id)"
+    },
+    {
+      "table": "reports",
+      "name": "bench_base_8",
+      "original": "idx_reports_reporter_id",
+      "definition": "CREATE INDEX idx_reports_reporter_id ON public.reports USING btree (reporter_id)"
+    },
+    {
+      "table": "reports",
+      "name": "bench_base_9",
+      "original": "idx_reports_status",
+      "definition": "CREATE INDEX idx_reports_status ON public.reports USING btree (status)"
+    },
+    {
+      "table": "reports",
+      "name": "bench_base_10",
+      "original": "idx_reports_status_cursor",
+      "definition": "CREATE INDEX idx_reports_status_cursor ON public.reports USING btree (status, created_at, id)"
+    },
+    {
+      "table": "events",
+      "name": "bench_base_11",
+      "original": "PK_40731c7151fe4be3116e45ddf73",
+      "definition": "CREATE UNIQUE INDEX \"PK_40731c7151fe4be3116e45ddf73\" ON public.events USING btree (id)"
+    },
+    {
+      "table": "events",
+      "name": "bench_base_12",
+      "original": "idx_event_cover_image_key",
+      "definition": "CREATE INDEX idx_event_cover_image_key ON public.events USING btree (image_storage_key(cover_url))"
+    },
+    {
+      "table": "events",
+      "name": "bench_base_13",
+      "original": "idx_event_media_image_keys",
+      "definition": "CREATE INDEX idx_event_media_image_keys ON public.events USING gin (image_storage_keys(media_urls))"
+    },
+    {
+      "table": "events",
+      "name": "bench_base_14",
+      "original": "idx_events_category_id",
+      "definition": "CREATE INDEX idx_events_category_id ON public.events USING btree (category_id)"
+    },
+    {
+      "table": "events",
+      "name": "bench_base_15",
+      "original": "idx_events_description_trgm",
+      "definition": "CREATE INDEX idx_events_description_trgm ON public.events USING gin (description gin_trgm_ops)"
+    },
+    {
+      "table": "events",
+      "name": "bench_base_16",
+      "original": "idx_events_drafts_cursor",
+      "definition": "CREATE INDEX idx_events_drafts_cursor ON public.events USING btree (organizer_id, updated_at, id) WHERE ((status)::text = 'DRAFT'::text)"
+    },
+    {
+      "table": "events",
+      "name": "bench_base_17",
+      "original": "idx_events_feed_cursor",
+      "definition": "CREATE INDEX idx_events_feed_cursor ON public.events USING btree (first_starts_at, id) WHERE (((status)::text = ANY ((ARRAY['PUBLISHED'::character varying, 'FULL'::character varying])::text[])) AND (is_hidden_by_admin = false))"
+    },
+    {
+      "table": "events",
+      "name": "bench_base_18",
+      "original": "idx_events_first_starts_at",
+      "definition": "CREATE INDEX idx_events_first_starts_at ON public.events USING btree (first_starts_at)"
+    },
+    {
+      "table": "events",
+      "name": "bench_base_19",
+      "original": "idx_events_history_cursor",
+      "definition": "CREATE INDEX idx_events_history_cursor ON public.events USING btree (organizer_id, first_ends_at, id) WHERE (((status)::text = 'COMPLETED'::text) AND (is_hidden_by_admin = false))"
+    },
+    {
+      "table": "events",
+      "name": "bench_base_20",
+      "original": "idx_events_organizer_cursor",
+      "definition": "CREATE INDEX idx_events_organizer_cursor ON public.events USING btree (organizer_id, first_starts_at, id)"
+    },
+    {
+      "table": "events",
+      "name": "bench_base_21",
+      "original": "idx_events_organizer_id",
+      "definition": "CREATE INDEX idx_events_organizer_id ON public.events USING btree (organizer_id)"
+    },
+    {
+      "table": "events",
+      "name": "bench_base_22",
+      "original": "idx_events_primary_location_id",
+      "definition": "CREATE INDEX idx_events_primary_location_id ON public.events USING btree (primary_location_id)"
+    },
+    {
+      "table": "events",
+      "name": "bench_base_23",
+      "original": "idx_events_status",
+      "definition": "CREATE INDEX idx_events_status ON public.events USING btree (status)"
+    },
+    {
+      "table": "events",
+      "name": "bench_base_24",
+      "original": "idx_events_title_trgm",
+      "definition": "CREATE INDEX idx_events_title_trgm ON public.events USING gin (title gin_trgm_ops)"
+    },
+    {
+      "table": "event_participations",
+      "name": "bench_base_25",
+      "original": "PK_591a28b162350ee6dea2b08739f",
+      "definition": "CREATE UNIQUE INDEX \"PK_591a28b162350ee6dea2b08739f\" ON public.event_participations USING btree (id)"
+    },
+    {
+      "table": "event_participations",
+      "name": "bench_base_26",
+      "original": "idx_participations_cursor",
+      "definition": "CREATE INDEX idx_participations_cursor ON public.event_participations USING btree (event_id, status, id)"
+    },
+    {
+      "table": "event_participations",
+      "name": "bench_base_27",
+      "original": "idx_participations_event_id",
+      "definition": "CREATE INDEX idx_participations_event_id ON public.event_participations USING btree (event_id)"
+    },
+    {
+      "table": "event_participations",
+      "name": "bench_base_28",
+      "original": "idx_participations_status",
+      "definition": "CREATE INDEX idx_participations_status ON public.event_participations USING btree (status)"
+    },
+    {
+      "table": "event_participations",
+      "name": "bench_base_29",
+      "original": "idx_participations_unique_pair",
+      "definition": "CREATE UNIQUE INDEX idx_participations_unique_pair ON public.event_participations USING btree (event_id, user_id)"
+    },
+    {
+      "table": "event_participations",
+      "name": "bench_base_30",
+      "original": "idx_participations_user_id",
+      "definition": "CREATE INDEX idx_participations_user_id ON public.event_participations USING btree (user_id)"
+    }
+  ],
+  "measurements": [
+    {
+      "state": "baseline",
+      "name": "report_quota_hot",
+      "sql": "SELECT count(*) FROM bench_reports WHERE reporter_id = md5(($1::int)::text)::uuid AND created_at > $2",
+      "values": [1, "2026-12-02T23:00:00Z"],
+      "executionMs": 0.044,
+      "planningMs": 0.062,
+      "localHits": 23,
+      "localReads": 0,
+      "tempReads": 0,
+      "tempWrites": 0,
+      "nodes": [
+        {
+          "type": "Aggregate",
+          "rows": 1,
+          "loops": 1
+        },
+        {
+          "type": "Bitmap Heap Scan",
+          "rows": 4,
+          "loops": 1,
+          "removed": 16,
+          "filter": "(reporter_id = 'c4ca4238-a0b9-2382-0dcc-509a6f75849b'::uuid)"
+        },
+        {
+          "type": "Bitmap Index Scan",
+          "index": "bench_base_5",
+          "rows": 20,
+          "loops": 1,
+          "condition": "(created_at > '2026-12-02 23:00:00+00'::timestamp with time zone)"
+        }
+      ]
+    },
+    {
+      "state": "baseline",
+      "name": "report_quota_regular",
+      "sql": "SELECT count(*) FROM bench_reports WHERE reporter_id = md5(($1::int)::text)::uuid AND created_at > $2",
+      "values": [2, "2026-12-02T23:00:00Z"],
+      "executionMs": 0.084,
+      "planningMs": 0.075,
+      "localHits": 5,
+      "localReads": 0,
+      "tempReads": 0,
+      "tempWrites": 0,
+      "nodes": [
+        {
+          "type": "Aggregate",
+          "rows": 1,
+          "loops": 1
+        },
+        {
+          "type": "Bitmap Heap Scan",
+          "rows": 0,
+          "loops": 1
+        },
+        {
+          "type": "BitmapAnd",
+          "rows": 0,
+          "loops": 1
+        },
+        {
+          "type": "Bitmap Index Scan",
+          "index": "bench_base_5",
+          "rows": 20,
+          "loops": 1,
+          "condition": "(created_at > '2026-12-02 23:00:00+00'::timestamp with time zone)"
+        },
+        {
+          "type": "Bitmap Index Scan",
+          "index": "bench_base_8",
+          "rows": 160,
+          "loops": 1,
+          "condition": "(reporter_id = 'c81e728d-9d4c-2f63-6f06-7f89cc14862c'::uuid)"
+        }
+      ]
+    },
+    {
+      "state": "baseline",
+      "name": "block_expiry",
+      "sql": "SELECT id FROM bench_users WHERE status = 'BLOCKED_TEMPORARY' AND blocked_until <= $1 ORDER BY blocked_until, id LIMIT 100 FOR UPDATE SKIP LOCKED",
+      "values": ["2026-12-03T00:00:00Z"],
+      "executionMs": 6.1,
+      "planningMs": 0.051,
+      "localHits": 100,
+      "localReads": 1630,
+      "tempReads": 0,
+      "tempWrites": 0,
+      "nodes": [
+        {
+          "type": "Limit",
+          "rows": 100,
+          "loops": 1
+        },
+        {
+          "type": "LockRows",
+          "rows": 100,
+          "loops": 1
+        },
+        {
+          "type": "Sort",
+          "rows": 100,
+          "loops": 1
+        },
+        {
+          "type": "Seq Scan",
+          "rows": 110,
+          "loops": 1,
+          "removed": 99890,
+          "filter": "((blocked_until <= '2026-12-03 00:00:00+00'::timestamp with time zone) AND ((status)::text = 'BLOCKED_TEMPORARY'::text))"
+        }
+      ]
+    },
+    {
+      "state": "baseline",
+      "name": "open_report",
+      "sql": "SELECT EXISTS (SELECT 1 FROM bench_reports WHERE reporter_id = md5((1)::text)::uuid AND object_type = 'EVENT' AND object_id = md5((35)::text)::uuid AND status IN ('NEW', 'IN_PROGRESS'))",
+      "values": [],
+      "executionMs": 0.023,
+      "planningMs": 0.078,
+      "localHits": 4,
+      "localReads": 0,
+      "tempReads": 0,
+      "tempWrites": 0,
+      "nodes": [
+        {
+          "type": "Result",
+          "rows": 1,
+          "loops": 1
+        },
+        {
+          "type": "Index Scan",
+          "index": "bench_base_7",
+          "rows": 1,
+          "loops": 1,
+          "removed": 0,
+          "condition": "(((object_type)::text = 'EVENT'::text) AND (object_id = '1c383cd3-0b7c-298a-b502-93adfecb7b18'::uuid))",
+          "filter": "(((status)::text = ANY ('{NEW,IN_PROGRESS}'::text[])) AND (reporter_id = 'c4ca4238-a0b9-2382-0dcc-509a6f75849b'::uuid))"
+        }
+      ]
+    },
+    {
+      "state": "baseline",
+      "name": "statistics_users_day",
+      "sql": "SELECT count(*)::int FROM bench_users WHERE created_at >= $1 AND created_at < $2",
+      "values": ["2026-12-02T00:00:00Z", "2026-12-03T00:00:00Z"],
+      "executionMs": 5.11,
+      "planningMs": 0.037,
+      "localHits": 0,
+      "localReads": 1630,
+      "tempReads": 0,
+      "tempWrites": 0,
+      "nodes": [
+        {
+          "type": "Aggregate",
+          "rows": 1,
+          "loops": 1
+        },
+        {
+          "type": "Seq Scan",
+          "rows": 266,
+          "loops": 1,
+          "removed": 99734,
+          "filter": "((created_at >= '2026-12-02 00:00:00+00'::timestamp with time zone) AND (created_at < '2026-12-03 00:00:00+00'::timestamp with time zone))"
+        }
+      ]
+    },
+    {
+      "state": "baseline",
+      "name": "statistics_events_day",
+      "sql": "SELECT count(*)::int FROM bench_events WHERE published_at >= $1 AND published_at < $2",
+      "values": ["2026-12-02T00:00:00Z", "2026-12-03T00:00:00Z"],
+      "executionMs": 8.626,
+      "planningMs": 0.05,
+      "localHits": 0,
+      "localReads": 2500,
+      "tempReads": 0,
+      "tempWrites": 0,
+      "nodes": [
+        {
+          "type": "Aggregate",
+          "rows": 1,
+          "loops": 1
+        },
+        {
+          "type": "Seq Scan",
+          "rows": 213,
+          "loops": 1,
+          "removed": 99787,
+          "filter": "((published_at >= '2026-12-02 00:00:00+00'::timestamp with time zone) AND (published_at < '2026-12-03 00:00:00+00'::timestamp with time zone))"
+        }
+      ]
+    },
+    {
+      "state": "baseline",
+      "name": "statistics_applications_day",
+      "sql": "SELECT count(*)::int FROM bench_event_participations WHERE created_at >= $1 AND created_at < $2 AND entry_mode = 'REQUEST'",
+      "values": ["2026-12-02T00:00:00Z", "2026-12-03T00:00:00Z"],
+      "executionMs": 11.062,
+      "planningMs": 0.038,
+      "localHits": 0,
+      "localReads": 3077,
+      "tempReads": 0,
+      "tempWrites": 0,
+      "nodes": [
+        {
+          "type": "Aggregate",
+          "rows": 1,
+          "loops": 1
+        },
+        {
+          "type": "Seq Scan",
+          "rows": 134,
+          "loops": 1,
+          "removed": 199866,
+          "filter": "((created_at >= '2026-12-02 00:00:00+00'::timestamp with time zone) AND (created_at < '2026-12-03 00:00:00+00'::timestamp with time zone) AND ((entry_mode)::text = 'REQUEST'::text))"
+        }
+      ]
+    },
+    {
+      "state": "baseline",
+      "name": "statistics_users_year",
+      "sql": "SELECT count(*)::int FROM bench_users WHERE created_at >= $1 AND created_at < $2",
+      "values": ["2025-12-03T00:00:00Z", "2026-12-03T00:00:00Z"],
+      "executionMs": 7.443,
+      "planningMs": 0.046,
+      "localHits": 0,
+      "localReads": 1630,
+      "tempReads": 0,
+      "tempWrites": 0,
+      "nodes": [
+        {
+          "type": "Aggregate",
+          "rows": 1,
+          "loops": 1
+        },
+        {
+          "type": "Seq Scan",
+          "rows": 100000,
+          "loops": 1,
+          "removed": 0,
+          "filter": "((created_at >= '2025-12-03 00:00:00+00'::timestamp with time zone) AND (created_at < '2026-12-03 00:00:00+00'::timestamp with time zone))"
+        }
+      ]
+    },
+    {
+      "state": "baseline",
+      "name": "statistics_events_year",
+      "sql": "SELECT count(*)::int FROM bench_events WHERE published_at >= $1 AND published_at < $2",
+      "values": ["2025-12-03T00:00:00Z", "2026-12-03T00:00:00Z"],
+      "executionMs": 10.203,
+      "planningMs": 0.044,
+      "localHits": 0,
+      "localReads": 2500,
+      "tempReads": 0,
+      "tempWrites": 0,
+      "nodes": [
+        {
+          "type": "Aggregate",
+          "rows": 1,
+          "loops": 1
+        },
+        {
+          "type": "Seq Scan",
+          "rows": 80000,
+          "loops": 1,
+          "removed": 20000,
+          "filter": "((published_at >= '2025-12-03 00:00:00+00'::timestamp with time zone) AND (published_at < '2026-12-03 00:00:00+00'::timestamp with time zone))"
+        }
+      ]
+    },
+    {
+      "state": "baseline",
+      "name": "statistics_applications_year",
+      "sql": "SELECT count(*)::int FROM bench_event_participations WHERE created_at >= $1 AND created_at < $2 AND entry_mode = 'REQUEST'",
+      "values": ["2025-12-03T00:00:00Z", "2026-12-03T00:00:00Z"],
+      "executionMs": 14.773,
+      "planningMs": 0.032,
+      "localHits": 0,
+      "localReads": 3077,
+      "tempReads": 0,
+      "tempWrites": 0,
+      "nodes": [
+        {
+          "type": "Aggregate",
+          "rows": 1,
+          "loops": 1
+        },
+        {
+          "type": "Seq Scan",
+          "rows": 50000,
+          "loops": 1,
+          "removed": 150000,
+          "filter": "((created_at >= '2025-12-03 00:00:00+00'::timestamp with time zone) AND (created_at < '2026-12-03 00:00:00+00'::timestamp with time zone) AND ((entry_mode)::text = 'REQUEST'::text))"
+        }
+      ]
+    },
+    {
+      "state": "with_candidates",
+      "name": "report_quota_hot",
+      "sql": "SELECT count(*) FROM bench_reports WHERE reporter_id = md5(($1::int)::text)::uuid AND created_at > $2",
+      "values": [1, "2026-12-02T23:00:00Z"],
+      "executionMs": 0.042,
+      "planningMs": 0.068,
+      "localHits": 7,
+      "localReads": 0,
+      "tempReads": 0,
+      "tempWrites": 0,
+      "nodes": [
+        {
+          "type": "Aggregate",
+          "rows": 1,
+          "loops": 1
+        },
+        {
+          "type": "Bitmap Heap Scan",
+          "rows": 4,
+          "loops": 1
+        },
+        {
+          "type": "Bitmap Index Scan",
+          "index": "idx_reports_reporter_created",
+          "rows": 4,
+          "loops": 1,
+          "condition": "((reporter_id = 'c4ca4238-a0b9-2382-0dcc-509a6f75849b'::uuid) AND (created_at > '2026-12-02 23:00:00+00'::timestamp with time zone))"
+        }
+      ]
+    },
+    {
+      "state": "with_candidates",
+      "name": "report_quota_regular",
+      "sql": "SELECT count(*) FROM bench_reports WHERE reporter_id = md5(($1::int)::text)::uuid AND created_at > $2",
+      "values": [2, "2026-12-02T23:00:00Z"],
+      "executionMs": 0.022,
+      "planningMs": 0.065,
+      "localHits": 3,
+      "localReads": 0,
+      "tempReads": 0,
+      "tempWrites": 0,
+      "nodes": [
+        {
+          "type": "Aggregate",
+          "rows": 1,
+          "loops": 1
+        },
+        {
+          "type": "Index Only Scan",
+          "index": "idx_reports_reporter_created",
+          "rows": 0,
+          "loops": 1,
+          "condition": "((reporter_id = 'c81e728d-9d4c-2f63-6f06-7f89cc14862c'::uuid) AND (created_at > '2026-12-02 23:00:00+00'::timestamp with time zone))"
+        }
+      ]
+    },
+    {
+      "state": "with_candidates",
+      "name": "block_expiry",
+      "sql": "SELECT id FROM bench_users WHERE status = 'BLOCKED_TEMPORARY' AND blocked_until <= $1 ORDER BY blocked_until, id LIMIT 100 FOR UPDATE SKIP LOCKED",
+      "values": ["2026-12-03T00:00:00Z"],
+      "executionMs": 0.06,
+      "planningMs": 0.041,
+      "localHits": 201,
+      "localReads": 0,
+      "tempReads": 0,
+      "tempWrites": 0,
+      "nodes": [
+        {
+          "type": "Limit",
+          "rows": 100,
+          "loops": 1
+        },
+        {
+          "type": "LockRows",
+          "rows": 100,
+          "loops": 1
+        },
+        {
+          "type": "Index Scan",
+          "index": "idx_users_block_expiry",
+          "rows": 100,
+          "loops": 1,
+          "removed": 0,
+          "condition": "(blocked_until <= '2026-12-03 00:00:00+00'::timestamp with time zone)",
+          "filter": "((status)::text = 'BLOCKED_TEMPORARY'::text)"
+        }
+      ]
+    },
+    {
+      "state": "with_candidates",
+      "name": "open_report",
+      "sql": "SELECT EXISTS (SELECT 1 FROM bench_reports WHERE reporter_id = md5((1)::text)::uuid AND object_type = 'EVENT' AND object_id = md5((35)::text)::uuid AND status IN ('NEW', 'IN_PROGRESS'))",
+      "values": [],
+      "executionMs": 0.026,
+      "planningMs": 0.072,
+      "localHits": 4,
+      "localReads": 0,
+      "tempReads": 0,
+      "tempWrites": 0,
+      "nodes": [
+        {
+          "type": "Result",
+          "rows": 1,
+          "loops": 1
+        },
+        {
+          "type": "Index Scan",
+          "index": "bench_base_7",
+          "rows": 1,
+          "loops": 1,
+          "removed": 0,
+          "condition": "(((object_type)::text = 'EVENT'::text) AND (object_id = '1c383cd3-0b7c-298a-b502-93adfecb7b18'::uuid))",
+          "filter": "(((status)::text = ANY ('{NEW,IN_PROGRESS}'::text[])) AND (reporter_id = 'c4ca4238-a0b9-2382-0dcc-509a6f75849b'::uuid))"
+        }
+      ]
+    },
+    {
+      "state": "with_candidates",
+      "name": "statistics_users_day",
+      "sql": "SELECT count(*)::int FROM bench_users WHERE created_at >= $1 AND created_at < $2",
+      "values": ["2026-12-02T00:00:00Z", "2026-12-03T00:00:00Z"],
+      "executionMs": 0.155,
+      "planningMs": 0.073,
+      "localHits": 269,
+      "localReads": 0,
+      "tempReads": 0,
+      "tempWrites": 0,
+      "nodes": [
+        {
+          "type": "Aggregate",
+          "rows": 1,
+          "loops": 1
+        },
+        {
+          "type": "Bitmap Heap Scan",
+          "rows": 266,
+          "loops": 1
+        },
+        {
+          "type": "Bitmap Index Scan",
+          "index": "idx_users_registered_at",
+          "rows": 266,
+          "loops": 1,
+          "condition": "((created_at >= '2026-12-02 00:00:00+00'::timestamp with time zone) AND (created_at < '2026-12-03 00:00:00+00'::timestamp with time zone))"
+        }
+      ]
+    },
+    {
+      "state": "with_candidates",
+      "name": "statistics_events_day",
+      "sql": "SELECT count(*)::int FROM bench_events WHERE published_at >= $1 AND published_at < $2",
+      "values": ["2026-12-02T00:00:00Z", "2026-12-03T00:00:00Z"],
+      "executionMs": 0.108,
+      "planningMs": 0.033,
+      "localHits": 216,
+      "localReads": 0,
+      "tempReads": 0,
+      "tempWrites": 0,
+      "nodes": [
+        {
+          "type": "Aggregate",
+          "rows": 1,
+          "loops": 1
+        },
+        {
+          "type": "Bitmap Heap Scan",
+          "rows": 213,
+          "loops": 1
+        },
+        {
+          "type": "Bitmap Index Scan",
+          "index": "idx_events_published_at",
+          "rows": 213,
+          "loops": 1,
+          "condition": "((published_at >= '2026-12-02 00:00:00+00'::timestamp with time zone) AND (published_at < '2026-12-03 00:00:00+00'::timestamp with time zone))"
+        }
+      ]
+    },
+    {
+      "state": "with_candidates",
+      "name": "statistics_applications_day",
+      "sql": "SELECT count(*)::int FROM bench_event_participations WHERE created_at >= $1 AND created_at < $2 AND entry_mode = 'REQUEST'",
+      "values": ["2026-12-02T00:00:00Z", "2026-12-03T00:00:00Z"],
+      "executionMs": 0.072,
+      "planningMs": 0.027,
+      "localHits": 136,
+      "localReads": 0,
+      "tempReads": 0,
+      "tempWrites": 0,
+      "nodes": [
+        {
+          "type": "Aggregate",
+          "rows": 1,
+          "loops": 1
+        },
+        {
+          "type": "Bitmap Heap Scan",
+          "rows": 134,
+          "loops": 1
+        },
+        {
+          "type": "Bitmap Index Scan",
+          "index": "idx_participations_requested_at",
+          "rows": 134,
+          "loops": 1,
+          "condition": "((created_at >= '2026-12-02 00:00:00+00'::timestamp with time zone) AND (created_at < '2026-12-03 00:00:00+00'::timestamp with time zone))"
+        }
+      ]
+    },
+    {
+      "state": "with_candidates",
+      "name": "statistics_users_year",
+      "sql": "SELECT count(*)::int FROM bench_users WHERE created_at >= $1 AND created_at < $2",
+      "values": ["2025-12-03T00:00:00Z", "2026-12-03T00:00:00Z"],
+      "executionMs": 7.472,
+      "planningMs": 0.108,
+      "localHits": 1,
+      "localReads": 1629,
+      "tempReads": 0,
+      "tempWrites": 0,
+      "nodes": [
+        {
+          "type": "Aggregate",
+          "rows": 1,
+          "loops": 1
+        },
+        {
+          "type": "Seq Scan",
+          "rows": 100000,
+          "loops": 1,
+          "removed": 0,
+          "filter": "((created_at >= '2025-12-03 00:00:00+00'::timestamp with time zone) AND (created_at < '2026-12-03 00:00:00+00'::timestamp with time zone))"
+        }
+      ]
+    },
+    {
+      "state": "with_candidates",
+      "name": "statistics_events_year",
+      "sql": "SELECT count(*)::int FROM bench_events WHERE published_at >= $1 AND published_at < $2",
+      "values": ["2025-12-03T00:00:00Z", "2026-12-03T00:00:00Z"],
+      "executionMs": 10.148,
+      "planningMs": 0.068,
+      "localHits": 0,
+      "localReads": 2500,
+      "tempReads": 0,
+      "tempWrites": 0,
+      "nodes": [
+        {
+          "type": "Aggregate",
+          "rows": 1,
+          "loops": 1
+        },
+        {
+          "type": "Seq Scan",
+          "rows": 80000,
+          "loops": 1,
+          "removed": 20000,
+          "filter": "((published_at >= '2025-12-03 00:00:00+00'::timestamp with time zone) AND (published_at < '2026-12-03 00:00:00+00'::timestamp with time zone))"
+        }
+      ]
+    },
+    {
+      "state": "with_candidates",
+      "name": "statistics_applications_year",
+      "sql": "SELECT count(*)::int FROM bench_event_participations WHERE created_at >= $1 AND created_at < $2 AND entry_mode = 'REQUEST'",
+      "values": ["2025-12-03T00:00:00Z", "2026-12-03T00:00:00Z"],
+      "executionMs": 9.405,
+      "planningMs": 0.048,
+      "localHits": 0,
+      "localReads": 3215,
+      "tempReads": 0,
+      "tempWrites": 0,
+      "nodes": [
+        {
+          "type": "Aggregate",
+          "rows": 1,
+          "loops": 1
+        },
+        {
+          "type": "Bitmap Heap Scan",
+          "rows": 50000,
+          "loops": 1
+        },
+        {
+          "type": "Bitmap Index Scan",
+          "index": "idx_participations_requested_at",
+          "rows": 50000,
+          "loops": 1,
+          "condition": "((created_at >= '2025-12-03 00:00:00+00'::timestamp with time zone) AND (created_at < '2026-12-03 00:00:00+00'::timestamp with time zone))"
+        }
+      ]
+    },
+    {
+      "state": "retained",
+      "name": "report_quota_hot",
+      "sql": "SELECT count(*) FROM bench_reports WHERE reporter_id = md5(($1::int)::text)::uuid AND created_at > $2",
+      "values": [1, "2026-12-02T23:00:00Z"],
+      "executionMs": 0.033,
+      "planningMs": 0.079,
+      "localHits": 23,
+      "localReads": 0,
+      "tempReads": 0,
+      "tempWrites": 0,
+      "nodes": [
+        {
+          "type": "Aggregate",
+          "rows": 1,
+          "loops": 1
+        },
+        {
+          "type": "Bitmap Heap Scan",
+          "rows": 4,
+          "loops": 1,
+          "removed": 16,
+          "filter": "(reporter_id = 'c4ca4238-a0b9-2382-0dcc-509a6f75849b'::uuid)"
+        },
+        {
+          "type": "Bitmap Index Scan",
+          "index": "bench_base_5",
+          "rows": 20,
+          "loops": 1,
+          "condition": "(created_at > '2026-12-02 23:00:00+00'::timestamp with time zone)"
+        }
+      ]
+    },
+    {
+      "state": "retained",
+      "name": "report_quota_regular",
+      "sql": "SELECT count(*) FROM bench_reports WHERE reporter_id = md5(($1::int)::text)::uuid AND created_at > $2",
+      "values": [2, "2026-12-02T23:00:00Z"],
+      "executionMs": 0.047,
+      "planningMs": 0.073,
+      "localHits": 5,
+      "localReads": 0,
+      "tempReads": 0,
+      "tempWrites": 0,
+      "nodes": [
+        {
+          "type": "Aggregate",
+          "rows": 1,
+          "loops": 1
+        },
+        {
+          "type": "Bitmap Heap Scan",
+          "rows": 0,
+          "loops": 1
+        },
+        {
+          "type": "BitmapAnd",
+          "rows": 0,
+          "loops": 1
+        },
+        {
+          "type": "Bitmap Index Scan",
+          "index": "bench_base_5",
+          "rows": 20,
+          "loops": 1,
+          "condition": "(created_at > '2026-12-02 23:00:00+00'::timestamp with time zone)"
+        },
+        {
+          "type": "Bitmap Index Scan",
+          "index": "bench_base_8",
+          "rows": 160,
+          "loops": 1,
+          "condition": "(reporter_id = 'c81e728d-9d4c-2f63-6f06-7f89cc14862c'::uuid)"
+        }
+      ]
+    },
+    {
+      "state": "retained",
+      "name": "block_expiry",
+      "sql": "SELECT id FROM bench_users WHERE status = 'BLOCKED_TEMPORARY' AND blocked_until <= $1 ORDER BY blocked_until, id LIMIT 100 FOR UPDATE SKIP LOCKED",
+      "values": ["2026-12-03T00:00:00Z"],
+      "executionMs": 0.064,
+      "planningMs": 0.031,
+      "localHits": 201,
+      "localReads": 0,
+      "tempReads": 0,
+      "tempWrites": 0,
+      "nodes": [
+        {
+          "type": "Limit",
+          "rows": 100,
+          "loops": 1
+        },
+        {
+          "type": "LockRows",
+          "rows": 100,
+          "loops": 1
+        },
+        {
+          "type": "Index Scan",
+          "index": "idx_users_block_expiry",
+          "rows": 100,
+          "loops": 1,
+          "removed": 0,
+          "condition": "(blocked_until <= '2026-12-03 00:00:00+00'::timestamp with time zone)",
+          "filter": "((status)::text = 'BLOCKED_TEMPORARY'::text)"
+        }
+      ]
+    },
+    {
+      "state": "retained",
+      "name": "open_report",
+      "sql": "SELECT EXISTS (SELECT 1 FROM bench_reports WHERE reporter_id = md5((1)::text)::uuid AND object_type = 'EVENT' AND object_id = md5((35)::text)::uuid AND status IN ('NEW', 'IN_PROGRESS'))",
+      "values": [],
+      "executionMs": 0.026,
+      "planningMs": 0.072,
+      "localHits": 4,
+      "localReads": 0,
+      "tempReads": 0,
+      "tempWrites": 0,
+      "nodes": [
+        {
+          "type": "Result",
+          "rows": 1,
+          "loops": 1
+        },
+        {
+          "type": "Index Scan",
+          "index": "bench_base_7",
+          "rows": 1,
+          "loops": 1,
+          "removed": 0,
+          "condition": "(((object_type)::text = 'EVENT'::text) AND (object_id = '1c383cd3-0b7c-298a-b502-93adfecb7b18'::uuid))",
+          "filter": "(((status)::text = ANY ('{NEW,IN_PROGRESS}'::text[])) AND (reporter_id = 'c4ca4238-a0b9-2382-0dcc-509a6f75849b'::uuid))"
+        }
+      ]
+    },
+    {
+      "state": "retained",
+      "name": "statistics_users_day",
+      "sql": "SELECT count(*)::int FROM bench_users WHERE created_at >= $1 AND created_at < $2",
+      "values": ["2026-12-02T00:00:00Z", "2026-12-03T00:00:00Z"],
+      "executionMs": 5.293,
+      "planningMs": 0.04,
+      "localHits": 19,
+      "localReads": 1611,
+      "tempReads": 0,
+      "tempWrites": 0,
+      "nodes": [
+        {
+          "type": "Aggregate",
+          "rows": 1,
+          "loops": 1
+        },
+        {
+          "type": "Seq Scan",
+          "rows": 266,
+          "loops": 1,
+          "removed": 99734,
+          "filter": "((created_at >= '2026-12-02 00:00:00+00'::timestamp with time zone) AND (created_at < '2026-12-03 00:00:00+00'::timestamp with time zone))"
+        }
+      ]
+    },
+    {
+      "state": "retained",
+      "name": "statistics_events_day",
+      "sql": "SELECT count(*)::int FROM bench_events WHERE published_at >= $1 AND published_at < $2",
+      "values": ["2026-12-02T00:00:00Z", "2026-12-03T00:00:00Z"],
+      "executionMs": 8.857,
+      "planningMs": 0.042,
+      "localHits": 0,
+      "localReads": 2500,
+      "tempReads": 0,
+      "tempWrites": 0,
+      "nodes": [
+        {
+          "type": "Aggregate",
+          "rows": 1,
+          "loops": 1
+        },
+        {
+          "type": "Seq Scan",
+          "rows": 213,
+          "loops": 1,
+          "removed": 99787,
+          "filter": "((published_at >= '2026-12-02 00:00:00+00'::timestamp with time zone) AND (published_at < '2026-12-03 00:00:00+00'::timestamp with time zone))"
+        }
+      ]
+    },
+    {
+      "state": "retained",
+      "name": "statistics_applications_day",
+      "sql": "SELECT count(*)::int FROM bench_event_participations WHERE created_at >= $1 AND created_at < $2 AND entry_mode = 'REQUEST'",
+      "values": ["2026-12-02T00:00:00Z", "2026-12-03T00:00:00Z"],
+      "executionMs": 10.655,
+      "planningMs": 0.03,
+      "localHits": 0,
+      "localReads": 3077,
+      "tempReads": 0,
+      "tempWrites": 0,
+      "nodes": [
+        {
+          "type": "Aggregate",
+          "rows": 1,
+          "loops": 1
+        },
+        {
+          "type": "Seq Scan",
+          "rows": 134,
+          "loops": 1,
+          "removed": 199866,
+          "filter": "((created_at >= '2026-12-02 00:00:00+00'::timestamp with time zone) AND (created_at < '2026-12-03 00:00:00+00'::timestamp with time zone) AND ((entry_mode)::text = 'REQUEST'::text))"
+        }
+      ]
+    },
+    {
+      "state": "retained",
+      "name": "statistics_users_year",
+      "sql": "SELECT count(*)::int FROM bench_users WHERE created_at >= $1 AND created_at < $2",
+      "values": ["2025-12-03T00:00:00Z", "2026-12-03T00:00:00Z"],
+      "executionMs": 7.227,
+      "planningMs": 0.031,
+      "localHits": 0,
+      "localReads": 1630,
+      "tempReads": 0,
+      "tempWrites": 0,
+      "nodes": [
+        {
+          "type": "Aggregate",
+          "rows": 1,
+          "loops": 1
+        },
+        {
+          "type": "Seq Scan",
+          "rows": 100000,
+          "loops": 1,
+          "removed": 0,
+          "filter": "((created_at >= '2025-12-03 00:00:00+00'::timestamp with time zone) AND (created_at < '2026-12-03 00:00:00+00'::timestamp with time zone))"
+        }
+      ]
+    },
+    {
+      "state": "retained",
+      "name": "statistics_events_year",
+      "sql": "SELECT count(*)::int FROM bench_events WHERE published_at >= $1 AND published_at < $2",
+      "values": ["2025-12-03T00:00:00Z", "2026-12-03T00:00:00Z"],
+      "executionMs": 10.713,
+      "planningMs": 0.065,
+      "localHits": 0,
+      "localReads": 2500,
+      "tempReads": 0,
+      "tempWrites": 0,
+      "nodes": [
+        {
+          "type": "Aggregate",
+          "rows": 1,
+          "loops": 1
+        },
+        {
+          "type": "Seq Scan",
+          "rows": 80000,
+          "loops": 1,
+          "removed": 20000,
+          "filter": "((published_at >= '2025-12-03 00:00:00+00'::timestamp with time zone) AND (published_at < '2026-12-03 00:00:00+00'::timestamp with time zone))"
+        }
+      ]
+    },
+    {
+      "state": "retained",
+      "name": "statistics_applications_year",
+      "sql": "SELECT count(*)::int FROM bench_event_participations WHERE created_at >= $1 AND created_at < $2 AND entry_mode = 'REQUEST'",
+      "values": ["2025-12-03T00:00:00Z", "2026-12-03T00:00:00Z"],
+      "executionMs": 15.224,
+      "planningMs": 0.052,
+      "localHits": 0,
+      "localReads": 3077,
+      "tempReads": 0,
+      "tempWrites": 0,
+      "nodes": [
+        {
+          "type": "Aggregate",
+          "rows": 1,
+          "loops": 1
+        },
+        {
+          "type": "Seq Scan",
+          "rows": 50000,
+          "loops": 1,
+          "removed": 150000,
+          "filter": "((created_at >= '2025-12-03 00:00:00+00'::timestamp with time zone) AND (created_at < '2026-12-03 00:00:00+00'::timestamp with time zone) AND ((entry_mode)::text = 'REQUEST'::text))"
+        }
+      ]
+    }
+  ],
+  "candidateSizes": [
+    {
+      "name": "idx_reports_reporter_created",
+      "bytes": 8151040
+    },
+    {
+      "name": "idx_users_block_expiry",
+      "bytes": 16384
+    },
+    {
+      "name": "idx_users_registered_at",
+      "bytes": 2260992
+    },
+    {
+      "name": "idx_events_published_at",
+      "bytes": 1810432
+    },
+    {
+      "name": "idx_participations_requested_at",
+      "bytes": 1138688
+    }
+  ]
+}

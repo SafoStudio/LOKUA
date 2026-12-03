@@ -25,7 +25,7 @@ export function createAdminUsersController({
       const body = req.body as ChangeBirthDateInput;
 
       const updated = await changeUserBirthDate.execute({
-        actorId: req.user.id,
+        actor: req.user,
         targetUserId,
         birthDate: new Date(`${body.birthDate}T00:00:00.000Z`),
         reason: body.reason,

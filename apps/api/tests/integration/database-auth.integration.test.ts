@@ -139,8 +139,13 @@ describe('Database & Transactions Integration Tests', () => {
         users.users,
         { async log() {} }
       );
+      const administrator = await users.authUsers.create({
+        email: 'birth-correction-admin@example.com',
+        name: 'Administrator',
+        role: 'ADMIN'
+      });
       await changeBirthDate.execute({
-        actorId: user.id,
+        actor: administrator,
         targetUserId: user.id,
         birthDate: new Date(),
         reason: 'Corrected birth date',
@@ -164,8 +169,13 @@ describe('Database & Transactions Integration Tests', () => {
         users.users,
         { async log() {} }
       );
+      const administrator = await users.authUsers.create({
+        email: 'birth-onboarding-admin@example.com',
+        name: 'Administrator',
+        role: 'ADMIN'
+      });
       await changeBirthDate.execute({
-        actorId: user.id,
+        actor: administrator,
         targetUserId: user.id,
         birthDate: new Date('1995-06-15'),
         reason: 'Corrected birth date',

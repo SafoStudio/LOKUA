@@ -26,7 +26,9 @@ export class DiscussionCommentRepositoryAdapter implements DiscussionCommentRepo
       .andWhere(parentId === null ? 'comment.parent_id IS NULL' : 'comment.parent_id = :parentId', {
         parentId
       })
-      .orderBy('comment.createdAt', 'ASC')
+      // All rows belong to one parent. Include it so PostgreSQL can use index order for NULL roots.
+      .orderBy('comment.parentId', 'ASC')
+      .addOrderBy('comment.createdAt', 'ASC')
       .addOrderBy('comment.id', 'ASC')
       .limit(limit);
 

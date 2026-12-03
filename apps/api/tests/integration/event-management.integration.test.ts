@@ -3254,6 +3254,135 @@ describe('event management and feed with PostgreSQL', () => {
     expect(response.body.data).toEqual({ from, to, users: 1, events: 1, applications: 1 });
   });
 
+  it('rejects stale administrators before inspecting or changing moderation data', async () => {
+    const [organizer, reporter, staff] = await Promise.all([
+      createUser(),
+      createUser(),
+      createUser()
+    ]);
+    const users = dataSource.getRepository(UserEntity);
+    await users.update(staff.id, { role: 'ADMIN' });
+    const administrator: AuthUser = { ...staff, role: 'ADMIN' };
+    const api = createEventsTestApi([organizer, reporter, administrator]);
+    const event = await publishForFeed(organizer, {});
+    const submitted = await api
+      .post('/reports')
+      .set('X-Test-User', reporter.id)
+      .send({ objectType: 'EVENT', objectId: event.id, reason: 'SPAM' })
+      .expect(201);
+    const reportPath = `/admin/reports/${submitted.body.data.id}`;
+    const birthPath = `/admin/users/${organizer.id}/birth-date`;
+    await api
+      .patch(birthPath)
+      .set('X-Test-User', administrator.id)
+      .send({ birthDate: '2099-01-01', reason: 'Correction' })
+      .expect(400);
+    const changes = [
+      { role: 'USER' as const },
+      { status: 'BLOCKED_PERMANENT' as const },
+      { sessionVersion: randomUUID() }
+    ];
+    for (const change of changes) {
+      await users.update(staff.id, {
+        role: 'ADMIN',
+        status: 'ACTIVE',
+        sessionVersion: staff.sessionVersion,
+        ...change
+      });
+      // The test middleware retains the authenticated snapshot, simulating revocation after authentication.
+      await api.get(reportPath).set('X-Test-User', administrator.id).expect(403);
+      await api
+        .patch(reportPath)
+        .set('X-Test-User', administrator.id)
+        .send({ status: 'IN_PROGRESS' })
+        .expect(403);
+      await api
+        .patch(`/admin/content/EVENT/${event.id}/visibility`)
+        .set('X-Test-User', administrator.id)
+        .send({ isHiddenByAdmin: true, reason: 'Review' })
+        .expect(403);
+      await api
+        .patch(`/admin/users/${organizer.id}/status`)
+        .set('X-Test-User', administrator.id)
+        .send({ status: 'BLOCKED_PERMANENT', reason: 'Review' })
+        .expect(403);
+      await api
+        .patch(birthPath)
+        .set('X-Test-User', administrator.id)
+        .send({ birthDate: '2001-01-01', reason: 'Correction' })
+        .expect(403);
+    }
+    expect(await users.findOneByOrFail({ id: organizer.id })).toMatchObject({
+      status: 'ACTIVE',
+      birthDate: organizer.birthDate
+    });
+    expect(
+      await dataSource.getRepository(EventEntity).findOneByOrFail({ id: event.id })
+    ).toMatchObject({ isHiddenByAdmin: false });
+    expect(await dataSource.getRepository(AuditLogEntity).countBy({ actorId: staff.id })).toBe(0);
+  });
+
+  it('enforces the rolling report quota across concurrent submissions', async () => {
+    const reporter = await createUser();
+    const targets = await Promise.all(Array.from({ length: 11 }, () => createUser()));
+    const api = createEventsTestApi([reporter]);
+    const responses = await Promise.all(
+      targets.map((target) =>
+        api
+          .post('/reports')
+          .set('X-Test-User', reporter.id)
+          .send({ objectType: 'PROFILE', objectId: target.id, reason: 'SPAM' })
+      )
+    );
+    expect(responses.filter(({ status }) => status === 201)).toHaveLength(10);
+    expect(responses.filter(({ status }) => status === 429)).toHaveLength(1);
+  });
+
+  it('rolls account changes back when writing the moderation audit fails', async () => {
+    const [target, staff] = await Promise.all([createUser(), createUser()]);
+    const users = dataSource.getRepository(UserEntity);
+    const original = await users.findOneByOrFail({ id: target.id });
+    await users.update(staff.id, { role: 'ADMIN' });
+    const { api, moderation } = createEventsTestContext([target, { ...staff, role: 'ADMIN' }]);
+    const audit = vi
+      .spyOn(moderation.audit, 'log')
+      .mockRejectedValueOnce(new Error('Audit unavailable'));
+    try {
+      await api
+        .patch(`/admin/users/${target.id}/status`)
+        .set('X-Test-User', staff.id)
+        .send({ status: 'BLOCKED_PERMANENT', reason: 'Review' })
+        .expect(500);
+    } finally {
+      audit.mockRestore();
+    }
+    expect(await users.findOneByOrFail({ id: target.id })).toMatchObject({
+      status: 'ACTIVE',
+      sessionVersion: original.sessionVersion,
+      blockedUntil: null
+    });
+    expect(
+      await dataSource.getRepository(NotificationEntity).countBy({ recipientId: target.id })
+    ).toBe(0);
+  });
+
+  it('serializes administrators blocking each other without deadlocks', async () => {
+    const accounts = await Promise.all([createUser(), createUser()]);
+    const users = dataSource.getRepository(UserEntity);
+    for (const account of accounts) await users.update(account.id, { role: 'ADMIN' });
+    const admins: AuthUser[] = accounts.map((account) => ({ ...account, role: 'ADMIN' }));
+    const api = createEventsTestApi(admins);
+    const responses = await Promise.all(
+      admins.map((admin, index) =>
+        api
+          .patch(`/admin/users/${admins[1 - index].id}/status`)
+          .set('X-Test-User', admin.id)
+          .send({ status: 'BLOCKED_PERMANENT', reason: 'Review' })
+      )
+    );
+    expect(responses.map(({ status }) => status).sort()).toEqual([200, 403]);
+  });
+
   it('moderates reported content and accounts with an audit trail', async () => {
     const [organizer, reporter, staff] = await Promise.all([
       createUser(),

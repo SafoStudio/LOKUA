@@ -207,6 +207,45 @@ sorting and organizer-wide review sorting can still require sorting matching row
 does not bound database work. Check query plans on representative production data before promising
 latency at scale. UUID-only cursors used by some lists require their anchor row to remain in the database.
 
+### Pagination query plan audit
+
+Run `node scripts/analyze-pagination-queries.mjs` from `apps/api`. The script uses temporary copies of
+six tables in loopback `lokua_test`, with 1,122,005 synthetic rows and the existing indexes. It compares
+the baseline with all nine pagination indexes, then removes each candidate separately to identify its
+effect. It checks first, next and deep cursor pages, equal timestamps, ordinary and stress organizers,
+selective city/category filters, and both uniform and recently clustered report queues. Every variant
+must return exactly the same ordered page IDs. Five measured runs follow one warmup; plans, parameters,
+buffer counts, index sizes and execution samples are saved to
+[`performance/pagination-query-plans.json`](performance/pagination-query-plans.json).
+
+| Index                            | Decision and observed use                                                                                                                                     |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `idx_events_feed_cursor`         | Keep: avoids scanning/sorting future events for unfiltered date feeds. City/category filters can still need a sort.                                           |
+| `idx_events_organizer_cursor`    | Narrow to `PUBLISHED`/`FULL`: the original full index was generally bypassed. The partial version was about 0.6 MB versus 13 MB and sped up organizing pages. |
+| `idx_events_drafts_cursor`       | Keep: used for both ordinary draft lists and long draft histories.                                                                                            |
+| `idx_events_history_cursor`      | Keep: avoids sorting a large organizer history for each page.                                                                                                 |
+| `idx_participations_cursor`      | Keep: small wall-clock benefit, but pending-list buffer accesses fell from about 1,200 to 24 on the stress event.                                             |
+| `idx_discussion_comments_cursor` | Keep and include the fixed parent in `ORDER BY`: this enables ordered index scans for root comments with a NULL parent as well as replies.                    |
+| `idx_event_reviews_cursor`       | Keep for per-event reviews; organizer-wide pages have the separate tradeoff described below.                                                                  |
+| `idx_reports_cursor`             | Keep: makes unfiltered report pages seek through creation time and ID.                                                                                        |
+| `idx_reports_status_cursor`      | Keep: protects active queues clustered at the recent end of chronological order; uniform or very small queues alone did not demonstrate its benefit.          |
+
+`NarrowOrganizerPaginationIndex` changes the already introduced organizer index with a forward migration;
+the earlier migration is preserved. Comment queries include `parent_id` before creation time in the
+ordering. Since each request fixes one parent, the response order stays the same. On the stress dataset,
+root pages fell from roughly 4 ms with sorting to roughly 0.03 ms with an ordered index scan.
+
+The review index sped up individual event pages from roughly 5 ms to 0.05 ms, but the next organizer-wide
+page with roughly 20,000 reviews regressed from roughly 5 ms to 11 ms because PostgreSQL chose ordered
+per-event range scans before the global sort. Alternative cursor predicates and per-event top-K
+selection were measured but not adopted: the latter made an organizer with 20,000 empty historical
+events much slower. This remains a measured tradeoff, not a claim that every review query improved.
+
+These experiments use temporary buffers and fresh inserts. They do not measure production latency,
+concurrent write overhead, vacuumed-table behavior, or map/distance sorting. Existing narrow indexes
+are not automatically redundant with a new composite or partial index; workload and predicate coverage
+must be checked before dropping them.
+
 ## Geolocation behavior
 
 Account-owned locations stay private, including after the creator reference is cleared. Public location
@@ -226,5 +265,34 @@ PostgreSQL slot to one request per second. Reverse geocoding uses the same slot 
 cache. Without `NOMINATIM_BASE_URL`, provider requests return 503. Provider tests use mocked HTTP responses.
 City/country and district/city references are checked when creating locations; coordinates are range-checked
 but are not checked against the selected city's geographic boundary.
+
+## Moderation consistency
+
+Report inspection and moderation writes recheck the administrator's current role, active status and
+session version inside the transaction. The actor's account stays locked until commit. Account pairs
+are locked in UUID order to avoid deadlocks when administrators act on each other. Birth date corrections
+reject invalid dates, year zero and dates after the current UTC day.
+
+Report submission serializes on the reporter's account to enforce both one active report per target and
+ten reports per rolling hour under concurrency. Status transitions lock the report row. Content visibility,
+manual account changes and their audit entries commit together; an audit failure rolls back the change.
+Manual account changes and automatic block expiry rotate the session version and publish notifications
+in the same transaction. The expiry worker claims up to 100 accounts using `FOR UPDATE SKIP LOCKED`.
+Automatic expiry currently has no separate audit entry. Statistics count registrations, event publications
+and request entries over a half-open interval `[from, to)`.
+
+`IndexModerationQueries` adds only the partial `(blocked_until, id)` index for temporary block expiry.
+The additional report-quota index was removed: the existing creation-time and reporter indexes already
+handled the measured workload quickly. Three date-range statistics indexes improved narrow-period
+queries, but are deferred until actual statistics traffic justifies their storage and write cost.
+
+Run `node scripts/analyze-moderation-queries.mjs` from `apps/api` to reproduce the comparison. The script
+uses only temporary tables in loopback `lokua_test`, creates 600,000 synthetic rows, runs `ANALYZE`, and
+records median execution times from five `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON, TIMING OFF)` executions
+after one warmup. It compares existing indexes, all five candidates, and the retained expiry index.
+Plans, parameters, buffer counts, row counts and candidate sizes are saved to
+[`performance/moderation-query-plans.json`](performance/moderation-query-plans.json).
+This synthetic experiment uses PostgreSQL temporary buffers and freshly inserted rows; it does not
+measure production latency, concurrent writes, or vacuumed-table index-only scan performance.
 
 See the [API README](../README.md) for startup and the [OpenAPI paths](openapi/paths) for endpoint contracts.
