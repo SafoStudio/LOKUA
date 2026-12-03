@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import type { RequestHandler } from 'express';
+import type { Request, RequestHandler } from 'express';
 import { z } from 'zod';
 import { AppError } from '../../../../common/index.js';
 import { validateRequest } from '../../../../middlewares/index.js';
@@ -12,6 +12,11 @@ const pageSchema = z.object({
 const preferenceSchema = z.strictObject({ emailEnabled: z.boolean() });
 const notificationParams = z.object({ id: z.uuid() });
 
+function recipientId(req: Request): string {
+  if (!req.user) throw new AppError('Authentication required', 401);
+  return req.user.id;
+}
+
 export function createNotificationsRouter(requireAuth: RequestHandler, store: NotificationReader) {
   const router = Router();
   router.use(requireAuth, (_req, res, next) => {
@@ -22,11 +27,11 @@ export function createNotificationsRouter(requireAuth: RequestHandler, store: No
   router.get(
     '/',
     validateRequest({ query: pageSchema }, async (req, res, { query }) => {
-      if (!req.user) throw new AppError('Authentication required', 401);
+      const userId = recipientId(req);
       const { limit, cursor } = query;
       const [rows, unreadCount] = await Promise.all([
-        store.list(req.user.id, limit + 1, cursor),
-        store.countUnread(req.user.id)
+        store.list(userId, limit + 1, cursor),
+        store.countUnread(userId)
       ]);
       const page = rows.slice(0, limit);
       const nextCursor = rows.length > limit ? (page.at(-1)?.id ?? null) : null;
@@ -48,8 +53,7 @@ export function createNotificationsRouter(requireAuth: RequestHandler, store: No
   );
 
   router.get('/preferences', async (req, res) => {
-    if (!req.user) throw new AppError('Authentication required', 401);
-    const preferences = await store.getPreferences(req.user.id);
+    const preferences = await store.getPreferences(recipientId(req));
     if (!preferences) throw new AppError('User not found', 404);
     res.json({ data: preferences });
   });
@@ -57,19 +61,18 @@ export function createNotificationsRouter(requireAuth: RequestHandler, store: No
   router.patch(
     '/preferences',
     validateRequest({ body: preferenceSchema }, async (req, res, { body }) => {
-      if (!req.user) throw new AppError('Authentication required', 401);
       const { emailEnabled } = body;
-      await store.setPreferences(req.user.id, emailEnabled);
-      res.json({ data: { emailEnabled } });
+      const preferences = await store.setPreferences(recipientId(req), emailEnabled);
+      if (!preferences) throw new AppError('User not found', 404);
+      res.json({ data: preferences });
     })
   );
 
   router.patch(
     '/:id/read',
     validateRequest({ params: notificationParams }, async (req, res, { params }) => {
-      if (!req.user) throw new AppError('Authentication required', 401);
       const { id } = params;
-      if (!(await store.markRead(req.user.id, id)))
+      if (!(await store.markRead(recipientId(req), id)))
         throw new AppError('Notification not found', 404);
       res.status(204).end();
     })

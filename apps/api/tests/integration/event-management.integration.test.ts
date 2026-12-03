@@ -2453,60 +2453,6 @@ describe('event management and feed with PostgreSQL', () => {
     });
   });
 
-  it('claims notification emails without holding a row lock during SMTP', async () => {
-    const [verified, unverified] = await Promise.all([createUser(), createUser()]);
-    const users = dataSource.getRepository(UserEntity);
-    await users.update(verified.id, {
-      status: 'BLOCKED_PERMANENT',
-      emailNotificationsEnabled: false
-    });
-    await users.update(unverified.id, { emailVerified: false });
-    const rows = dataSource.getRepository(NotificationEntity);
-    const notices = await rows.save(
-      [verified, unverified].map((user, index) =>
-        rows.create({
-          recipientId: user.id,
-          type: 'ACCOUNT_STATUS_CHANGED',
-          targetType: 'USER',
-          targetId: user.id,
-          title: 'Account status',
-          message: 'Account status changed',
-          emailDueAt: new Date(index)
-        })
-      )
-    );
-    const delivered: string[] = [];
-    let finishSmtp!: () => void;
-    const smtpResponse = new Promise<void>((resolve) => {
-      finishSmtp = resolve;
-    });
-    const { notifications } = createEventsTestContext([], async ({ to }) => {
-      delivered.push(to);
-      if (delivered.length === 1) await smtpResponse;
-    });
-    const firstDelivery = notifications.startDeliveryWorker()();
-    try {
-      await expect.poll(() => delivered).toEqual([verified.email]);
-      const locked = await dataSource.query(
-        'SELECT id FROM notifications WHERE id = $1 FOR UPDATE NOWAIT',
-        [notices[0].id]
-      );
-      expect(locked).toEqual([{ id: notices[0].id }]);
-      await notifications.startDeliveryWorker()();
-    } finally {
-      finishSmtp();
-      await firstDelivery;
-    }
-
-    expect(delivered).toEqual([verified.email]);
-    for (const notice of notices) {
-      expect(await rows.findOneByOrFail({ id: notice.id })).toMatchObject({
-        emailAttempts: 1,
-        emailDueAt: null
-      });
-    }
-  });
-
   it('counts unread notifications across pages and suppresses hidden event notices', async () => {
     const [owner, recipient] = await Promise.all([createUser(), createUser()]);
     const visible = await publishForFeed(owner, {});

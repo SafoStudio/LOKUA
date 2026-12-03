@@ -21,7 +21,7 @@ properties:
       - REVIEW_REPLY
       - ACCOUNT_STATUS_CHANGED
       - ACCOUNT_DELETION_REQUESTED
-  targetType: { type: string }
+  targetType: { type: string, enum: [EVENT, COMMENT, REVIEW, USER] }
   targetId: { type: string, format: uuid }
   title: { type: string }
   message: { type: string }

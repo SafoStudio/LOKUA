@@ -175,6 +175,9 @@ commits. A worker crash can cause a retry after the lease expires, so email deli
 SMTP may receive a duplicate if the process stops after provider acceptance. Failed sends use exponential
 backoff, run for at most eight attempts, and then move out of the pending queue with `email_failed_at` and
 a sanitized `email_last_error_code`. The worker claims up to five rows per batch and sends them concurrently.
+An expired lease on the eighth attempt is retired without sending again and records
+`DELIVERY_LEASE_EXPIRED`; late completion cannot overwrite that terminal state. PostgreSQL time governs
+lease eligibility across workers, while the application clock timestamps publication and retry scheduling.
 
 The queue index contains only rows that can still be retried. The notification inbox has a separate
 recipient-and-cursor index for its descending pagination. Event title, description and tag search use

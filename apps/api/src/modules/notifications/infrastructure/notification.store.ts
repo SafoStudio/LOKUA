@@ -1,9 +1,14 @@
 import type { DataSource, Repository } from 'typeorm';
+import { IsNull } from 'typeorm';
 import { logger, toEntityManager } from '../../../common/index.js';
 import type { TransactionContext } from '../../../common/index.js';
 import { notificationCopy } from '../notification-copy.js';
 import type { NotificationInput, NotificationPublisher } from '../notification-publisher.js';
-import type { NotificationReader } from '../application/index.js';
+import type {
+  NotificationPreferences,
+  NotificationReader,
+  NotificationRecord
+} from '../application/index.js';
 import { NotificationEntity } from './persistence/entities/notification.entity.js';
 import { safeError } from '../../../common/safe-error.js';
 
@@ -57,7 +62,7 @@ export class NotificationStore implements NotificationPublisher, NotificationRea
 
   async publish(tx: TransactionContext, ...notifications: NotificationInput[]) {
     if (notifications.length === 0) return;
-    const now = new Date();
+    const now = this.clock();
     const values = notifications.map((notification) => {
       const copy = notificationCopy[notification.type];
       const message = [
@@ -90,9 +95,17 @@ export class NotificationStore implements NotificationPublisher, NotificationRea
     }
   }
 
-  list(userId: string, limit: number, cursor?: string): Promise<NotificationEntity[]> {
+  list(userId: string, limit: number, cursor?: string): Promise<NotificationRecord[]> {
     const builder = this.repository
       .createQueryBuilder('notification')
+      .select('notification.id', 'id')
+      .addSelect('notification.type', 'type')
+      .addSelect('notification.targetType', 'targetType')
+      .addSelect('notification.targetId', 'targetId')
+      .addSelect('notification.title', 'title')
+      .addSelect('notification.message', 'message')
+      .addSelect('notification.isRead', 'isRead')
+      .addSelect('notification.createdAt', 'createdAt')
       .where('notification.recipient_id = :userId', { userId })
       .andWhere(visibleTarget('notification'))
       .orderBy('notification.createdAt', 'DESC')
@@ -107,7 +120,7 @@ export class NotificationStore implements NotificationPublisher, NotificationRea
         { cursor }
       );
     }
-    return builder.getMany();
+    return builder.getRawMany<NotificationRecord>();
   }
 
   countUnread(userId: string): Promise<number> {
@@ -118,19 +131,26 @@ export class NotificationStore implements NotificationPublisher, NotificationRea
       .getCount();
   }
 
-  async getPreferences(userId: string): Promise<{ emailEnabled: boolean } | undefined> {
-    const [preferences] = await this.dataSource.query<{ emailEnabled: boolean }[]>(
+  async getPreferences(userId: string): Promise<NotificationPreferences | undefined> {
+    const [preferences] = await this.dataSource.query<NotificationPreferences[]>(
       'SELECT email_notifications_enabled AS "emailEnabled" FROM users WHERE id = $1',
       [userId]
     );
     return preferences;
   }
 
-  async setPreferences(userId: string, emailEnabled: boolean): Promise<void> {
-    await this.dataSource.query('UPDATE users SET email_notifications_enabled = $2 WHERE id = $1', [
-      userId,
-      emailEnabled
-    ]);
+  async setPreferences(
+    userId: string,
+    emailEnabled: boolean
+  ): Promise<NotificationPreferences | undefined> {
+    const [preferences] = await this.dataSource.query<NotificationPreferences[]>(
+      `WITH updated AS (
+         UPDATE users SET email_notifications_enabled = $2 WHERE id = $1
+         RETURNING email_notifications_enabled AS "emailEnabled"
+       ) SELECT "emailEnabled" FROM updated`,
+      [userId, emailEnabled]
+    );
+    return preferences;
   }
 
   async markRead(userId: string, id: string): Promise<boolean> {
@@ -145,15 +165,18 @@ export class NotificationStore implements NotificationPublisher, NotificationRea
   }
 
   async processDelivery(): Promise<boolean> {
-    const [row] = await this.claimDeliveries(1);
-    if (!row) return false;
+    const {
+      rows: [row],
+      exhausted
+    } = await this.claimDeliveries(1);
+    if (!row) return exhausted;
     await this.deliver(row);
     return true;
   }
 
   async processDeliveryBatch(): Promise<boolean> {
-    const rows = await this.claimDeliveries(deliveryBatchSize);
-    if (rows.length === 0) return false;
+    const { rows, exhausted } = await this.claimDeliveries(deliveryBatchSize);
+    if (rows.length === 0) return exhausted;
     await Promise.all(rows.map((row) => this.deliver(row)));
     return true;
   }
@@ -198,13 +221,14 @@ export class NotificationStore implements NotificationPublisher, NotificationRea
     }
 
     await this.repository.update(
-      { id: row.id, emailAttempts: row.attempts },
+      { id: row.id, emailAttempts: row.attempts, emailFailedAt: IsNull() },
       { emailDueAt: nextAttempt, emailFailedAt: failedAt, emailLastErrorCode: lastErrorCode }
     );
   }
 
-  private claimDeliveries(limit: number): Promise<DeliveryRow[]> {
+  private claimDeliveries(limit: number): Promise<{ rows: DeliveryRow[]; exhausted: boolean }> {
     return this.dataSource.transaction(async (manager) => {
+      // PostgreSQL time governs leases across workers; the injected clock timestamps publication/retries.
       const rows = await manager.query<DeliveryRow[]>(
         `SELECT notification.id, notification.type, notification.title, notification.message,
                 recipient.id AS "recipientId", recipient.email,
@@ -243,16 +267,33 @@ export class NotificationStore implements NotificationPublisher, NotificationRea
           LIMIT $1 FOR UPDATE OF notification SKIP LOCKED`,
         [limit]
       );
-      if (rows.length === 0) return rows;
+      // Inspect only the locked batch; a separate exhausted-only scan would traverse the pending queue.
+      const expiredIds = rows
+        .filter((row) => row.attempts >= maxDeliveryAttempts)
+        .map((row) => row.id);
+      if (expiredIds.length) {
+        await manager.query(
+          `UPDATE notifications SET email_due_at = NULL, email_failed_at = $2,
+             email_last_error_code = 'DELIVERY_LEASE_EXPIRED'
+           WHERE id = ANY($1::uuid[])`,
+          [expiredIds, this.clock()]
+        );
+      }
+      const claimable = rows.filter((row) => row.attempts < maxDeliveryAttempts);
+      const exhausted = expiredIds.length > 0;
+      if (claimable.length === 0) return { rows: [], exhausted };
 
       // A stopped worker leaves these deliveries available again after the lease expires.
       await manager.query(
         `UPDATE notifications
          SET email_due_at = now() + interval '5 minutes', email_attempts = email_attempts + 1
          WHERE id = ANY($1::uuid[])`,
-        [rows.map(({ id }) => id)]
+        [claimable.map(({ id }) => id)]
       );
-      return rows.map((row) => ({ ...row, attempts: row.attempts + 1 }));
+      return {
+        rows: claimable.map((row) => ({ ...row, attempts: row.attempts + 1 })),
+        exhausted
+      };
     });
   }
 }
