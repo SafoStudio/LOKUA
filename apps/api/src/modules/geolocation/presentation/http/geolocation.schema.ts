@@ -45,7 +45,9 @@ export const searchNearbyQuerySchema = z.object({
   latitude: queryNumber.pipe(latitude),
   longitude: queryNumber.pipe(longitude),
   radiusMeters: queryNumber
-    .pipe(z.number().positive().max(NEARBY_SEARCH_LIMITS.maxRadiusMeters))
+    .pipe(
+      z.number().min(NEARBY_SEARCH_LIMITS.minRadiusMeters).max(NEARBY_SEARCH_LIMITS.maxRadiusMeters)
+    )
     .optional(),
   limit: queryNumber.pipe(z.number().int().positive().max(NEARBY_SEARCH_LIMITS.maxLimit)).optional()
 });

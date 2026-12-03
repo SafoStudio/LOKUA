@@ -189,4 +189,24 @@ WHERE email_failed_at IS NOT NULL
 ORDER BY email_failed_at DESC;
 ```
 
+## Geolocation behavior
+
+Account-owned locations stay private, including after the creator reference is cleared. Public location
+lookups and searches exclude those locations and references used by offline events. Exact location
+lookups require an active authenticated account and return only catalog locations or the account's own
+locations. Event address access is checked separately through event details.
+
+Nearby searches use public geography points and distances in meters, with a 100–100,000 m radius.
+Bounding box searches use an inclusive longitude/latitude rectangle, at most five degrees per axis,
+and a GiST index on `public_coordinates::geometry`. Crossing the antimeridian requires separate requests.
+Both searches have bounded result sets without continuation cursors.
+
+Forward geocoding caches successful results for 30 days, separating provider, address, city and country.
+Concurrent equivalent requests share one operation within each application process, including its cache
+write; failures allow subsequent retries. Provider access across processes is limited through a shared
+PostgreSQL slot to one request per second. Reverse geocoding uses the same slot but has no persistent
+cache. Without `NOMINATIM_BASE_URL`, provider requests return 503. Provider tests use mocked HTTP responses.
+City/country and district/city references are checked when creating locations; coordinates are range-checked
+but are not checked against the selected city's geographic boundary.
+
 See the [API README](../README.md) for startup and the [OpenAPI paths](openapi/paths) for endpoint contracts.

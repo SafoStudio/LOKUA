@@ -105,7 +105,7 @@ export class LocationRepositoryAdapter implements LocationRepository {
     const entities = await this.repository
       .createQueryBuilder('loc')
       .where(
-        'ST_Intersects(loc.public_coordinates, ST_MakeEnvelope(:minLng, :minLat, :maxLng, :maxLat, 4326)::geography)',
+        'ST_Intersects(loc.public_coordinates::geometry, ST_MakeEnvelope(:minLng, :minLat, :maxLng, :maxLat, 4326))',
         { minLng, minLat, maxLng, maxLat }
       )
       .andWhere(discoverableLocation)
@@ -120,12 +120,18 @@ export class LocationRepositoryAdapter implements LocationRepository {
   async search(query: string, cityId: string | null, limit: number): Promise<Location[]> {
     const qb = this.repository
       .createQueryBuilder('loc')
-      .where('(loc.name ILIKE :q OR loc.address ILIKE :q)', { q: `%${query}%` })
+      .where('(loc.name ILIKE :q OR loc.address ILIKE :q)', {
+        q: `%${query.replace(/[\\%_]/g, (character) => `\\${character}`)}%`
+      })
       .andWhere(discoverableLocation);
 
     if (cityId) qb.andWhere('loc.city_id = :cityId', { cityId });
 
-    const entities = await qb.orderBy('loc.name', 'ASC').take(limit).getMany();
+    const entities = await qb
+      .orderBy('loc.name', 'ASC')
+      .addOrderBy('loc.id', 'ASC')
+      .take(limit)
+      .getMany();
 
     return entities.map((entity) => this.toDomain(entity));
   }

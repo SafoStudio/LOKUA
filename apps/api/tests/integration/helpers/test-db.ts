@@ -51,6 +51,7 @@ import {
 import { NotificationEntity } from '../../../src/modules/notifications/infrastructure/index.js';
 import { OnboardingStateEntity } from '../../../src/modules/onboarding/infrastructure/index.js';
 
+import { IndexLocationMapBounds1795784659671 } from '../../../src/db/migrations/1795784659671-IndexLocationMapBounds.js';
 import { InitialSchema1794056977895 } from '../../../src/db/migrations/1794056977895-InitialSchema.js';
 import { HardenAuthSessions1795784659656 } from '../../../src/db/migrations/1795784659656-HardenAuthSessions.js';
 import { QueueDeletedAccountMedia1795784659657 } from '../../../src/db/migrations/1795784659657-QueueDeletedAccountMedia.js';
@@ -157,7 +158,8 @@ export function createTestDataSource(url: string = TEST_DATABASE_URL): DataSourc
       AddImageLifecycle1795784659666,
       ProtectAuditImageReferences1795784659667,
       DeferAuthEmailEligibility1795784659668,
-      FenceQueuedPasswordResetRequests1795784659669
+      FenceQueuedPasswordResetRequests1795784659669,
+      IndexLocationMapBounds1795784659671
     ]
   });
 }

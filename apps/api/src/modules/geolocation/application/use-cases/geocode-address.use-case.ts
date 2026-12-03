@@ -13,6 +13,8 @@ export interface GeocodeAddressUseCaseConfig {
 }
 
 export class GeocodeAddressUseCase {
+  private readonly pending = new Map<string, Promise<GeocodingResult | null>>();
+
   constructor(
     private readonly geocodingProvider: GeocodingProvider,
     private readonly cacheRepository: GeocodingCacheRepository,
@@ -23,7 +25,7 @@ export class GeocodeAddressUseCase {
   async execute(input: GeocodeAddressInput): Promise<GeocodingResult | null> {
     const address = input.address.trim();
     const city = input.city?.trim() || undefined;
-    const countryCode = input.countryCode?.toUpperCase();
+    const countryCode = input.countryCode?.trim().toUpperCase() || undefined;
     const normalized = JSON.stringify([
       this.geocodingProvider.providerName,
       address.toLowerCase(),
@@ -32,6 +34,24 @@ export class GeocodeAddressUseCase {
     ]);
     const queryHash = createHash('sha256').update(normalized).digest('hex');
 
+    const existing = this.pending.get(queryHash);
+    if (existing) return existing;
+
+    const request = this.resolve(queryHash, address, city, countryCode);
+    this.pending.set(queryHash, request);
+    try {
+      return await request;
+    } finally {
+      this.pending.delete(queryHash);
+    }
+  }
+
+  private async resolve(
+    queryHash: string,
+    address: string,
+    city: string | undefined,
+    countryCode: string | undefined
+  ): Promise<GeocodingResult | null> {
     const cached = await this.cacheRepository.findByQueryHash(queryHash);
     if (cached && cached.expiresAt > this.clock()) {
       return {

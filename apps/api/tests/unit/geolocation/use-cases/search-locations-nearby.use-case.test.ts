@@ -59,4 +59,16 @@ describe('SearchLocationsNearbyUseCase', () => {
       })
     ).rejects.toThrow(InvalidCoordinatesError);
   });
+
+  it.each([NaN, Infinity, -1, 0])('rejects invalid internal radius %s', async (radiusMeters) => {
+    await expect(
+      useCase.execute({ coordinates: { latitude: 50, longitude: 30 }, radiusMeters })
+    ).rejects.toMatchObject({ statusCode: 400 });
+  });
+
+  it.each([NaN, Infinity, -1, 0, 1.5])('rejects invalid internal limit %s', async (limit) => {
+    await expect(
+      useCase.execute({ coordinates: { latitude: 50, longitude: 30 }, limit })
+    ).rejects.toMatchObject({ statusCode: 400 });
+  });
 });

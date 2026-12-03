@@ -20,7 +20,9 @@ import type { LocationProvider } from '../../src/modules/geolocation/index.js';
 import { GeocodeAddressUseCase } from '../../src/modules/geolocation/application/index.js';
 import {
   GeocodingCacheEntity,
-  GeocodingCacheRepositoryAdapter
+  GeocodingCacheRepositoryAdapter,
+  LocationEntity,
+  LocationRepositoryAdapter
 } from '../../src/modules/geolocation/infrastructure/index.js';
 import { reserveGeocodingSlot } from '../../src/modules/geolocation/infrastructure/persistence/adapters/geocoding-request-slot.js';
 import {
@@ -611,6 +613,7 @@ describe('event management and feed with PostgreSQL', () => {
         result
       ]);
       expect(await repository.countBy({ provider: providerName })).toBe(1);
+      expect(upstreamCalls).toBe(1);
       const callsBeforeCacheHit = upstreamCalls;
       await expect(useCase.execute({ address: ' kyiv ', countryCode: 'ua' })).resolves.toEqual(
         result
@@ -691,6 +694,10 @@ describe('event management and feed with PostgreSQL', () => {
       })
       .expect(400);
     await api.get('/geo/locations/nearby').query({ latitude: '', longitude: '30.52' }).expect(400);
+    await api
+      .get('/geo/locations/nearby')
+      .query({ ...publicCoordinates, radiusMeters: 99 })
+      .expect(400);
     await api.post('/geo/reverse-geocode').send({ latitude: null, longitude: 30.52 }).expect(400);
     const nearby = await api
       .get('/geo/locations/nearby')
@@ -724,6 +731,66 @@ describe('event management and feed with PostgreSQL', () => {
       .get(`/geo/locations/${privateId}?precision=EXACT`)
       .set('X-Test-User', outsider.id)
       .expect(404);
+  });
+
+  it('uses rectangular map bounds without curved geography edges', async () => {
+    const api = createEventsTestApi([]);
+    const points = [
+      { latitude: 50.001, longitude: 32.5 },
+      { latitude: 55.01, longitude: 32.5 },
+      { latitude: 50, longitude: 30 }
+    ];
+    const venues = [];
+    for (const point of points) {
+      const venue = await locations.create({
+        name: 'Bounding box regression',
+        address: 'Catalog address',
+        cityId: kyivId,
+        districtId: null,
+        countryCode: 'UA',
+        exactCoordinates: point,
+        publicCoordinates: point,
+        provider: 'manual',
+        providerPlaceId: null,
+        createdBy: null
+      });
+      locationIds.push(venue.id);
+      venues.push(venue);
+    }
+    const result = await api
+      .get('/geo/locations/bbox')
+      .query({ minLat: 50, minLng: 30, maxLat: 55, maxLng: 35, limit: 500 })
+      .expect(200);
+    const ids = result.body.data.map(({ id }: { id: string }) => id);
+    expect(ids).toContain(venues[0].id);
+    expect(ids).not.toContain(venues[1].id);
+    expect(ids).toContain(venues[2].id);
+  });
+
+  it('treats location search wildcards as literal characters', async () => {
+    const repository = new LocationRepositoryAdapter(dataSource.getRepository(LocationEntity));
+    for (const character of ['%', '_', '\\']) {
+      const venue = await locations.create({
+        name: `Literal ${character} venue`,
+        address: 'Catalog address',
+        cityId: kyivId,
+        districtId: null,
+        countryCode: 'UA',
+        exactCoordinates: { latitude: 50.45, longitude: 30.52 },
+        publicCoordinates: { latitude: 50.45, longitude: 30.52 },
+        provider: 'manual',
+        providerPlaceId: null,
+        createdBy: null
+      });
+      locationIds.push(venue.id);
+      const results = await repository.search(character, kyivId, 200);
+      expect(results.map(({ id }) => id)).toContain(venue.id);
+      expect(
+        results.every(
+          ({ name, address }) => name.includes(character) || address.includes(character)
+        )
+      ).toBe(true);
+    }
   });
 
   it('lists personal events by tab with private, stable cursor pagination', async () => {
