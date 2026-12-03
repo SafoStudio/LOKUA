@@ -2,7 +2,7 @@ import type { DataSource } from 'typeorm';
 import type { RequestHandler } from 'express';
 import type { UserOnboardingProvider } from '../users/index.js';
 import type { CityProvider, InterestProvider } from '../dictionaries/index.js';
-import type { AuditLogger } from '../moderation/index.js';
+import type { AuditLogger, TextModeration } from '../moderation/index.js';
 import type { ImageOwnership } from '../storage/index.js';
 import {
   SetDateOfBirthUseCase,
@@ -26,6 +26,7 @@ export interface CreateOnboardingModuleDependencies {
   audit: AuditLogger;
   requireAuth: RequestHandler;
   images: ImageOwnership;
+  textModeration?: TextModeration;
 }
 
 export function createOnboardingModule({
@@ -35,7 +36,8 @@ export function createOnboardingModule({
   interests,
   audit,
   requireAuth,
-  images
+  images,
+  textModeration
 }: CreateOnboardingModuleDependencies) {
   const stateRepository = new OnboardingStateRepositoryAdapter(
     dataSource.getRepository(OnboardingStateEntity)
@@ -57,7 +59,8 @@ export function createOnboardingModule({
     stateRepository,
     onboardingUsers,
     audit,
-    images
+    images,
+    textModeration
   );
 
   const setCity = new SetCityUseCase(unitOfWork, stateRepository, onboardingUsers, cities, audit);
@@ -74,14 +77,16 @@ export function createOnboardingModule({
     unitOfWork,
     stateRepository,
     onboardingUsers,
-    audit
+    audit,
+    textModeration
   );
 
   const completeOnboarding = new CompleteOnboardingUseCase(
     unitOfWork,
     stateRepository,
     onboardingUsers,
-    audit
+    audit,
+    textModeration
   );
 
   const controller = createOnboardingController({

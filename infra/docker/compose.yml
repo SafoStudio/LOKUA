@@ -9,7 +9,7 @@ services:
     ports:
       - '127.0.0.1:11434:11434'
     healthcheck:
-      test: ['CMD', 'ollama', 'list']
+      test: ['CMD', 'ollama', 'show', 'qwen3:1.7b-q4_K_M']
       interval: 5s
       timeout: 5s
       retries: 10

@@ -10,6 +10,7 @@ import type { CategoryProvider, CityProvider } from '../dictionaries/index.js';
 import type { LocationProvider } from '../geolocation/index.js';
 import type { NotificationPublisher } from '../notifications/index.js';
 import type { ImageOwnership } from '../storage/index.js';
+import type { TextModeration } from '../moderation/index.js';
 import { EventManagementService } from './application/services/event-management.service.js';
 import { EventParticipationService } from './application/services/event-participation.service.js';
 import { ListEventParticipationUseCase } from './application/use-cases/list-event-participation.use-case.js';
@@ -54,6 +55,7 @@ export interface CreateEventsModuleDependencies {
   notifications?: NotificationPublisher;
   images?: ImageOwnership;
   rateLimit?: RequestRateLimitFactory;
+  textModeration?: TextModeration;
 }
 
 export function createEventsModule({
@@ -70,7 +72,8 @@ export function createEventsModule({
   requireAuth,
   notifications,
   images,
-  rateLimit
+  rateLimit,
+  textModeration
 }: CreateEventsModuleDependencies) {
   const eventRows = dataSource.getRepository(EventEntity);
   const eventRepository = new EventManagementRepositoryAdapter(eventRows);
@@ -89,7 +92,8 @@ export function createEventsModule({
     blocks,
     profiles,
     clock,
-    notifications
+    notifications,
+    textModeration
   );
   const discussion = new EventDiscussionService(
     participationRepository,
@@ -100,7 +104,8 @@ export function createEventsModule({
     blocks,
     profiles,
     clock,
-    notifications
+    notifications,
+    textModeration
   );
   const advanceEventLifecycle = new AdvanceEventLifecycleUseCase(
     new EventLifecycleRepositoryAdapter(notifications),
@@ -114,7 +119,8 @@ export function createEventsModule({
     access,
     blocks,
     clock,
-    notifications
+    notifications,
+    textModeration
   );
   const manageEvent = new EventManagementService(
     eventRepository,
@@ -125,7 +131,8 @@ export function createEventsModule({
     locations,
     clock,
     notifications,
-    images
+    images,
+    textModeration
   );
   const getEvents = new GetEventsUseCase(feedRepository, access, cities, profiles, blocks, clock);
   const getMyEvents = new GetMyEventsUseCase(

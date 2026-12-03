@@ -66,22 +66,20 @@ export function createAssistantRouter({
 
       const { text } = body;
       if (!generationGate) activeGenerations++;
-      let activeCategories: Awaited<ReturnType<CategoryProvider['listActive']>>;
+      let sentCategories: Awaited<ReturnType<CategoryProvider['listActive']>>;
       let generated: Awaited<ReturnType<EventDraftGenerator>>;
       try {
-        activeCategories = await categories.listActive();
+        sentCategories = (await categories.listActive()).slice(0, 30);
         generated = await generateDraft(
           baseUrl,
           text,
-          activeCategories
-            .slice(0, 30)
-            .map(({ slug, name }) => ({ slug: slug.slice(0, 80), name: name.slice(0, 80) }))
+          sentCategories.map(({ slug, name }) => ({ slug, name: name.slice(0, 80) }))
         );
       } finally {
         await releaseGeneration();
       }
       const { categorySlug, when, where, ...fields } = generated;
-      const categoryId = activeCategories.find(({ slug }) => slug === categorySlug)?.id ?? null;
+      const categoryId = sentCategories.find(({ slug }) => slug === categorySlug)?.id ?? null;
       const ageRestriction =
         fields.ageRestriction && access.canCreateEventWithRestriction(user, fields.ageRestriction)
           ? fields.ageRestriction

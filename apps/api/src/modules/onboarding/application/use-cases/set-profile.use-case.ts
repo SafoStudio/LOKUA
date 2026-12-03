@@ -1,7 +1,7 @@
 import type { UserOnboardingProvider } from '../../../users/index.js';
 import { AppError, assertString } from '../../../../common/index.js';
 import type { UnitOfWork } from '../../../../common/index.js';
-import type { AuditLogger } from '../../../moderation/index.js';
+import type { AuditLogger, TextModeration } from '../../../moderation/index.js';
 import type { ImageOwnership } from '../../../storage/index.js';
 import type { OnboardingStateRepository } from '../ports/onboarding-state.repository.js';
 import type { OnboardingContext } from '../types/context.js';
@@ -19,7 +19,8 @@ export class SetProfileUseCase {
     private readonly stateRepository: OnboardingStateRepository,
     private readonly onboardingUsers: UserOnboardingProvider,
     private readonly audit: AuditLogger,
-    private readonly images: ImageOwnership
+    private readonly images: ImageOwnership,
+    private readonly textModeration?: TextModeration
   ) {}
 
   async execute(
@@ -40,6 +41,7 @@ export class SetProfileUseCase {
       throw new AppError('mainPhotoUrl must be a valid URL', 422);
     }
 
+    await this.textModeration?.assertAllowed(context.user.id, { name });
     return this.unitOfWork.run(async (tx) => {
       await this.onboardingUsers.lockActiveAccount(context.user.id, tx);
       const state = await ensureOnboardingState(this.stateRepository, context.user.id, tx);

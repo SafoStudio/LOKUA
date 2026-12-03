@@ -58,7 +58,9 @@ export function createModules(dataSource: DataSource) {
     blocks: usersModule.blocks,
     notifications: notificationsModule.publisher,
     requireAuth: authModule.requireAuth,
-    requireRole: authModule.requireRole
+    requireRole: authModule.requireRole,
+    textModerationUrl:
+      env.CONTENT_MODERATION_MODE === 'enforce' ? env.ASSISTANT_OLLAMA_URL : undefined
   });
   moderationModule.adminUsersRouter.use(dictionariesModule.adminRouter);
 
@@ -69,7 +71,8 @@ export function createModules(dataSource: DataSource) {
     interests: dictionariesModule.interests,
     audit: moderationModule.audit,
     requireAuth: authModule.requireAuth,
-    images: imageMedia.images
+    images: imageMedia.images,
+    textModeration: moderationModule.textModeration
   });
 
   const geolocationModule = createGeolocationModule({
@@ -78,7 +81,8 @@ export function createModules(dataSource: DataSource) {
     countries: dictionariesModule.countries,
     users: usersModule.users,
     requireAuth: authModule.requireAuth,
-    rateLimit: authModule.rateLimit
+    rateLimit: authModule.rateLimit,
+    textModeration: moderationModule.textModeration
   });
 
   const eventsModule = createEventsModule({
@@ -94,7 +98,8 @@ export function createModules(dataSource: DataSource) {
     requireAuth: authModule.requireAuth,
     notifications: notificationsModule.publisher,
     images: imageMedia.images,
-    rateLimit: authModule.rateLimit
+    rateLimit: authModule.rateLimit,
+    textModeration: moderationModule.textModeration
   });
 
   const accountDeletion = usersModule.createAccountDeletion(
@@ -128,7 +133,8 @@ export function createModules(dataSource: DataSource) {
       new ProfileSettingsService(
         usersModule.profileSettings,
         dictionariesModule.cities,
-        dictionariesModule.interests
+        dictionariesModule.interests,
+        moderationModule.textModeration
       )
     ),
     userBlocksRouter: createUserBlocksRouter(authModule.requireAuth, usersModule.blockSettings),

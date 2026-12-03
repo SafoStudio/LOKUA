@@ -21,7 +21,10 @@ const generatedDraft = {
   where: 'у Києві'
 } as const;
 
-function createTestApi(generateDraft = vi.fn().mockResolvedValue(generatedDraft)) {
+function createTestApi(
+  generateDraft = vi.fn().mockResolvedValue(generatedDraft),
+  overrides: Partial<Parameters<typeof createAssistantRouter>[0]> = {}
+) {
   const user = createMockAuthUser({
     onboardingCompleted: true,
     birthDate: new Date('1990-01-01T00:00:00.000Z')
@@ -48,7 +51,8 @@ function createTestApi(generateDraft = vi.fn().mockResolvedValue(generatedDraft)
       access: access as never,
       categories: categories as never,
       baseUrl: 'http://ollama.test',
-      generateDraft: generateDraft as never
+      generateDraft: generateDraft as never,
+      ...overrides
     })
   );
   app.use(errorHandler);
@@ -94,7 +98,7 @@ describe('event draft assistant API', () => {
       listActive: vi.fn().mockResolvedValue(
         Array.from({ length: 40 }, (_, index) => ({
           id: `category-${index}`,
-          slug: `category-${index}-${'s'.repeat(100)}`,
+          slug: `category-${index}-${'s'.repeat(80)}`,
           name: `Category ${index} ${'n'.repeat(100)}`
         }))
       )
@@ -128,11 +132,68 @@ describe('event draft assistant API', () => {
       .expect(200);
     const sentCategories = generateDraft.mock.calls[0][2];
     expect(sentCategories).toHaveLength(30);
-    expect(
-      sentCategories.every(
-        ({ slug, name }: { slug: string; name: string }) => slug.length <= 80 && name.length <= 80
-      )
-    ).toBe(true);
+    expect(sentCategories.every(({ name }: { name: string }) => name.length <= 80)).toBe(true);
+    expect(sentCategories[0].slug).toBe(`category-0-${'s'.repeat(80)}`);
+  });
+
+  it('resolves a full category slug longer than 80 characters', async () => {
+    const slug = 's'.repeat(100);
+    const generateDraft = vi.fn().mockResolvedValue({ ...generatedDraft, categorySlug: slug });
+    const { app } = createTestApi(generateDraft, {
+      categories: {
+        listActive: vi.fn().mockResolvedValue([{ id: 'long-category', slug, name: 'Category' }])
+      } as never
+    });
+    const response = await request(app)
+      .post('/assistant/event-draft')
+      .send({ text: 'Meetup' })
+      .expect(200);
+    expect(response.body.data.fields.categoryId).toBe('long-category');
+    expect(generateDraft.mock.calls[0][2][0].slug).toBe(slug);
+  });
+
+  it('drops a guessed category that was outside the supplied context', async () => {
+    const { app } = createTestApi(undefined, {
+      categories: {
+        listActive: vi.fn().mockResolvedValue([
+          ...Array.from({ length: 30 }, (_, index) => ({
+            id: `category-${index}`,
+            slug: `category-${index}`,
+            name: 'Category'
+          })),
+          { id: 'unsent-category', slug: 'board-games', name: 'Board games' }
+        ])
+      } as never
+    });
+    const response = await request(app)
+      .post('/assistant/event-draft')
+      .send({ text: 'Meetup' })
+      .expect(200);
+    expect(response.body.data.fields.categoryId).toBeNull();
+  });
+
+  it('does not call the model or acquire a slot for an ineligible account', async () => {
+    const tryAcquire = vi.fn();
+    const { app, access, generateDraft } = createTestApi(undefined, {
+      generationGate: { tryAcquire }
+    });
+    access.canCreateEvent.mockReturnValue(false);
+    await request(app).post('/assistant/event-draft').send({ text: 'Meetup' }).expect(403);
+    expect(tryAcquire).not.toHaveBeenCalled();
+    expect(generateDraft).not.toHaveBeenCalled();
+  });
+
+  it('releases the shared slot when generation fails and allows a later request', async () => {
+    const release = vi.fn().mockResolvedValue(undefined);
+    const generateDraft = vi.fn().mockRejectedValueOnce(new Error('model failed'));
+    const { app } = createTestApi(generateDraft, {
+      generationGate: { tryAcquire: vi.fn().mockResolvedValue(release) }
+    });
+    await request(app).post('/assistant/event-draft').send({ text: 'Meetup' }).expect(500);
+    expect(release).toHaveBeenCalledOnce();
+    generateDraft.mockResolvedValue(generatedDraft);
+    await request(app).post('/assistant/event-draft').send({ text: 'Meetup' }).expect(200);
+    expect(release).toHaveBeenCalledTimes(2);
   });
 
   it('rejects excess concurrent model calls', async () => {

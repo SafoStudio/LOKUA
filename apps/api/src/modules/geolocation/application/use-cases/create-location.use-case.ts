@@ -6,6 +6,7 @@ import { isValidCoordinates } from '../../domain/utils/coordinates.js';
 import { obfuscateCoordinates } from '../../domain/utils/coordinates.js';
 import { InvalidCoordinatesError } from '../../domain/errors.js';
 import { LocationValidationError } from '../../domain/errors.js';
+import type { TextModeration } from '../../../moderation/index.js';
 
 export interface CreateLocationUseCaseInput {
   name: string;
@@ -25,7 +26,8 @@ export class CreateLocationUseCase {
     private readonly locationRepository: LocationRepository,
     private readonly cityProvider: CityProvider,
     private readonly countryProvider: CountryProvider,
-    private readonly userProvider: UserProvider
+    private readonly userProvider: UserProvider,
+    private readonly textModeration?: TextModeration
   ) {}
 
   async execute(input: CreateLocationUseCaseInput): Promise<Location> {
@@ -72,6 +74,11 @@ export class CreateLocationUseCase {
       publicCoordinates = obfuscateCoordinates(input.exactCoordinates);
     }
 
+    if (input.createdBy)
+      await this.textModeration?.assertAllowed(input.createdBy, {
+        name: input.name,
+        address: input.address
+      });
     return this.locationRepository.create({
       name: input.name,
       address: input.address,

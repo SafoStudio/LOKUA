@@ -1,7 +1,7 @@
 import type { UserOnboardingProvider } from '../../../users/index.js';
 import { AppError } from '../../../../common/index.js';
 import type { UnitOfWork } from '../../../../common/index.js';
-import type { AuditLogger } from '../../../moderation/index.js';
+import type { AuditLogger, TextModeration } from '../../../moderation/index.js';
 import type { OnboardingStateRepository } from '../ports/onboarding-state.repository.js';
 import type { OnboardingContext } from '../types/context.js';
 import type { OnboardingState } from '../../domain/index.js';
@@ -18,7 +18,8 @@ export class SetOptionalProfileUseCase {
     private readonly unitOfWork: UnitOfWork,
     private readonly stateRepository: OnboardingStateRepository,
     private readonly onboardingUsers: UserOnboardingProvider,
-    private readonly audit: AuditLogger
+    private readonly audit: AuditLogger,
+    private readonly textModeration?: TextModeration
   ) {}
 
   async execute(
@@ -41,6 +42,7 @@ export class SetOptionalProfileUseCase {
     }
     const patch = parsed.data;
     if (patch.bio === '') patch.bio = null;
+    await this.textModeration?.assertAllowed(context.user.id, patch);
 
     return this.unitOfWork.run(async (tx) => {
       await this.onboardingUsers.lockActiveAccount(context.user.id, tx);

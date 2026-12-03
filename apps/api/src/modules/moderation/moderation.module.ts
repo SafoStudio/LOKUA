@@ -1,6 +1,10 @@
 import type { DataSource } from 'typeorm';
 import type { RequestHandler } from 'express';
 import type { AuditLogger } from './application/index.js';
+import { TextModerationService } from './application/services/text-moderation.service.js';
+import { PostgresTextModerationStore } from './infrastructure/persistence/adapters/text-moderation.store.js';
+import { PostgresAssistantGenerationGate } from '../assistant/infrastructure/persistence/postgres-assistant-generation-gate.js';
+import { classifyText } from './infrastructure/ollama-text-classifier.js';
 import type {
   AccessService,
   AuthUserProvider,
@@ -34,6 +38,7 @@ interface CreateModerationModuleDependencies {
   notifications: NotificationPublisher;
   requireAuth: RequestHandler;
   requireRole: (...roles: UserRole[]) => RequestHandler;
+  textModerationUrl?: string;
 }
 
 export function createModerationModule({
@@ -44,8 +49,18 @@ export function createModerationModule({
   blocks,
   notifications,
   requireAuth,
-  requireRole
+  requireRole,
+  textModerationUrl
 }: CreateModerationModuleDependencies) {
+  const textStore = textModerationUrl ? new PostgresTextModerationStore(dataSource) : undefined;
+  const textModeration =
+    textStore && textModerationUrl
+      ? new TextModerationService(
+          textStore,
+          new PostgresAssistantGenerationGate(dataSource),
+          (fields) => classifyText(textModerationUrl, fields)
+        )
+      : undefined;
   const audit: AuditLogger = new AuditLoggerAdapter(dataSource.getRepository(AuditLogEntity));
   const unitOfWork = new TypeOrmUnitOfWork(dataSource);
   const moderation = new ModerationUseCase(
@@ -79,6 +94,15 @@ export function createModerationModule({
 
   return {
     audit,
+    textModeration,
+    startTextCacheCleanup: () =>
+      textStore
+        ? startBatchWorker(
+            () => textStore.deleteExpiredBatch(),
+            60 * 60_000,
+            'Text moderation cache cleanup failed'
+          )
+        : async () => {},
     adminUsersRouter,
     reportsRouter: createReportsRouter(requireAuth, moderation),
     startBlockExpiryWorker: () =>

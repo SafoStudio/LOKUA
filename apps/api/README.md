@@ -390,6 +390,65 @@ _Graceful shutdown: server.ts handles SIGTERM/SIGINT — closes the HTTP server,
 | `m:show`       | List applied/pending migrations (dev)         |
 | `m:run:prod`   | Apply migrations in production (from `dist/`) |
 
+## Automated text moderation
+
+Text moderation uses the existing local `qwen3:1.7b-q4_K_M` model. Apply migrations with
+`pnpm --filter api m:run` and restart the API. It is active when `ASSISTANT_OLLAMA_URL`
+is configured and `CONTENT_MODERATION_MODE=enforce` (the default). Set the mode to `off`
+to disable it explicitly. Without an Ollama URL the feature is inactive. Once active,
+an unavailable model, invalid model response or exhausted shared inference capacity
+returns 503 and prevents the write; it does not approve unchecked content.
+
+Checks cover event title, description, tags, price/instructions and online URL text;
+event cancellation reasons; comments and replies, including edits; reviews, edits and
+organizer replies; application messages and participant removal reasons; profile name,
+bio, languages and social-link text, including onboarding; and user-created place names
+and addresses. Event publication and onboarding completion also check stored content,
+including drafts created before moderation was enabled. A concurrent text change
+during those checks returns 409 so the caller can reload and retry. No inference
+request runs inside a database transaction or while holding content row locks.
+
+The policy rejects clear profanity, targeted harassment, threats, hate against protected
+groups (including religious groups), explicit sexual content/solicitation, child sexual
+exploitation, serious harmful instructions, and dangerous activities promoted to minors.
+Peaceful religious discussion, criticism without abuse, prevention/education, and ordinary
+16+/18+ event labels remain allowed. Automatic rejection does not ban the account.
+Existing manual reports and administrator moderation remain available. Private abuse
+reports are deliberately not filtered, so users can report and quote abusive content.
+Existing published records are not bulk rescanned. Uploaded image pixels, OCR and
+external link destinations are not analyzed by this text-only model.
+
+Explicit first-person threats are rejected by a narrow local guard before inference;
+other content is reviewed by the model using the policy above. All changed textual
+fields are grouped for checking. Long input is checked in at most
+1000-character batches with a 200-character overlap; no tail is silently truncated.
+A write supports at most 8000 normalized text characters (413 above this limit).
+Completed verdicts are cached for 24 hours in PostgreSQL using a policy-versioned content
+hash. Only the hash, field/rule pairs and expiry are stored, without source text or quotes.
+Identical concurrent requests share work within an API instance; the cache and the two
+inference slots are shared across API instances and with the event draft assistant.
+Each account can start 20 uncached checks per ten minutes (429 when exhausted).
+The combined model timeout for all batches is 60 seconds. Expired cache entries are
+removed by the API worker. Bump `textPolicyVersion` whenever moderation rules or the
+classifier change to invalidate old verdicts.
+
+When content is rejected, the write returns 422, for example:
+
+```json
+{
+  "status": "error",
+  "code": "CONTENT_REJECTED",
+  "message": "Content violates the community rules. Edit the indicated fields and try again.",
+  "details": [{ "field": "description", "rule": "THREATS" }]
+}
+```
+
+The frontend should keep the user's input, highlight `details[].field` and let the user
+edit and resubmit. For 503 retain the text and offer retry. The feature is a bounded
+automated filter and can still make classification errors. Run opt-in live checks by
+setting `CONTENT_MODERATION_LIVE_TEST_URL` and executing
+`pnpm --filter api exec vitest run --project unit tests/unit/moderation/text-moderation.live.test.ts`.
+
 ## Local event draft assistant
 
 The quick start builds and starts Ollama. To start Ollama on its own, run
@@ -404,7 +463,11 @@ Use `http://ollama:11434` for an API on the same Compose network.
 
 Add a «Заповнити з опису» action to the event creation screen. Enable it for users eligible to create events (active user account, verified email, completed onboarding, age 16+). The browser calls the LOKUA API. Keep the Ollama URL in the backend configuration.
 
-Send `POST /api/v1/assistant/event-draft` with a single `text` property (1–2000 characters after trimming). The route allows 10 requests per minute per account using the shared database rate-limit store and processes at most two model requests concurrently per API process. The model context is fixed at 4096 tokens and generated output at 512 tokens. Category context is capped at 30 entries. For browser sessions, reuse the existing API client with cookies enabled. In local development use `localhost` for both the frontend and the API, and set `CLIENT_URL` to the frontend's exact origin, including its port. For Postman, Bearer authentication is also supported.
+Send `POST /api/v1/assistant/event-draft` with a single `text` property (1–2000 characters after trimming). The route allows 10 requests per minute per account using the shared database rate-limit store and admits at most two generations across API instances sharing that database. Apply migrations before enabling the assistant: `assistant_generation_slots` is required. Slots expire after 90 seconds if an API process crashes; model requests time out after 60 seconds. Ollama currently executes one generation at a time, so the second admitted request can wait inside Ollama. The model context is fixed at 4096 tokens and generated output at 512 tokens. Category context is capped at 30 entries. For browser sessions, reuse the existing API client with cookies enabled. In local development use `localhost` for both the frontend and the API, and set `CLIENT_URL` to the frontend's exact origin, including its port. For Postman, Bearer authentication is also supported.
+
+The bundled model remains Qwen3 1.7B. Each draft uses one inference request with worked examples: the model first selects a category name and copies original-language evidence phrases, then writes Ukrainian title/description suggestions. The backend converts supported explicit phrases into form values and leaves unknown or contradictory facts null. Explicit format, registration, and capacity phrases can also be recognized directly when the model misses or translates its evidence. Date-like location hints are discarded. If generated prose adds a recognized price, age, format, registration, or capacity fact absent from the source, that prose falls back to the original input, truncated to the field limit; this fallback can retain the source language. Evidence fields remain internal, so the HTTP response shape is unchanged. The result is an editable draft, not a publication: organizers review and submit it through the normal event validation flow.
+
+For opt-in checks against a running model, set `ASSISTANT_LIVE_TEST_URL` to its base URL and run `pnpm --filter api exec vitest run --project unit tests/unit/assistant/ollama-event-draft.live.test.ts`. These synthetic quality checks cover Ukrainian, Russian, and English inputs, including missing facts, price versus registration, age restrictions, category selection, and unsupported price/age claims in generated prose. They make actual inference requests and are skipped by default; mocked unit/API tests and PostgreSQL integration tests verify the transport, access controls, and shared concurrency limit separately. Passing these examples does not guarantee correct extraction for every description.
 
 ```js
 async function suggestEventDraft(apiBaseUrl, description) {
