@@ -28,10 +28,6 @@ export class SetCityUseCase {
     }
 
     const cityId = assertString(data.cityId, 'cityId');
-    const city = await this.cities.findById(cityId);
-    if (!city) throw new AppError('City not found', 422);
-    if (!city.isActive) throw new AppError('City is not active', 422);
-
     return this.unitOfWork.run(async (tx) => {
       await this.onboardingUsers.lockActiveAccount(context.user.id, tx);
       const state = await ensureOnboardingState(this.stateRepository, context.user.id, tx);
@@ -39,6 +35,10 @@ export class SetCityUseCase {
       if (!state.completedSteps.includes('PROFILE')) {
         throw new OnboardingStepOutOfOrderError('PROFILE', state.currentStep);
       }
+
+      const city = await this.cities.findById(cityId, tx);
+      if (!city) throw new AppError('City not found', 422);
+      if (!city.isActive) throw new AppError('City is not active', 422);
 
       await this.onboardingUsers.applyCity(context.user.id, cityId, tx);
 

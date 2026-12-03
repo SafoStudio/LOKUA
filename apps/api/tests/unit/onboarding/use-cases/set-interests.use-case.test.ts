@@ -25,6 +25,9 @@ describe('SetInterestsUseCase', () => {
 
   beforeEach(() => {
     stateRepository = createMockStateRepository();
+    vi.mocked(stateRepository.findByUserId).mockResolvedValue(
+      createMockOnboardingState(withCompletedSteps('DATE_OF_BIRTH', 'PROFILE', 'CITY'))
+    );
     onboardingUsers = createMockUserOnboardingProvider();
     interests = createMockInterestProvider();
     unitOfWork = createMockUnitOfWork();
@@ -62,6 +65,7 @@ describe('SetInterestsUseCase', () => {
     expect(result.currentStep).toBe('OPTIONAL');
     expect(unitOfWork.run).toHaveBeenCalledTimes(1);
     expect(onboardingUsers.applyInterests).toHaveBeenCalledWith('user-1', ids, expect.anything());
+    expect(interests.findActiveByIds).toHaveBeenCalledWith(ids, expect.anything());
   });
 
   it('deduplicates interest IDs', async () => {

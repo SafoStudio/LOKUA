@@ -1,5 +1,5 @@
 import type { UserOnboardingProvider } from '../../../users/index.js';
-import { AppError, assertString } from '../../../../common/index.js';
+import { AppError } from '../../../../common/index.js';
 import type { UnitOfWork } from '../../../../common/index.js';
 import type { AuditLogger, TextModeration } from '../../../moderation/index.js';
 import type { ImageOwnership } from '../../../storage/index.js';
@@ -12,6 +12,7 @@ import {
 } from '../../domain/index.js';
 import { ensureOnboardingState } from './ensure-onboarding-state.js';
 import { advanceStep } from '../../domain/advance-step.js';
+import { profileSchema } from '../profile.schema.js';
 
 export class SetProfileUseCase {
   constructor(
@@ -31,15 +32,12 @@ export class SetProfileUseCase {
       throw new OnboardingAlreadyCompletedError();
     }
 
-    const name = assertString(data.name, 'name').trim();
-    if (name.length < 2 || name.length > 50) {
-      throw new AppError('Name must be 2-50 characters', 422);
+    const parsed = profileSchema.safeParse(data);
+    if (!parsed.success) {
+      const issue = parsed.error.issues[0];
+      throw new AppError(issue.message, issue.code === 'invalid_type' ? 400 : 422);
     }
-
-    const mainPhotoUrl = assertString(data.mainPhotoUrl, 'mainPhotoUrl').trim();
-    if (!/^https?:\/\//.test(mainPhotoUrl)) {
-      throw new AppError('mainPhotoUrl must be a valid URL', 422);
-    }
+    const { name, mainPhotoUrl } = parsed.data;
 
     await this.textModeration?.assertAllowed(context.user.id, { name });
     return this.unitOfWork.run(async (tx) => {

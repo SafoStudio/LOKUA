@@ -127,15 +127,62 @@ describe('SetProfileUseCase', () => {
     ).rejects.toThrow(OnboardingAlreadyCompletedError);
   });
 
-  it('accepts multiple photos via applyProfile (BR-ACC-01)', async () => {
-    // TODO: Once SetProfileUseCase is extended, it should accept additionalPhotoUrls
-    // For now: applyProfile is called with a single mainPhotoUrl
-    const state = stateAfterDob();
-    vi.mocked(stateRepository.findByUserId).mockResolvedValueOnce(state);
-    vi.mocked(stateRepository.updateStep).mockResolvedValueOnce(state);
+  it.each([
+    'https://',
+    'https://bad host/photo',
+    'ftp://example.com/photo',
+    'https://example.com/\0photo'
+  ])('rejects an invalid photo URL before writing: %s', async (mainPhotoUrl) => {
+    await expect(
+      useCase.execute(
+        { user: createMockAuthUser(), ip: null },
+        {
+          name: 'Valid name',
+          mainPhotoUrl
+        }
+      )
+    ).rejects.toMatchObject({ statusCode: 422 });
+    expect(onboardingUsers.applyProfile).not.toHaveBeenCalled();
+  });
 
+  it('rejects null characters in the name before writing', async () => {
+    await expect(
+      useCase.execute(
+        { user: createMockAuthUser(), ip: null },
+        {
+          ...validData,
+          name: 'Bad\0name'
+        }
+      )
+    ).rejects.toMatchObject({ statusCode: 422 });
+    expect(onboardingUsers.applyProfile).not.toHaveBeenCalled();
+  });
+
+  it('does not update the profile when a new photo fails ownership validation', async () => {
+    const images = {
+      assertOwnedUrl: vi.fn(() => {
+        throw new Error('Foreign image');
+      })
+    };
+    useCase = new SetProfileUseCase(unitOfWork, stateRepository, onboardingUsers, audit, images);
+    vi.mocked(stateRepository.findByUserId).mockResolvedValueOnce(stateAfterDob());
+    await expect(
+      useCase.execute({ user: createMockAuthUser(), ip: null }, validData)
+    ).rejects.toThrow('Foreign image');
+    expect(onboardingUsers.applyProfile).not.toHaveBeenCalled();
+    expect(stateRepository.updateStep).not.toHaveBeenCalled();
+  });
+
+  it('allows resubmitting the stored photo without requiring a fresh upload proof', async () => {
+    const images = { assertOwnedUrl: vi.fn() };
+    useCase = new SetProfileUseCase(unitOfWork, stateRepository, onboardingUsers, audit, images);
+    vi.mocked(stateRepository.findByUserId).mockResolvedValueOnce({
+      ...stateAfterDob(),
+      mainPhotoUrl: validData.mainPhotoUrl
+    });
+    vi.mocked(stateRepository.updateStep).mockResolvedValueOnce(stateAfterDob());
     await useCase.execute({ user: createMockAuthUser(), ip: null }, validData);
-
-    expect(onboardingUsers.applyProfile).toHaveBeenCalledTimes(1);
+    expect(images.assertOwnedUrl).not.toHaveBeenCalled();
+    expect(onboardingUsers.applyProfile).toHaveBeenCalled();
   });
 });

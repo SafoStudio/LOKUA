@@ -1,7 +1,9 @@
 import type { Repository } from 'typeorm';
 import { In } from 'typeorm';
+import type { TransactionContext } from '../../../../../common/index.js';
+import { toEntityManager } from '../../../../../common/index.js';
 import type { Interest, InterestProvider } from '../../../application/index.js';
-import type { InterestEntity } from '../entities/interest.entity.js';
+import { InterestEntity } from '../entities/interest.entity.js';
 import type { AdminDictionaryStore, InterestInput } from '../../../application/admin-dictionary.js';
 import { mapDictionaryConflict } from './dictionary-conflict.js';
 
@@ -18,11 +20,14 @@ export class InterestRepositoryAdapter
     return entity ? this.toDomain(entity) : null;
   }
 
-  async findActiveByIds(ids: string[]): Promise<Interest[]> {
+  async findActiveByIds(ids: string[], tx?: TransactionContext): Promise<Interest[]> {
     if (ids.length === 0) return [];
-    const entities = await this.repo.find({
+    const repo = tx ? toEntityManager(tx).getRepository(InterestEntity) : this.repo;
+    const entities = await repo.find({
       select: selection,
-      where: { id: In(ids), is_active: true }
+      where: { id: In(ids), is_active: true },
+      order: { id: 'ASC' },
+      ...(tx ? { lock: { mode: 'pessimistic_read' as const } } : {})
     });
     return entities.map((e) => this.toDomain(e));
   }

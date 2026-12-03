@@ -117,4 +117,67 @@ describe('CompleteOnboardingUseCase', () => {
       'audit failure'
     );
   });
+
+  it('rejects a stale authenticated request if the state was already completed', async () => {
+    vi.mocked(stateRepository.findByUserId).mockResolvedValueOnce(
+      createMockOnboardingState({
+        ...withCompletedSteps('DATE_OF_BIRTH', 'PROFILE', 'CITY', 'INTERESTS'),
+        completedAt: new Date()
+      })
+    );
+    await expect(useCase.execute({ user: createMockAuthUser(), ip: null })).rejects.toThrow(
+      OnboardingAlreadyCompletedError
+    );
+    expect(onboardingUsers.completeOnboarding).not.toHaveBeenCalled();
+  });
+
+  it('checks profile text before opening the transaction and completes the checked snapshot', async () => {
+    const state = createMockOnboardingState({
+      ...withCompletedSteps('DATE_OF_BIRTH', 'PROFILE', 'CITY', 'INTERESTS'),
+      name: 'Name',
+      bio: 'Bio',
+      languages: ['uk'],
+      socialLinks: { site: 'https://example.com' }
+    });
+    vi.mocked(stateRepository.findByUserId).mockResolvedValue(state);
+    vi.mocked(stateRepository.updateStep).mockResolvedValue(state);
+    const moderation = {
+      assertAllowed: vi.fn(async () => {
+        expect(unitOfWork.run).not.toHaveBeenCalled();
+      })
+    };
+    useCase = new CompleteOnboardingUseCase(
+      unitOfWork,
+      stateRepository,
+      onboardingUsers,
+      audit,
+      moderation
+    );
+    await useCase.execute({ user: createMockAuthUser(), ip: null });
+    expect(moderation.assertAllowed).toHaveBeenCalledWith('user-1', {
+      name: 'Name',
+      bio: 'Bio',
+      languages: ['uk'],
+      socialLinks: { site: 'https://example.com' }
+    });
+    expect(onboardingUsers.completeOnboarding).toHaveBeenCalledOnce();
+  });
+
+  it('rejects a profile edited while moderation was checking its snapshot', async () => {
+    const state = createMockOnboardingState({
+      ...withCompletedSteps('DATE_OF_BIRTH', 'PROFILE', 'CITY', 'INTERESTS'),
+      name: 'Before'
+    });
+    vi.mocked(stateRepository.findByUserId)
+      .mockResolvedValueOnce(state)
+      .mockResolvedValueOnce({ ...state, name: 'After' });
+    useCase = new CompleteOnboardingUseCase(unitOfWork, stateRepository, onboardingUsers, audit, {
+      assertAllowed: vi.fn().mockResolvedValue(undefined)
+    });
+    await expect(useCase.execute({ user: createMockAuthUser(), ip: null })).rejects.toMatchObject({
+      statusCode: 409
+    });
+    expect(onboardingUsers.completeOnboarding).not.toHaveBeenCalled();
+    expect(stateRepository.updateStep).not.toHaveBeenCalled();
+  });
 });
