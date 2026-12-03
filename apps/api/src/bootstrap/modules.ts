@@ -1,4 +1,5 @@
 import type { DataSource } from 'typeorm';
+import { Router } from 'express';
 import { env } from '../config/env.js';
 import { createAssistantModule } from '../modules/assistant/index.js';
 import { startBatchWorker } from '../common/start-batch-worker.js';
@@ -62,7 +63,11 @@ export function createModules(dataSource: DataSource) {
     textModerationUrl:
       env.CONTENT_MODERATION_MODE === 'enforce' ? env.ASSISTANT_OLLAMA_URL : undefined
   });
-  moderationModule.adminUsersRouter.use(dictionariesModule.adminRouter);
+  const adminUsersRouter = Router();
+  adminUsersRouter.use(
+    dictionariesModule.createAdminRouter(authModule.requireAuth, authModule.requireRole('ADMIN'))
+  );
+  adminUsersRouter.use(moderationModule.adminUsersRouter);
 
   const onboardingModule = createOnboardingModule({
     dataSource,
@@ -138,7 +143,7 @@ export function createModules(dataSource: DataSource) {
       )
     ),
     userBlocksRouter: createUserBlocksRouter(authModule.requireAuth, usersModule.blockSettings),
-    moderation: moderationModule,
+    moderation: { ...moderationModule, adminUsersRouter },
     onboarding: onboardingModule,
     geolocation: geolocationModule,
     events: eventsModule,

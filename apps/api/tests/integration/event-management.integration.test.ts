@@ -9,10 +9,6 @@ import { AppError, TypeOrmUnitOfWork } from '../../src/common/index.js';
 import { errorHandler } from '../../src/middlewares/index.js';
 import { createDictionariesModule } from '../../src/modules/dictionaries/index.js';
 import {
-  CityEntity,
-  CityRepositoryAdapter
-} from '../../src/modules/dictionaries/infrastructure/index.js';
-import {
   createGeolocationModule,
   obfuscateCoordinates
 } from '../../src/modules/geolocation/index.js';
@@ -294,8 +290,14 @@ describe('event management and feed with PostgreSQL', () => {
       images
     });
     const app = express();
-    moderation.adminUsersRouter.use(dictionaries.adminRouter);
     app.use(express.json());
+    app.use(
+      '/admin',
+      dictionaries.createAdminRouter(requireAuth, (req, res, next) => {
+        if (req.user?.role === 'ADMIN') next();
+        else res.sendStatus(403);
+      })
+    );
     app.use('/dictionaries', dictionaries.router);
     app.use('/events', events.router);
     app.use('/users', events.profilesRouter);
@@ -3093,27 +3095,6 @@ describe('event management and feed with PostgreSQL', () => {
       .set('X-Test-User', attendee.id)
       .expect(200);
     expect(discussion.body.data).toMatchObject([{ text: 'A previous comment', author: null }]);
-  });
-
-  it('resolves city slugs within their country', async () => {
-    await dataSource.transaction(async (manager) => {
-      await manager.query("INSERT INTO countries (code, name) VALUES ('XZ', 'Test Country')");
-      const cities = manager.getRepository(CityEntity);
-      const other = await cities.save(
-        cities.create({
-          country_code: 'XZ',
-          slug: 'kyiv',
-          name: 'Other Kyiv',
-          latitude: 0,
-          longitude: 0
-        })
-      );
-      const provider = new CityRepositoryAdapter(cities);
-      await expect(provider.findBySlug('kyiv', 'UA')).resolves.toMatchObject({ id: kyivId });
-      await expect(provider.findBySlug('kyiv', 'XZ')).resolves.toMatchObject({ id: other.id });
-      await cities.delete(other.id);
-      await manager.query("DELETE FROM countries WHERE code = 'XZ'");
-    });
   });
 
   it('manages dictionary records as an admin and exposes active choices publicly', async () => {

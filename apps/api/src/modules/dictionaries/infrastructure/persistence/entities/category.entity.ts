@@ -2,6 +2,7 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  Index,
   PrimaryGeneratedColumn,
   Unique,
   UpdateDateColumn
@@ -10,6 +11,8 @@ import {
 @Entity('categories')
 @Unique('uq_categories_name', ['name'])
 @Unique('uq_categories_slug', ['slug'])
+@Index('uq_categories_normalized_name', { synchronize: false })
+@Index('uq_categories_feed_key', ['feedKey'], { unique: true })
 export class CategoryEntity {
   @PrimaryGeneratedColumn('uuid')
   id!: string;

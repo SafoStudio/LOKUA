@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { HardenDictionaryIdentity1795784659675 } from '../../../src/db/migrations/1795784659675-HardenDictionaryIdentity.js';
 import { AddTextModerationCache1795784659674 } from '../../../src/db/migrations/1795784659674-AddTextModerationCache.js';
 import { FenceQueuedPasswordResetRequests1795784659669 } from '../../../src/db/migrations/1795784659669-FenceQueuedPasswordResetRequests.js';
 import { DeferAuthEmailEligibility1795784659668 } from '../../../src/db/migrations/1795784659668-DeferAuthEmailEligibility.js';
@@ -167,7 +168,8 @@ export function createTestDataSource(url: string = TEST_DATABASE_URL): DataSourc
       IndexLocationMapBounds1795784659671,
       IndexModerationQueries1795784659672,
       NarrowOrganizerPaginationIndex1795784659673,
-      AddTextModerationCache1795784659674
+      AddTextModerationCache1795784659674,
+      HardenDictionaryIdentity1795784659675
     ]
   });
 }

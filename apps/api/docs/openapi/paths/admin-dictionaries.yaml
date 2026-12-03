@@ -44,6 +44,7 @@
   post:
     tags: [Admin / Dictionaries]
     summary: Create a category
+    description: Names are unique ignoring case and surrounding spaces. The original normalized name remains reserved as a matching key after renaming, including for inactive records.
     security: *adminDictionarySecurity
     requestBody:
       required: true
@@ -78,7 +79,8 @@
       '400': &adminDictionaryValidation { description: Invalid request data }
       '401': *adminDictionaryUnauthorized
       '403': *adminDictionaryForbidden
-      '409': &adminDictionaryConflict { description: Name or slug already exists }
+      '409': &adminDictionaryConflict
+        description: Name, original matching key, or slug already exists
 /api/v1/admin/categories/{id}:
   parameters: &adminDictionaryId
     - name: id
@@ -118,6 +120,7 @@
   post:
     tags: [Admin / Dictionaries]
     summary: Create an interest
+    description: Names are unique ignoring case and surrounding spaces. The original normalized name remains reserved as a matching key after renaming, including for inactive records.
     security: *adminDictionarySecurity
     requestBody:
       required: true
@@ -143,7 +146,8 @@
       '400': *adminDictionaryValidation
       '401': *adminDictionaryUnauthorized
       '403': *adminDictionaryForbidden
-      '409': &adminInterestConflict { description: Interest name already exists }
+      '409': &adminInterestConflict
+        description: Interest name or original matching key already exists
 /api/v1/admin/interests/{id}:
   parameters: *adminDictionaryId
   patch:
