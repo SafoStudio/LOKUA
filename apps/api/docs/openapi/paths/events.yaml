@@ -17,7 +17,7 @@
         schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
       - name: cursor
         in: query
-        schema: { type: string, minLength: 1 }
+        schema: { type: string, minLength: 1, maxLength: 512 }
       - name: cityId
         in: query
         description: Defaults to the signed-in user's profile city or Kyiv.
@@ -280,6 +280,7 @@
   patch:
     tags: [Event Management]
     summary: Update your draft or active published event
+    description: Ended events cannot be edited, including before the lifecycle worker updates their status.
     security: &eventOwnerSecurity
       - CookieAuth: []
       - BearerAuth: []
@@ -438,7 +439,7 @@
         schema: { type: integer, minimum: 1, maximum: 200, default: 100 }
       - name: cursor
         in: query
-        schema: { type: string, minLength: 1 }
+        schema: { type: string, minLength: 1, maxLength: 512 }
       - name: cityId
         in: query
         schema: { type: string, format: uuid }
@@ -666,7 +667,8 @@
     description: >
       FREE approves immediately. REQUEST creates a pending application even when all places are
       occupied. Repeating an approved or pending request returns that participation.
-      A participant who cancelled their participation cannot join again.
+      A participant who cancelled their participation may join or apply again while entry is open.
+      Rejected, removed and unconsidered participations cannot be reopened.
       Schedule overlaps are returned as warnings. Requires the USER role. Each account may
       make up to 30 participation requests per hour across all events.
     security: *eventOwnerSecurity

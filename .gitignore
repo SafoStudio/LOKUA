@@ -32,3 +32,7 @@ note.md
 
 # Local curl output
 cookies.txt
+
+# Local test artifacts and private moderation examples
+.vitest/
+/apps/api/tests/unit/moderation/text-moderation.live.cases.json

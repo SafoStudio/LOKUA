@@ -24,6 +24,7 @@ const baseUser: User = {
   createdAt: new Date(),
   updatedAt: new Date()
 };
+const administrator: User = { ...baseUser, id: 'admin', role: 'ADMIN', sessionVersion: 'session' };
 
 describe('ChangeUserBirthDateUseCase', () => {
   let users: UserProvider;
@@ -49,12 +50,14 @@ describe('ChangeUserBirthDateUseCase', () => {
   });
 
   it('throws 404 when user not found', async () => {
-    (users.findById as ReturnType<typeof vi.fn>).mockResolvedValue(null);
+    vi.mocked(users.findById).mockImplementation(async (id) =>
+      id === administrator.id ? administrator : null
+    );
     const useCase = new ChangeUserBirthDateUseCase(unitOfWork, users, audit);
 
     await expect(
       useCase.execute({
-        actorId: 'admin',
+        actor: administrator,
         targetUserId: 'missing',
         birthDate: new Date('1999-01-01T00:00:00.000Z'),
         reason: 'fix',
@@ -64,7 +67,9 @@ describe('ChangeUserBirthDateUseCase', () => {
   });
 
   it('updates birth date and writes audit inside transaction', async () => {
-    (users.findById as ReturnType<typeof vi.fn>).mockResolvedValue(baseUser);
+    vi.mocked(users.findById).mockImplementation(async (id) =>
+      id === administrator.id ? administrator : baseUser
+    );
     const newDate = new Date('1999-12-31T00:00:00.000Z');
     const updated = { ...baseUser, birthDate: newDate };
     (users.setBirthDate as ReturnType<typeof vi.fn>).mockResolvedValue(updated);
@@ -72,7 +77,7 @@ describe('ChangeUserBirthDateUseCase', () => {
     const useCase = new ChangeUserBirthDateUseCase(unitOfWork, users, audit);
 
     const result = await useCase.execute({
-      actorId: 'admin',
+      actor: administrator,
       targetUserId: 'u1',
       birthDate: newDate,
       reason: 'fix',
@@ -95,5 +100,48 @@ describe('ChangeUserBirthDateUseCase', () => {
       }),
       tx
     );
+  });
+
+  it.each([new Date('2099-01-01'), new Date('0000-01-01'), new Date(NaN)])(
+    'rejects invalid birth date %s',
+    async (birthDate) => {
+      const useCase = new ChangeUserBirthDateUseCase(
+        unitOfWork,
+        users,
+        audit,
+        () => new Date('2030-01-01')
+      );
+      await expect(
+        useCase.execute({
+          actor: administrator,
+          targetUserId: baseUser.id,
+          birthDate,
+          reason: 'Correction',
+          ip: null
+        })
+      ).rejects.toMatchObject({ statusCode: 400 });
+      expect(users.setBirthDate).not.toHaveBeenCalled();
+      expect(audit.log).not.toHaveBeenCalled();
+    }
+  );
+
+  it.each([
+    { ...administrator, role: 'USER' as const },
+    { ...administrator, status: 'BLOCKED_PERMANENT' as const },
+    { ...administrator, sessionVersion: 'revoked' }
+  ])('rejects a stale administrator session when the current account changes', async (current) => {
+    vi.mocked(users.findById).mockResolvedValue(current);
+    const useCase = new ChangeUserBirthDateUseCase(unitOfWork, users, audit);
+    await expect(
+      useCase.execute({
+        actor: administrator,
+        targetUserId: baseUser.id,
+        birthDate: new Date('2000-01-01'),
+        reason: 'Correction',
+        ip: null
+      })
+    ).rejects.toMatchObject({ statusCode: 403 });
+    expect(users.setBirthDate).not.toHaveBeenCalled();
+    expect(audit.log).not.toHaveBeenCalled();
   });
 });

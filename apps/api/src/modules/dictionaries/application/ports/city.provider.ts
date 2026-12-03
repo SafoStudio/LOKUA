@@ -1,4 +1,4 @@
-import type { GeoJSONPolygon } from '../../../../common/index.js';
+import type { GeoJSONPolygon, TransactionContext } from '../../../../common/index.js';
 
 export type City = {
   id: string;
@@ -13,7 +13,7 @@ export type City = {
 };
 
 export interface CityProvider {
-  findById(id: string): Promise<City | null>;
+  findById(id: string, tx?: TransactionContext): Promise<City | null>;
   findBySlug(slug: string, countryCode: string): Promise<City | null>;
   listActive(): Promise<City[]>;
 }

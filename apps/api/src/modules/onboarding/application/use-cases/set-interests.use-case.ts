@@ -45,19 +45,19 @@ export class SetInterestsUseCase {
       throw new AppError('Maximum 20 interests allowed', 422);
     }
 
-    const found = await this.interests.findActiveByIds(uniqueIds);
-    if (found.length !== uniqueIds.length) {
-      const foundSet = new Set(found.map((i) => i.id));
-      const missing = uniqueIds.filter((id) => !foundSet.has(id));
-      throw new AppError(`Interests not found or inactive: ${missing.join(', ')}`, 422);
-    }
-
     return this.unitOfWork.run(async (tx) => {
       await this.onboardingUsers.lockActiveAccount(context.user.id, tx);
       const state = await ensureOnboardingState(this.stateRepository, context.user.id, tx);
 
       if (!state.completedSteps.includes('CITY')) {
         throw new OnboardingStepOutOfOrderError('CITY', state.currentStep);
+      }
+
+      const found = await this.interests.findActiveByIds(uniqueIds, tx);
+      if (found.length !== uniqueIds.length) {
+        const foundSet = new Set(found.map((interest) => interest.id));
+        const missing = uniqueIds.filter((id) => !foundSet.has(id));
+        throw new AppError(`Interests not found or inactive: ${missing.join(', ')}`, 422);
       }
 
       await this.onboardingUsers.applyInterests(context.user.id, uniqueIds, tx);

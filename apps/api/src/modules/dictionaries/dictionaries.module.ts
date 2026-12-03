@@ -1,4 +1,5 @@
 import type { DataSource } from 'typeorm';
+import type { RequestHandler, Router } from 'express';
 import { createAdminDictionary } from './application/admin-dictionary.js';
 import {
   createAdminDictionariesRouter,
@@ -25,7 +26,18 @@ interface CreateDictionariesModuleDependencies {
   dataSource: DataSource;
 }
 
-export function createDictionariesModule({ dataSource }: CreateDictionariesModuleDependencies) {
+export interface DictionariesModule {
+  cities: CityProvider;
+  countries: CountryProvider;
+  interests: InterestProvider;
+  categories: CategoryProvider;
+  router: Router;
+  createAdminRouter(requireAuth: RequestHandler, requireAdmin: RequestHandler): Router;
+}
+
+export function createDictionariesModule({
+  dataSource
+}: CreateDictionariesModuleDependencies): DictionariesModule {
   const cities: CityProvider = new CityRepositoryAdapter(dataSource.getRepository(CityEntity));
 
   const countries: CountryProvider = new CountryRepositoryAdapter(
@@ -35,20 +47,19 @@ export function createDictionariesModule({ dataSource }: CreateDictionariesModul
   const interests = new InterestRepositoryAdapter(dataSource.getRepository(InterestEntity));
 
   const categories = new CategoryRepositoryAdapter(dataSource.getRepository(CategoryEntity));
-  const publicCategories: CategoryProvider = categories;
-  const publicInterests: InterestProvider = interests;
 
   return {
     cities,
     countries,
-    interests: publicInterests,
-    categories: publicCategories,
+    interests,
+    categories,
     router: createPublicDictionariesRouter(categories, interests),
-    adminRouter: createAdminDictionariesRouter(
-      createAdminDictionary(categories),
-      createAdminDictionary(interests)
-    )
+    createAdminRouter: (requireAuth, requireAdmin) =>
+      createAdminDictionariesRouter(
+        createAdminDictionary(categories),
+        createAdminDictionary(interests),
+        requireAuth,
+        requireAdmin
+      )
   };
 }
-
-export type DictionariesModule = ReturnType<typeof createDictionariesModule>;

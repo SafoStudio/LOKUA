@@ -2,9 +2,18 @@ import type { Request, Response, NextFunction } from 'express';
 import { ZodError } from 'zod';
 import { AppError, logger } from '../common/index.js';
 import { QueryFailedError } from 'typeorm';
+import { TextModerationError } from '../modules/moderation/application/text-moderation-error.js';
 
 export const errorHandler = (err: Error, _req: Request, res: Response, next: NextFunction) => {
   if (res.headersSent) return next(err);
+  if (err instanceof TextModerationError) {
+    return res.status(422).set('Cache-Control', 'no-store').json({
+      status: 'error',
+      code: err.code,
+      message: err.message,
+      details: err.violations
+    });
+  }
   if (
     err instanceof QueryFailedError &&
     err.driverError?.constraint === 'image_lifecycle_attachment'

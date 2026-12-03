@@ -1,4 +1,5 @@
 type: object
+additionalProperties: false
 required:
   - name
   - mainPhotoUrl
@@ -11,5 +12,6 @@ properties:
   mainPhotoUrl:
     type: string
     format: uri
+    pattern: '^https?://'
     maxLength: 2048
     description: URL returned by a PROFILE image upload by the current user.

@@ -16,6 +16,7 @@ import type {
 } from '../../domain/index.js';
 import type { ModerationStorePort } from '../ports/moderation-store.js';
 import type { AuditLogger } from '../ports/audit-logger.js';
+import { requireCurrentAdmin } from '../current-admin.js';
 
 export class ModerationUseCase {
   constructor(
@@ -82,6 +83,7 @@ export class ModerationUseCase {
 
   inspect(admin: AuthUser, id: string, ip: string | null) {
     return this.unitOfWork.run(async (tx) => {
+      await requireCurrentAdmin(this.users, admin, tx);
       const report = await this.store.find(id, tx);
       if (!report) throw new AppError('Report not found', 404);
       const target = await this.store.target(report.objectType, report.objectId, tx);
@@ -117,6 +119,7 @@ export class ModerationUseCase {
     ip: string | null
   ) {
     return this.unitOfWork.run(async (tx) => {
+      await requireCurrentAdmin(this.users, admin, tx);
       const report = await this.store.find(id, tx);
       if (!report) throw new AppError('Report not found', 404);
       const expected = status === 'IN_PROGRESS' ? 'NEW' : 'IN_PROGRESS';
@@ -169,6 +172,7 @@ export class ModerationUseCase {
     reportId?: string
   ) {
     return this.unitOfWork.run(async (tx) => {
+      await requireCurrentAdmin(this.users, admin, tx);
       const report = reportId ? await this.store.find(reportId, tx) : null;
       if (reportId && (!report || report.objectType !== type || report.objectId !== id)) {
         throw new AppError('Report not found for this content', 404);
@@ -213,9 +217,13 @@ export class ModerationUseCase {
     if (id === admin.id)
       throw new AppError('Administrators cannot change their own account status', 403);
     return this.unitOfWork.run(async (tx) => {
+      await requireCurrentAdmin(this.users, admin, tx, id);
       const previous = await this.store.account(id, tx);
       if (!previous) throw new AppError('User not found', 404);
-      if (status === 'BLOCKED_TEMPORARY' && (!blockedUntil || blockedUntil <= this.clock())) {
+      if (
+        status === 'BLOCKED_TEMPORARY' &&
+        (!blockedUntil || !Number.isFinite(blockedUntil.getTime()) || blockedUntil <= this.clock())
+      ) {
         throw new AppError('The temporary block must end in the future', 422);
       }
       if (

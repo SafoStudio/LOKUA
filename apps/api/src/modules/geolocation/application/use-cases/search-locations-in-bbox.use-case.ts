@@ -2,6 +2,7 @@ import type { LocationRepository } from '../ports/location.repository.js';
 import type { PublicLocationView } from '../../domain/models/location.js';
 import { BoundingBoxTooLargeError } from '../../domain/errors.js';
 import { InvalidCoordinatesError } from '../../domain/errors.js';
+import { LocationValidationError } from '../../domain/errors.js';
 import { isValidCoordinates } from '../../domain/utils/coordinates.js';
 import { toLocationProjection } from '../../domain/models/location.js';
 
@@ -40,6 +41,10 @@ export class SearchLocationsInBBoxUseCase {
 
     if (latSpan > this.config.maxBBoxSpanDegrees || lngSpan > this.config.maxBBoxSpanDegrees) {
       throw new BoundingBoxTooLargeError(this.config.maxBBoxSpanDegrees);
+    }
+
+    if (input.limit !== undefined && (!Number.isInteger(input.limit) || input.limit < 1)) {
+      throw new LocationValidationError('Search limit must be a positive integer');
     }
 
     const limit = Math.min(

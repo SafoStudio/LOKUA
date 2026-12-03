@@ -12,6 +12,7 @@ import type { Coordinates } from '../../../../../common/index.js';
 import { geojsonPointTransformer } from '../../../../../common/index.js';
 
 @Entity({ name: 'locations' })
+@Index('idx_locations_public_coordinates_bbox', { synchronize: false })
 export class LocationEntity {
   @PrimaryGeneratedColumn('uuid')
   id!: string;

@@ -74,8 +74,9 @@
             example:
               data:
                 id: 123e4567-e89b-12d3-a456-426614174000
-                currentStep: DATE_OF_BIRTH
-                completedSteps: []
+                currentStep: PROFILE
+                completedSteps:
+                  - DATE_OF_BIRTH
                 completedAt: null
                 dateOfBirth: '1995-05-15'
                 name: null
@@ -124,7 +125,8 @@
     description: |
       Sets the user's display name and main profile photo URL.
       Requires `DATE_OF_BIRTH` to be completed.
-      The response reports `currentStep: PROFILE`.
+      The response reports `currentStep: CITY`.
+      Editing an earlier step preserves any more advanced progress.
       The next step is `CITY`.
     security:
       - CookieAuth: []
@@ -145,9 +147,10 @@
             example:
               data:
                 id: 123e4567-e89b-12d3-a456-426614174000
-                currentStep: PROFILE
+                currentStep: CITY
                 completedSteps:
                   - DATE_OF_BIRTH
+                  - PROFILE
                 completedAt: null
                 dateOfBirth: '1995-05-15'
                 name: John Doe
@@ -190,7 +193,8 @@
     description: |
       Sets the user's city. The city must exist in the `cities` dictionary and be active.
       Requires `PROFILE` to be completed.
-      The response reports `currentStep: CITY`.
+      The response reports `currentStep: INTERESTS`.
+      Editing an earlier step preserves any more advanced progress.
       The next step is `INTERESTS`.
     security:
       - CookieAuth: []
@@ -211,10 +215,11 @@
             example:
               data:
                 id: 123e4567-e89b-12d3-a456-426614174000
-                currentStep: CITY
+                currentStep: INTERESTS
                 completedSteps:
                   - DATE_OF_BIRTH
                   - PROFILE
+                  - CITY
                 completedAt: null
                 dateOfBirth: '1995-05-15'
                 name: John Doe
@@ -264,7 +269,8 @@
       Sets the user's interests. Requires at least 3 interests (BR-ACC-01),
       maximum 20. All interest IDs must exist in the `interests` dictionary
       and be active. Requires `CITY` to be completed.
-      The response reports `currentStep: INTERESTS`.
+      The response reports `currentStep: OPTIONAL`.
+      Editing an earlier step preserves any more advanced progress.
       The next step is `OPTIONAL`.
     security:
       - CookieAuth: []
@@ -285,11 +291,12 @@
             example:
               data:
                 id: 123e4567-e89b-12d3-a456-426614174000
-                currentStep: INTERESTS
+                currentStep: OPTIONAL
                 completedSteps:
                   - DATE_OF_BIRTH
                   - PROFILE
                   - CITY
+                  - INTERESTS
                 completedAt: null
                 dateOfBirth: '1995-05-15'
                 name: John Doe
@@ -342,7 +349,8 @@
       Sets optional profile fields (bio, languages, social links).
       At least one field must be provided.
       Requires `INTERESTS` to be completed.
-      The response reports `currentStep: OPTIONAL`.
+      The response reports `currentStep: COMPLETED`.
+      Editing an earlier step preserves any more advanced progress.
       The onboarding is not finalized until `POST /complete` is called.
     security:
       - CookieAuth: []
@@ -363,12 +371,13 @@
             example:
               data:
                 id: 123e4567-e89b-12d3-a456-426614174000
-                currentStep: OPTIONAL
+                currentStep: COMPLETED
                 completedSteps:
                   - DATE_OF_BIRTH
                   - PROFILE
                   - CITY
                   - INTERESTS
+                  - OPTIONAL
                 completedAt: null
                 dateOfBirth: '1995-05-15'
                 name: John Doe

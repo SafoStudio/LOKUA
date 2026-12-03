@@ -20,6 +20,7 @@ import type { Event } from '../../domain/models/event.js';
 import type { EventParticipationRepository } from '../ports/event-participation.repository.js';
 import type { NotificationPublisher } from '../../../notifications/index.js';
 import { publishEventNotification } from '../publish-event-notification.js';
+import type { TextModeration } from '../../../moderation/index.js';
 
 export class EventParticipationService {
   constructor(
@@ -29,10 +30,12 @@ export class EventParticipationService {
     private readonly access: AccessService,
     private readonly blocks: UserBlockProvider,
     private readonly clock: () => Date,
-    private readonly notifications?: NotificationPublisher
+    private readonly notifications?: NotificationPublisher,
+    private readonly textModeration?: TextModeration
   ) {}
 
-  join(user: AuthUser, eventId: string, message?: string) {
+  async join(user: AuthUser, eventId: string, message?: string) {
+    await this.textModeration?.assertAllowed(user.id, { applicationMessage: message });
     return this.withEvent(user, eventId, async (events, event, now, tx, account) => {
       if (
         event.isHiddenByAdmin ||
@@ -169,7 +172,8 @@ export class EventParticipationService {
     });
   }
 
-  remove(user: AuthUser, eventId: string, participationId: string, reason?: string) {
+  async remove(user: AuthUser, eventId: string, participationId: string, reason?: string) {
+    await this.textModeration?.assertAllowed(user.id, { removalReason: reason });
     return this.withEvent(user, eventId, async (events, event, now, tx, account) => {
       this.ensureOwner(event, account);
       const participation = await this.findManagedParticipation(events, event, participationId);

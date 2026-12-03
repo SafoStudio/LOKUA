@@ -1,4 +1,6 @@
 import 'reflect-metadata';
+import { HardenDictionaryIdentity1795784659675 } from '../../../src/db/migrations/1795784659675-HardenDictionaryIdentity.js';
+import { AddTextModerationCache1795784659674 } from '../../../src/db/migrations/1795784659674-AddTextModerationCache.js';
 import { FenceQueuedPasswordResetRequests1795784659669 } from '../../../src/db/migrations/1795784659669-FenceQueuedPasswordResetRequests.js';
 import { DeferAuthEmailEligibility1795784659668 } from '../../../src/db/migrations/1795784659668-DeferAuthEmailEligibility.js';
 import { ProtectAuditImageReferences1795784659667 } from '../../../src/db/migrations/1795784659667-ProtectAuditImageReferences.js';
@@ -51,6 +53,10 @@ import {
 import { NotificationEntity } from '../../../src/modules/notifications/infrastructure/index.js';
 import { OnboardingStateEntity } from '../../../src/modules/onboarding/infrastructure/index.js';
 
+import { IndexCursorPagination1795784659670 } from '../../../src/db/migrations/1795784659670-IndexCursorPagination.js';
+import { IndexLocationMapBounds1795784659671 } from '../../../src/db/migrations/1795784659671-IndexLocationMapBounds.js';
+import { IndexModerationQueries1795784659672 } from '../../../src/db/migrations/1795784659672-IndexModerationQueries.js';
+import { NarrowOrganizerPaginationIndex1795784659673 } from '../../../src/db/migrations/1795784659673-NarrowOrganizerPaginationIndex.js';
 import { InitialSchema1794056977895 } from '../../../src/db/migrations/1794056977895-InitialSchema.js';
 import { HardenAuthSessions1795784659656 } from '../../../src/db/migrations/1795784659656-HardenAuthSessions.js';
 import { QueueDeletedAccountMedia1795784659657 } from '../../../src/db/migrations/1795784659657-QueueDeletedAccountMedia.js';
@@ -157,7 +163,13 @@ export function createTestDataSource(url: string = TEST_DATABASE_URL): DataSourc
       AddImageLifecycle1795784659666,
       ProtectAuditImageReferences1795784659667,
       DeferAuthEmailEligibility1795784659668,
-      FenceQueuedPasswordResetRequests1795784659669
+      FenceQueuedPasswordResetRequests1795784659669,
+      IndexCursorPagination1795784659670,
+      IndexLocationMapBounds1795784659671,
+      IndexModerationQueries1795784659672,
+      NarrowOrganizerPaginationIndex1795784659673,
+      AddTextModerationCache1795784659674,
+      HardenDictionaryIdentity1795784659675
     ]
   });
 }

@@ -1,17 +1,15 @@
 import { EventParticipationRepositoryAdapter } from '../../src/modules/events/infrastructure/persistence/adapters/event-participation.repository.adapter.js';
 import { EventManagementRepositoryAdapter } from '../../src/modules/events/infrastructure/persistence/adapters/event-management.repository.adapter.js';
 import { randomUUID } from 'node:crypto';
+import { once } from 'node:events';
+import { createServer } from 'node:http';
 import express from 'express';
 import type { RequestHandler } from 'express';
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { AppError, TypeOrmUnitOfWork } from '../../src/common/index.js';
 import { errorHandler } from '../../src/middlewares/index.js';
 import { createDictionariesModule } from '../../src/modules/dictionaries/index.js';
-import {
-  CityEntity,
-  CityRepositoryAdapter
-} from '../../src/modules/dictionaries/infrastructure/index.js';
 import {
   createGeolocationModule,
   obfuscateCoordinates
@@ -20,7 +18,9 @@ import type { LocationProvider } from '../../src/modules/geolocation/index.js';
 import { GeocodeAddressUseCase } from '../../src/modules/geolocation/application/index.js';
 import {
   GeocodingCacheEntity,
-  GeocodingCacheRepositoryAdapter
+  GeocodingCacheRepositoryAdapter,
+  LocationEntity,
+  LocationRepositoryAdapter
 } from '../../src/modules/geolocation/infrastructure/index.js';
 import { reserveGeocodingSlot } from '../../src/modules/geolocation/infrastructure/persistence/adapters/geocoding-request-slot.js';
 import {
@@ -223,6 +223,19 @@ describe('event management and feed with PostgreSQL', () => {
     return createEventsTestContext(testUsers).api;
   }
 
+  async function createListeningEventsTestApi(testUsers: AuthUser[]) {
+    // Start before concurrent requests so Supertest needs no per-request startup listeners.
+    const server = createServer(createEventsTestContext(testUsers).app);
+    onTestFinished(async () => {
+      if (!server.listening) return;
+      await new Promise<void>((resolve, reject) => {
+        server.close((error) => (error ? reject(error) : resolve()));
+      });
+    });
+    await once(server.listen(0, '127.0.0.1'), 'listening');
+    return request(server);
+  }
+
   function createEventsTestContext(
     testUsers: AuthUser[],
     sendEmail?: CreateNotificationsModuleDependencies['sendEmail'],
@@ -292,8 +305,14 @@ describe('event management and feed with PostgreSQL', () => {
       images
     });
     const app = express();
-    moderation.adminUsersRouter.use(dictionaries.adminRouter);
     app.use(express.json());
+    app.use(
+      '/admin',
+      dictionaries.createAdminRouter(requireAuth, (req, res, next) => {
+        if (req.user?.role === 'ADMIN') next();
+        else res.sendStatus(403);
+      })
+    );
     app.use('/dictionaries', dictionaries.router);
     app.use('/events', events.router);
     app.use('/users', events.profilesRouter);
@@ -611,6 +630,7 @@ describe('event management and feed with PostgreSQL', () => {
         result
       ]);
       expect(await repository.countBy({ provider: providerName })).toBe(1);
+      expect(upstreamCalls).toBe(1);
       const callsBeforeCacheHit = upstreamCalls;
       await expect(useCase.execute({ address: ' kyiv ', countryCode: 'ua' })).resolves.toEqual(
         result
@@ -691,6 +711,10 @@ describe('event management and feed with PostgreSQL', () => {
       })
       .expect(400);
     await api.get('/geo/locations/nearby').query({ latitude: '', longitude: '30.52' }).expect(400);
+    await api
+      .get('/geo/locations/nearby')
+      .query({ ...publicCoordinates, radiusMeters: 99 })
+      .expect(400);
     await api.post('/geo/reverse-geocode').send({ latitude: null, longitude: 30.52 }).expect(400);
     const nearby = await api
       .get('/geo/locations/nearby')
@@ -724,6 +748,66 @@ describe('event management and feed with PostgreSQL', () => {
       .get(`/geo/locations/${privateId}?precision=EXACT`)
       .set('X-Test-User', outsider.id)
       .expect(404);
+  });
+
+  it('uses rectangular map bounds without curved geography edges', async () => {
+    const api = createEventsTestApi([]);
+    const points = [
+      { latitude: 50.001, longitude: 32.5 },
+      { latitude: 55.01, longitude: 32.5 },
+      { latitude: 50, longitude: 30 }
+    ];
+    const venues = [];
+    for (const point of points) {
+      const venue = await locations.create({
+        name: 'Bounding box regression',
+        address: 'Catalog address',
+        cityId: kyivId,
+        districtId: null,
+        countryCode: 'UA',
+        exactCoordinates: point,
+        publicCoordinates: point,
+        provider: 'manual',
+        providerPlaceId: null,
+        createdBy: null
+      });
+      locationIds.push(venue.id);
+      venues.push(venue);
+    }
+    const result = await api
+      .get('/geo/locations/bbox')
+      .query({ minLat: 50, minLng: 30, maxLat: 55, maxLng: 35, limit: 500 })
+      .expect(200);
+    const ids = result.body.data.map(({ id }: { id: string }) => id);
+    expect(ids).toContain(venues[0].id);
+    expect(ids).not.toContain(venues[1].id);
+    expect(ids).toContain(venues[2].id);
+  });
+
+  it('treats location search wildcards as literal characters', async () => {
+    const repository = new LocationRepositoryAdapter(dataSource.getRepository(LocationEntity));
+    for (const character of ['%', '_', '\\']) {
+      const venue = await locations.create({
+        name: `Literal ${character} venue`,
+        address: 'Catalog address',
+        cityId: kyivId,
+        districtId: null,
+        countryCode: 'UA',
+        exactCoordinates: { latitude: 50.45, longitude: 30.52 },
+        publicCoordinates: { latitude: 50.45, longitude: 30.52 },
+        provider: 'manual',
+        providerPlaceId: null,
+        createdBy: null
+      });
+      locationIds.push(venue.id);
+      const results = await repository.search(character, kyivId, 200);
+      expect(results.map(({ id }) => id)).toContain(venue.id);
+      expect(
+        results.every(
+          ({ name, address }) => name.includes(character) || address.includes(character)
+        )
+      ).toBe(true);
+    }
   });
 
   it('lists personal events by tab with private, stable cursor pagination', async () => {
@@ -946,6 +1030,63 @@ describe('event management and feed with PostgreSQL', () => {
     expect(await occurrences.findOneByOrFail({ eventId: draft.id })).toMatchObject({
       status: 'CANCELLED'
     });
+  });
+
+  it.each(['PUBLISHED', 'FULL'] as const)(
+    'does not revive an ended %s event before the lifecycle worker completes it',
+    async (status) => {
+      const owner = await createUser();
+      const event = await publishForFeed(owner, {});
+      const events = dataSource.getRepository(EventEntity);
+      const occurrences = dataSource.getRepository(EventOccurrenceEntity);
+      const firstStartsAt = new Date(now.getTime() - 3_600_000);
+      await events.update(event.id, { status, firstStartsAt, firstEndsAt: now });
+      await occurrences.update(
+        { eventId: event.id },
+        { startsAt: firstStartsAt, endsAt: now, status: status === 'FULL' ? 'FULL' : 'SCHEDULED' }
+      );
+
+      await expect(
+        manageEvent.update(owner, event.id, {
+          firstEndsAt: new Date(now.getTime() + 3_600_000),
+          tags: ['revived']
+        })
+      ).rejects.toMatchObject({ statusCode: 409 });
+      expect(await events.findOneByOrFail({ id: event.id })).toMatchObject({
+        status,
+        firstEndsAt: now
+      });
+      expect(await occurrences.findOneByOrFail({ eventId: event.id })).toMatchObject({
+        endsAt: now
+      });
+      expect(await new EventManagementRepositoryAdapter(events).readTags(event.id)).not.toContain(
+        'revived'
+      );
+    }
+  );
+
+  it('allows extending an ongoing event before its current end', async () => {
+    const owner = await createUser();
+    const event = await publishForFeed(owner, {});
+    const firstStartsAt = new Date(now.getTime() - 3_600_000);
+    await dataSource.getRepository(EventEntity).update(event.id, {
+      firstStartsAt,
+      firstEndsAt: new Date(now.getTime() + 1)
+    });
+    await dataSource
+      .getRepository(EventOccurrenceEntity)
+      .update(
+        { eventId: event.id },
+        { startsAt: firstStartsAt, endsAt: new Date(now.getTime() + 1) }
+      );
+    const firstEndsAt = new Date(now.getTime() + 3_600_000);
+    await expect(manageEvent.update(owner, event.id, { firstEndsAt })).resolves.toMatchObject({
+      firstEndsAt,
+      status: 'PUBLISHED'
+    });
+    expect(
+      await dataSource.getRepository(EventOccurrenceEntity).findOneByOrFail({ eventId: event.id })
+    ).toMatchObject({ endsAt: firstEndsAt });
   });
 
   it('requires age, verification, onboarding, an active account and a known category', async () => {
@@ -2150,7 +2291,7 @@ describe('event management and feed with PostgreSQL', () => {
       firstStartsAt: new Date(now + 30 * 60 * 1000),
       firstEndsAt: new Date(now + 60 * 60 * 1000)
     });
-    const api = createEventsTestApi([owner]);
+    const api = await createListeningEventsTestApi([owner]);
     const post = (id: string) =>
       api.post(`/events/${id}/comments`).set('X-Test-User', owner.id).send({ text: 'New comment' });
     await post(first.id).expect(201);
@@ -2382,60 +2523,6 @@ describe('event management and feed with PostgreSQL', () => {
       organizerReply: null,
       isPinned: false
     });
-  });
-
-  it('claims notification emails without holding a row lock during SMTP', async () => {
-    const [verified, unverified] = await Promise.all([createUser(), createUser()]);
-    const users = dataSource.getRepository(UserEntity);
-    await users.update(verified.id, {
-      status: 'BLOCKED_PERMANENT',
-      emailNotificationsEnabled: false
-    });
-    await users.update(unverified.id, { emailVerified: false });
-    const rows = dataSource.getRepository(NotificationEntity);
-    const notices = await rows.save(
-      [verified, unverified].map((user, index) =>
-        rows.create({
-          recipientId: user.id,
-          type: 'ACCOUNT_STATUS_CHANGED',
-          targetType: 'USER',
-          targetId: user.id,
-          title: 'Account status',
-          message: 'Account status changed',
-          emailDueAt: new Date(index)
-        })
-      )
-    );
-    const delivered: string[] = [];
-    let finishSmtp!: () => void;
-    const smtpResponse = new Promise<void>((resolve) => {
-      finishSmtp = resolve;
-    });
-    const { notifications } = createEventsTestContext([], async ({ to }) => {
-      delivered.push(to);
-      if (delivered.length === 1) await smtpResponse;
-    });
-    const firstDelivery = notifications.startDeliveryWorker()();
-    try {
-      await expect.poll(() => delivered).toEqual([verified.email]);
-      const locked = await dataSource.query(
-        'SELECT id FROM notifications WHERE id = $1 FOR UPDATE NOWAIT',
-        [notices[0].id]
-      );
-      expect(locked).toEqual([{ id: notices[0].id }]);
-      await notifications.startDeliveryWorker()();
-    } finally {
-      finishSmtp();
-      await firstDelivery;
-    }
-
-    expect(delivered).toEqual([verified.email]);
-    for (const notice of notices) {
-      expect(await rows.findOneByOrFail({ id: notice.id })).toMatchObject({
-        emailAttempts: 1,
-        emailDueAt: null
-      });
-    }
   });
 
   it('counts unread notifications across pages and suppresses hidden event notices', async () => {
@@ -3028,27 +3115,6 @@ describe('event management and feed with PostgreSQL', () => {
     expect(discussion.body.data).toMatchObject([{ text: 'A previous comment', author: null }]);
   });
 
-  it('resolves city slugs within their country', async () => {
-    await dataSource.transaction(async (manager) => {
-      await manager.query("INSERT INTO countries (code, name) VALUES ('XZ', 'Test Country')");
-      const cities = manager.getRepository(CityEntity);
-      const other = await cities.save(
-        cities.create({
-          country_code: 'XZ',
-          slug: 'kyiv',
-          name: 'Other Kyiv',
-          latitude: 0,
-          longitude: 0
-        })
-      );
-      const provider = new CityRepositoryAdapter(cities);
-      await expect(provider.findBySlug('kyiv', 'UA')).resolves.toMatchObject({ id: kyivId });
-      await expect(provider.findBySlug('kyiv', 'XZ')).resolves.toMatchObject({ id: other.id });
-      await cities.delete(other.id);
-      await manager.query("DELETE FROM countries WHERE code = 'XZ'");
-    });
-  });
-
   it('manages dictionary records as an admin and exposes active choices publicly', async () => {
     const [owner, staff] = await Promise.all([createUser(), createUser()]);
     const api = createEventsTestApi([owner, { ...staff, role: 'ADMIN' }]);
@@ -3185,6 +3251,135 @@ describe('event management and feed with PostgreSQL', () => {
       .expect(200);
     expect(response.headers['cache-control']).toBe('private, no-store');
     expect(response.body.data).toEqual({ from, to, users: 1, events: 1, applications: 1 });
+  });
+
+  it('rejects stale administrators before inspecting or changing moderation data', async () => {
+    const [organizer, reporter, staff] = await Promise.all([
+      createUser(),
+      createUser(),
+      createUser()
+    ]);
+    const users = dataSource.getRepository(UserEntity);
+    await users.update(staff.id, { role: 'ADMIN' });
+    const administrator: AuthUser = { ...staff, role: 'ADMIN' };
+    const api = createEventsTestApi([organizer, reporter, administrator]);
+    const event = await publishForFeed(organizer, {});
+    const submitted = await api
+      .post('/reports')
+      .set('X-Test-User', reporter.id)
+      .send({ objectType: 'EVENT', objectId: event.id, reason: 'SPAM' })
+      .expect(201);
+    const reportPath = `/admin/reports/${submitted.body.data.id}`;
+    const birthPath = `/admin/users/${organizer.id}/birth-date`;
+    await api
+      .patch(birthPath)
+      .set('X-Test-User', administrator.id)
+      .send({ birthDate: '2099-01-01', reason: 'Correction' })
+      .expect(400);
+    const changes = [
+      { role: 'USER' as const },
+      { status: 'BLOCKED_PERMANENT' as const },
+      { sessionVersion: randomUUID() }
+    ];
+    for (const change of changes) {
+      await users.update(staff.id, {
+        role: 'ADMIN',
+        status: 'ACTIVE',
+        sessionVersion: staff.sessionVersion,
+        ...change
+      });
+      // The test middleware retains the authenticated snapshot, simulating revocation after authentication.
+      await api.get(reportPath).set('X-Test-User', administrator.id).expect(403);
+      await api
+        .patch(reportPath)
+        .set('X-Test-User', administrator.id)
+        .send({ status: 'IN_PROGRESS' })
+        .expect(403);
+      await api
+        .patch(`/admin/content/EVENT/${event.id}/visibility`)
+        .set('X-Test-User', administrator.id)
+        .send({ isHiddenByAdmin: true, reason: 'Review' })
+        .expect(403);
+      await api
+        .patch(`/admin/users/${organizer.id}/status`)
+        .set('X-Test-User', administrator.id)
+        .send({ status: 'BLOCKED_PERMANENT', reason: 'Review' })
+        .expect(403);
+      await api
+        .patch(birthPath)
+        .set('X-Test-User', administrator.id)
+        .send({ birthDate: '2001-01-01', reason: 'Correction' })
+        .expect(403);
+    }
+    expect(await users.findOneByOrFail({ id: organizer.id })).toMatchObject({
+      status: 'ACTIVE',
+      birthDate: organizer.birthDate
+    });
+    expect(
+      await dataSource.getRepository(EventEntity).findOneByOrFail({ id: event.id })
+    ).toMatchObject({ isHiddenByAdmin: false });
+    expect(await dataSource.getRepository(AuditLogEntity).countBy({ actorId: staff.id })).toBe(0);
+  });
+
+  it('enforces the rolling report quota across concurrent submissions', async () => {
+    const reporter = await createUser();
+    const targets = await Promise.all(Array.from({ length: 11 }, () => createUser()));
+    const api = await createListeningEventsTestApi([reporter]);
+    const responses = await Promise.all(
+      targets.map((target) =>
+        api
+          .post('/reports')
+          .set('X-Test-User', reporter.id)
+          .send({ objectType: 'PROFILE', objectId: target.id, reason: 'SPAM' })
+      )
+    );
+    expect(responses.filter(({ status }) => status === 201)).toHaveLength(10);
+    expect(responses.filter(({ status }) => status === 429)).toHaveLength(1);
+  });
+
+  it('rolls account changes back when writing the moderation audit fails', async () => {
+    const [target, staff] = await Promise.all([createUser(), createUser()]);
+    const users = dataSource.getRepository(UserEntity);
+    const original = await users.findOneByOrFail({ id: target.id });
+    await users.update(staff.id, { role: 'ADMIN' });
+    const { api, moderation } = createEventsTestContext([target, { ...staff, role: 'ADMIN' }]);
+    const audit = vi
+      .spyOn(moderation.audit, 'log')
+      .mockRejectedValueOnce(new Error('Audit unavailable'));
+    try {
+      await api
+        .patch(`/admin/users/${target.id}/status`)
+        .set('X-Test-User', staff.id)
+        .send({ status: 'BLOCKED_PERMANENT', reason: 'Review' })
+        .expect(500);
+    } finally {
+      audit.mockRestore();
+    }
+    expect(await users.findOneByOrFail({ id: target.id })).toMatchObject({
+      status: 'ACTIVE',
+      sessionVersion: original.sessionVersion,
+      blockedUntil: null
+    });
+    expect(
+      await dataSource.getRepository(NotificationEntity).countBy({ recipientId: target.id })
+    ).toBe(0);
+  });
+
+  it('serializes administrators blocking each other without deadlocks', async () => {
+    const accounts = await Promise.all([createUser(), createUser()]);
+    const users = dataSource.getRepository(UserEntity);
+    for (const account of accounts) await users.update(account.id, { role: 'ADMIN' });
+    const admins: AuthUser[] = accounts.map((account) => ({ ...account, role: 'ADMIN' }));
+    const api = createEventsTestApi(admins);
+    const responses = await Promise.all(
+      admins.map((admin, index) =>
+        api
+          .patch(`/admin/users/${admins[1 - index].id}/status`)
+          .set('X-Test-User', admin.id)
+          .send({ status: 'BLOCKED_PERMANENT', reason: 'Review' })
+      )
+    );
+    expect(responses.map(({ status }) => status).sort()).toEqual([200, 403]);
   });
 
   it('moderates reported content and accounts with an audit trail', async () => {

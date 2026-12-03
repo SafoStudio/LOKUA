@@ -4,6 +4,7 @@ import type { RequestRateLimitFactory } from '../../middlewares/request-rate-lim
 import type { DataSource } from 'typeorm';
 import type { CityProvider, CountryProvider } from '../dictionaries/index.js';
 import type { UserProvider } from '../users/index.js';
+import type { TextModeration } from '../moderation/index.js';
 import { env } from '../../config/env.js';
 import { startBatchWorker } from '../../common/index.js';
 import type { GeocodingProvider } from './application/ports/geocoding.provider.js';
@@ -37,6 +38,7 @@ export interface CreateGeolocationModuleDependencies {
   geocodingProvider?: GeocodingProvider;
   reverseGeocodingProvider?: ReverseGeocodingProvider;
   rateLimit?: RequestRateLimitFactory;
+  textModeration?: TextModeration;
 }
 
 export function createGeolocationModule({
@@ -47,7 +49,8 @@ export function createGeolocationModule({
   requireAuth,
   geocodingProvider,
   reverseGeocodingProvider,
-  rateLimit
+  rateLimit,
+  textModeration
 }: CreateGeolocationModuleDependencies) {
   const locationRepository = new LocationRepositoryAdapter(
     dataSource.getRepository(LocationEntity)
@@ -64,7 +67,13 @@ export function createGeolocationModule({
   const geoProvider = geocodingProvider ?? defaultNominatim;
   const reverseGeoProvider = reverseGeocodingProvider ?? defaultNominatim;
 
-  const createLocation = new CreateLocationUseCase(locationRepository, cities, countries, users);
+  const createLocation = new CreateLocationUseCase(
+    locationRepository,
+    cities,
+    countries,
+    users,
+    textModeration
+  );
 
   const searchNearby = new SearchLocationsNearbyUseCase(locationRepository, NEARBY_SEARCH_LIMITS);
 

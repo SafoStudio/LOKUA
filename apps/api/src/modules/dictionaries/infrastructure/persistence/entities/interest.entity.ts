@@ -2,6 +2,7 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  Index,
   PrimaryGeneratedColumn,
   Unique,
   UpdateDateColumn
@@ -9,6 +10,8 @@ import {
 
 @Entity('interests')
 @Unique('uq_interests_name', ['name'])
+@Index('uq_interests_normalized_name', { synchronize: false })
+@Index('uq_interests_feed_key', ['feedKey'], { unique: true })
 export class InterestEntity {
   @PrimaryGeneratedColumn('uuid')
   id!: string;

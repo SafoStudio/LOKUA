@@ -1,24 +1,20 @@
 import { z } from 'zod';
 import { optionalProfileSchema } from '../../application/optional-profile.schema.js';
+import { profileSchema } from '../../application/profile.schema.js';
 
-export { optionalProfileSchema };
+export { optionalProfileSchema, profileSchema };
 
 const normalizedId = z.uuid().transform((id) => id.toLowerCase());
 
-export const dateOfBirthSchema = z.object({
+export const dateOfBirthSchema = z.strictObject({
   birthDate: z.iso.date().transform((value) => new Date(`${value}T00:00:00.000Z`))
 });
 
-export const profileSchema = z.object({
-  name: z.string().trim().min(2).max(50),
-  mainPhotoUrl: z.url().max(2048)
-});
-
-export const citySchema = z.object({
+export const citySchema = z.strictObject({
   cityId: normalizedId
 });
 
-export const interestsSchema = z.object({
+export const interestsSchema = z.strictObject({
   interestIds: z
     .array(normalizedId)
     .min(3, 'At least 3 interests required')

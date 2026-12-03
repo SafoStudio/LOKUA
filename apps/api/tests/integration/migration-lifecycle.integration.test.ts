@@ -89,9 +89,16 @@ describe('migrations on disposable local databases', () => {
         expect(await db.query("SELECT to_regclass('image_lifecycle') AS name")).toEqual([
           { name: 'image_lifecycle' }
         ]);
+        expect(await db.query("SELECT to_regclass('content_moderation_cache') AS name")).toEqual([
+          { name: 'content_moderation_cache' }
+        ]);
         // Upgrade the outbox with an already encrypted, unsent delivery from the old worker.
-        await db.undoLastMigration();
-        await db.undoLastMigration();
+        const eligibilityIndex = all.findIndex(
+          (migration) => typeof migration === 'function' && migration.name.endsWith('1795784659668')
+        );
+        if (eligibilityIndex < 0) throw new Error('Missing email eligibility migration');
+        const outboxUpgradeCount = all.length - eligibilityIndex;
+        for (let i = 0; i < outboxUpgradeCount; i++) await db.undoLastMigration();
         const id = randomUUID();
         const proofId = randomUUID();
         const token = randomUUID();
@@ -108,7 +115,7 @@ describe('migrations on disposable local databases', () => {
           `INSERT INTO auth_email_deliveries (id, kind, proof_id, payload, expires_at) VALUES ($1, 'SIGNUP', $2, $3, now() + interval '15 minutes')`,
           [id, proofId, payload]
         );
-        expect(await db.runMigrations()).toHaveLength(2);
+        expect(await db.runMigrations()).toHaveLength(outboxUpgradeCount);
         const [migrated] = await db.query(
           'SELECT payload, prepared_at FROM auth_email_deliveries WHERE id = $1',
           [id]

@@ -52,6 +52,12 @@ describe('SearchLocationsInBBoxUseCase', () => {
     expect(results[0].address).toBeUndefined();
   });
 
+  it.each([NaN, Infinity, -1, 0, 1.5])('rejects invalid internal limit %s', async (limit) => {
+    await expect(
+      useCase.execute({ minLat: 50, minLng: 30, maxLat: 51, maxLng: 31, limit })
+    ).rejects.toMatchObject({ statusCode: 400 });
+  });
+
   it('should reject invalid boundaries where min >= max', async () => {
     await expect(
       useCase.execute({

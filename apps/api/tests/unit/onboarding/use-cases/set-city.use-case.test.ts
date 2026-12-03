@@ -37,6 +37,9 @@ describe('SetCityUseCase', () => {
 
   beforeEach(() => {
     stateRepository = createMockStateRepository();
+    vi.mocked(stateRepository.findByUserId).mockResolvedValue(
+      createMockOnboardingState(withCompletedSteps('DATE_OF_BIRTH', 'PROFILE'))
+    );
     onboardingUsers = createMockUserOnboardingProvider();
     cities = createMockCityProvider();
     unitOfWork = createMockUnitOfWork();
@@ -65,6 +68,7 @@ describe('SetCityUseCase', () => {
     expect(result.currentStep).toBe('INTERESTS');
     expect(unitOfWork.run).toHaveBeenCalledTimes(1);
     expect(onboardingUsers.applyCity).toHaveBeenCalledWith('user-1', cityId, expect.anything());
+    expect(cities.findById).toHaveBeenCalledWith(cityId, expect.anything());
   });
 
   it('throws 422 if city not found', async () => {

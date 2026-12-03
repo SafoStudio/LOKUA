@@ -1,5 +1,6 @@
 import { AppError } from '../../../../common/index.js';
 import type { CityProvider, InterestProvider } from '../../../dictionaries/index.js';
+import type { TextModeration } from '../../../moderation/index.js';
 
 export interface ProfileSettingsPatch {
   name?: string;
@@ -18,7 +19,8 @@ export class ProfileSettingsService {
   constructor(
     private readonly store: ProfileSettingsStore,
     private readonly cities: CityProvider,
-    private readonly interests: InterestProvider
+    private readonly interests: InterestProvider,
+    private readonly textModeration?: TextModeration
   ) {}
 
   async update(userId: string, patch: ProfileSettingsPatch): Promise<void> {
@@ -36,6 +38,12 @@ export class ProfileSettingsService {
       }
       patch = { ...patch, interestIds: ids };
     }
+    await this.textModeration?.assertAllowed(userId, {
+      name: patch.name,
+      bio: patch.bio,
+      languages: patch.languages,
+      socialLinks: patch.socialLinks
+    });
     await this.store.update(userId, patch);
   }
 }

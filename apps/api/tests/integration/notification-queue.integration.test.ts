@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+import { createNotificationsModule } from '../../src/modules/notifications/index.js';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestDataSource, clearAllTables } from './helpers/test-db.js';
 import { NotificationStore } from '../../src/modules/notifications/infrastructure/notification.store.js';
@@ -16,6 +18,13 @@ describe('notification delivery leases with PostgreSQL', () => {
   beforeEach(async () => {
     await clearAllTables(db);
   });
+  function createUser() {
+    return db.getRepository(UserEntity).save({
+      email: `delivery-${randomUUID()}@example.com`,
+      name: 'Delivery',
+      emailVerified: true
+    });
+  }
   async function job() {
     const user = await db
       .getRepository(UserEntity)
@@ -189,5 +198,225 @@ describe('notification delivery leases with PostgreSQL', () => {
     expect(results.sort()).toEqual([false, true]);
     expect(send).toHaveBeenCalledTimes(2);
     expect((await row(first.id)).emailDueAt).toBeNull();
+  });
+
+  it('retires exhausted jobs in bounded batches without a ninth send and drains the backlog', async () => {
+    const first = await job();
+    const repository = db.getRepository(NotificationEntity);
+    await repository.update(first.id, { emailAttempts: 8 });
+    await repository.save(
+      Array.from({ length: 6 }, () => ({
+        recipientId: first.recipientId,
+        type: first.type,
+        targetType: first.targetType,
+        targetId: first.targetId,
+        title: 'Exhausted',
+        message: 'Fixture',
+        emailDueAt: new Date(0),
+        emailAttempts: 8
+      }))
+    );
+    const send = vi.fn().mockResolvedValue(undefined);
+    const worker = new NotificationStore(db, send, undefined, () => clock);
+    expect(await worker.processDeliveryBatch()).toBe(true);
+    expect(await repository.countBy({ emailFailedAt: clock })).toBe(5);
+    expect(await worker.processDeliveryBatch()).toBe(true);
+    expect(await worker.processDeliveryBatch()).toBe(false);
+    expect(send).not.toHaveBeenCalled();
+    const records = await repository.find();
+    expect(records).toHaveLength(7);
+    for (const record of records) {
+      expect(record).toMatchObject({
+        emailAttempts: 8,
+        emailDueAt: null,
+        emailFailedAt: clock,
+        emailLastErrorCode: 'DELIVERY_LEASE_EXPIRED'
+      });
+    }
+  });
+
+  it('protects a live final lease and fences its late completion after expiry', async () => {
+    const notification = await job();
+    await db.getRepository(NotificationEntity).update(notification.id, { emailAttempts: 7 });
+    let started!: () => void;
+    let finish!: () => void;
+    const entered = new Promise<void>((resolve) => {
+      started = resolve;
+    });
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const first = new NotificationStore(db, async () => {
+      started();
+      await pending;
+    });
+    const running = first.processDelivery();
+    const send = vi.fn().mockResolvedValue(undefined);
+    const second = new NotificationStore(db, send, undefined, () => clock);
+    try {
+      await entered;
+      expect(await second.processDelivery()).toBe(false);
+      expect(await row(notification.id)).toMatchObject({ emailAttempts: 8, emailFailedAt: null });
+      await db
+        .getRepository(NotificationEntity)
+        .update(notification.id, { emailDueAt: new Date(0) });
+      expect(await second.processDelivery()).toBe(true);
+      const retired = await row(notification.id);
+      expect(retired).toMatchObject({ emailAttempts: 8, emailDueAt: null, emailFailedAt: clock });
+      finish();
+      await running;
+      expect(await row(notification.id)).toEqual(retired);
+      expect(send).not.toHaveBeenCalled();
+    } finally {
+      finish();
+      await running;
+    }
+  });
+
+  it('sends eligible jobs alongside exhausted ones, including a successful eighth attempt', async () => {
+    const expired = await job();
+    const repository = db.getRepository(NotificationEntity);
+    await repository.update(expired.id, { emailAttempts: 8 });
+    const eligible = await repository.save(
+      [0, 7].map((emailAttempts) => ({
+        recipientId: expired.recipientId,
+        type: expired.type,
+        targetType: expired.targetType,
+        targetId: expired.targetId,
+        title: 'Eligible',
+        message: 'Fixture',
+        emailDueAt: new Date(0),
+        emailAttempts
+      }))
+    );
+    const send = vi.fn().mockResolvedValue(undefined);
+    const worker = new NotificationStore(db, send);
+    expect(await worker.processDeliveryBatch()).toBe(true);
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(await row(expired.id)).toMatchObject({
+      emailAttempts: 8,
+      emailDueAt: null,
+      emailLastErrorCode: 'DELIVERY_LEASE_EXPIRED'
+    });
+    for (const [index, notice] of eligible.entries()) {
+      expect(await row(notice.id)).toMatchObject({
+        emailAttempts: index === 0 ? 1 : 8,
+        emailDueAt: null,
+        emailFailedAt: null
+      });
+    }
+    expect(await worker.processDeliveryBatch()).toBe(false);
+  });
+
+  it('handles successful, failed and suppressed deliveries independently in one batch', async () => {
+    const first = await job();
+    const repository = db.getRepository(NotificationEntity);
+    const disabled = await db.getRepository(UserEntity).save({
+      email: 'disabled@example.com',
+      name: 'Disabled',
+      emailVerified: true,
+      emailNotificationsEnabled: false
+    });
+    const [retry, suppressed] = await repository.save([
+      {
+        recipientId: first.recipientId,
+        type: first.type,
+        targetType: first.targetType,
+        targetId: first.targetId,
+        title: 'Retry',
+        message: 'Fixture',
+        emailDueAt: new Date(0)
+      },
+      {
+        recipientId: disabled.id,
+        type: first.type,
+        targetType: first.targetType,
+        targetId: disabled.id,
+        title: 'Suppressed',
+        message: 'Fixture',
+        emailDueAt: new Date(0)
+      }
+    ]);
+    const send = vi.fn(async ({ title }: { title: string }) => {
+      if (title === 'Retry')
+        throw Object.assign(new Error('SMTP unavailable'), { code: 'ETIMEDOUT' });
+    });
+    const worker = new NotificationStore(db, send, undefined, () => clock);
+    expect(await worker.processDeliveryBatch()).toBe(true);
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(await row(first.id)).toMatchObject({
+      emailAttempts: 1,
+      emailDueAt: null,
+      emailFailedAt: null
+    });
+    expect(await row(suppressed.id)).toMatchObject({
+      emailAttempts: 1,
+      emailDueAt: null,
+      emailFailedAt: null
+    });
+    expect(await row(retry.id)).toMatchObject({
+      emailAttempts: 1,
+      emailDueAt: new Date(clock.getTime() + 60_000),
+      emailFailedAt: null,
+      emailLastErrorCode: 'ETIMEDOUT'
+    });
+    expect(await worker.processDeliveryBatch()).toBe(false);
+  });
+  it('claims notification emails without holding a row lock during SMTP', async () => {
+    const [verified, unverified] = await Promise.all([createUser(), createUser()]);
+    const users = db.getRepository(UserEntity);
+    await users.update(verified.id, {
+      status: 'BLOCKED_PERMANENT',
+      emailNotificationsEnabled: false
+    });
+    await users.update(unverified.id, { emailVerified: false });
+    const rows = db.getRepository(NotificationEntity);
+    const notices = await rows.save(
+      [verified, unverified].map((user, index) =>
+        rows.create({
+          recipientId: user.id,
+          type: 'ACCOUNT_STATUS_CHANGED',
+          targetType: 'USER',
+          targetId: user.id,
+          title: 'Account status',
+          message: 'Account status changed',
+          emailDueAt: new Date(index)
+        })
+      )
+    );
+    const delivered: string[] = [];
+    let finishSmtp!: () => void;
+    const smtpResponse = new Promise<void>((resolve) => {
+      finishSmtp = resolve;
+    });
+    const notifications = createNotificationsModule({
+      dataSource: db,
+      requireAuth: (_req, _res, next) => next(),
+      sendEmail: async ({ to }) => {
+        delivered.push(to);
+        if (delivered.length === 1) await smtpResponse;
+      }
+    });
+    const firstDelivery = notifications.startDeliveryWorker()();
+    try {
+      await expect.poll(() => delivered).toEqual([verified.email]);
+      const locked = await db.query(
+        'SELECT id FROM notifications WHERE id = $1 FOR UPDATE NOWAIT',
+        [notices[0].id]
+      );
+      expect(locked).toEqual([{ id: notices[0].id }]);
+      await notifications.startDeliveryWorker()();
+    } finally {
+      finishSmtp();
+      await firstDelivery;
+    }
+
+    expect(delivered).toEqual([verified.email]);
+    for (const notice of notices) {
+      expect(await rows.findOneByOrFail({ id: notice.id })).toMatchObject({
+        emailAttempts: 1,
+        emailDueAt: null
+      });
+    }
   });
 });

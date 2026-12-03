@@ -132,29 +132,13 @@ export function createApp({
   app.use(`${API_PREFIX}/auth`, authRouter);
   if (assistantRouter) app.use(`${API_PREFIX}/assistant`, assistantRouter);
   if (accountDeletionRouter) app.use(`${API_PREFIX}/auth`, accountDeletionRouter);
-
-  if (onboardingRouter) {
-    app.use(`${API_PREFIX}/onboarding`, onboardingRouter);
-  }
-
-  if (geolocationRouter) {
-    app.use(`${API_PREFIX}/geo`, geolocationRouter);
-  }
-
-  if (adminUsersRouter) {
-    app.use(`${API_PREFIX}/admin`, adminUsersRouter);
-  }
+  if (onboardingRouter) app.use(`${API_PREFIX}/onboarding`, onboardingRouter);
+  if (geolocationRouter) app.use(`${API_PREFIX}/geo`, geolocationRouter);
+  if (adminUsersRouter) app.use(`${API_PREFIX}/admin`, adminUsersRouter);
   if (dictionariesRouter) app.use(`${API_PREFIX}/dictionaries`, dictionariesRouter);
-
-  if (eventsRouter) {
-    app.use(`${API_PREFIX}/events`, eventsRouter);
-  }
-  if (profilesRouter) {
-    app.use(`${API_PREFIX}/users`, profilesRouter);
-  }
-  if (notificationsRouter) {
-    app.use(`${API_PREFIX}/notifications`, notificationsRouter);
-  }
+  if (eventsRouter) app.use(`${API_PREFIX}/events`, eventsRouter);
+  if (profilesRouter) app.use(`${API_PREFIX}/users`, profilesRouter);
+  if (notificationsRouter) app.use(`${API_PREFIX}/notifications`, notificationsRouter);
   if (reportsRouter) app.use(`${API_PREFIX}/reports`, reportsRouter);
   if (profilePhotosRouter) app.use(`${API_PREFIX}/users/me/photos`, profilePhotosRouter);
   if (profileSettingsRouter) app.use(`${API_PREFIX}/users/me/profile`, profileSettingsRouter);

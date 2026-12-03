@@ -169,6 +169,81 @@ pnpm --filter api m:drop         # drop the schema (dev only!)
 
 Migrations live in src/db/migrations/. In dev TypeORM reads .ts directly; in production it runs compiled .js from dist/.
 
+## Demo data
+
+From the repository root, after configuring `apps/api/.env` and starting local PostgreSQL:
+
+```bash
+pnpm --filter api m:run
+pnpm --filter api demo:refresh
+```
+
+Run `pnpm --filter api demo:refresh` again before a manual product check whenever the feed needs
+fresh examples. Restarting the API or rerunning migrations does not refresh dates. This command
+is manual; it is not part of API startup, a scheduler, or deployment.
+
+The command **adds missing current examples and preserves existing data**. It does not delete
+events, move their dates, reset passwords, or overwrite profiles. Historical migration seeds and
+events created or edited by hand remain in place. Existing demo accounts receive missing demo
+interest links, without removing their other interests.
+
+Each scenario has a reserved `demo-*` tag and one of three demo organizers. If a matching usable
+example still exists, the command skips it. Once it expires or changes status, the command can
+add a fresh example. Repeating immediately creates no duplicate events. Keep the `demo-*` tags
+if you want the command to recognize those examples; changing a tag or scenario status may
+cause a replacement to be added. History intentionally grows over time.
+
+Dates are calculated from the command's current time. Calendar-day and weekend examples use
+`Europe/Kyiv`; relative examples use elapsed hours/days. The initial set has 21 scenarios:
+
+| Scenario      | Examples                                                                                                                    |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Upcoming      | In three hours, tomorrow, the weekend, and in 7, 14 and 30 days                                                             |
+| Participation | FREE and REQUEST, approved and pending participants, rejected applications, voluntary withdrawal, a FULL event              |
+| Visibility    | Kyiv, Lviv and Odesa; online/offline; free/paid; 16+/18+; a moderation-hidden event and report                              |
+| Lifecycle     | An ongoing event, completed events from 1, 3 and 10 days ago, a draft without dates, a cancelled event                      |
+| Related data  | Discussion threads, archived comments, reviews, organizer replies, pinned reviews, tags, interests and in-app notifications |
+
+The newly created locations belong to their event organizers. Exact addresses and online links
+remain subject to the normal API access rules. Addresses and meeting links are placeholders.
+Photos are not generated or uploaded. Existing legacy seeds are preserved as-is, including any
+old incomplete examples; use the new `demo-*` scenarios for current product checks.
+
+Demo logins use these emails. **New accounts** have password `LokuaDemo2026!`; existing passwords
+are preserved, including passwords changed manually:
+
+| Email                                                                   | Purpose                                                                |
+| ----------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `user@lokua.test`                                                       | Adult participant across the scenarios; the historical demo user       |
+| `host-kyiv@lokua.test`, `host-lviv@lokua.test`, `host-odesa@lokua.test` | Organizers: applications, drafts, replies, history and ratings         |
+| `anna@lokua.test`, `bohdan@lokua.test`                                  | Other participants and application states                              |
+| `teen16@lokua.test`, `teen14@lokua.test`                                | Age visibility and participation checks; age is set when first created |
+| `admin@lokua.test`, `moderator@lokua.test`                              | Staff accounts; normal role restrictions still apply                   |
+
+The command reads `DATABASE_URL_DIRECT` when set, otherwise `DATABASE_URL`, from the API package
+environment. It rejects `NODE_ENV=production`, remote hosts, and database names other than
+`lokua` or `lokua_test`. Normal product data should be created with your own account, rather than
+repurposing the reserved demo identities.
+
+The refresh runs in one transaction and serializes concurrent refreshes. It respects the
+organizer's upcoming-event limit, including manually created events. Output lists added event
+IDs and scenarios skipped because an organizer has reached that limit. Let events finish or
+cancel unneeded upcoming events, then run the command again. If a required category/city is
+inactive, or a reserved demo account's email, role or eligibility changed, the command stops and
+rolls back instead of overwriting those changes; restore the required configuration first.
+
+For a completely clean disposable local environment, use the separate database reset workflow
+below. `demo:refresh` never resets a database. These commands destroy the selected schema:
+
+```bash
+pnpm --filter api m:drop
+pnpm --filter api m:run
+pnpm --filter api demo:refresh
+```
+
+Check the configured local target before using `m:drop`. Automated tests continue to use their
+own fixtures and fixed clocks in `lokua_test`; they do not rely on live demo dates.
+
 ## Testing
 
 Test database is lokua_test (container lokua-db-test, port 5433), separate from the dev database lokua.
@@ -390,6 +465,74 @@ _Graceful shutdown: server.ts handles SIGTERM/SIGINT — closes the HTTP server,
 | `m:show`       | List applied/pending migrations (dev)         |
 | `m:run:prod`   | Apply migrations in production (from `dist/`) |
 
+## Automated text moderation
+
+Text moderation uses the existing local `qwen3:1.7b-q4_K_M` model. Apply migrations with
+`pnpm --filter api m:run` and restart the API. It is active when `ASSISTANT_OLLAMA_URL`
+is configured and `CONTENT_MODERATION_MODE=enforce` (the default). Set the mode to `off`
+to disable it explicitly. Without an Ollama URL the feature is inactive. Once active,
+an unavailable model, invalid model response or exhausted shared inference capacity
+returns 503 and prevents the write; it does not approve unchecked content.
+
+Checks cover event title, description, tags, price/instructions and online URL text;
+event cancellation reasons; comments and replies, including edits; reviews, edits and
+organizer replies; application messages and participant removal reasons; profile name,
+bio, languages and social-link text, including onboarding; and user-created place names
+and addresses. Event publication and onboarding completion also check stored content,
+including drafts created before moderation was enabled. A concurrent text change
+during those checks returns 409 so the caller can reload and retry. No inference
+request runs inside a database transaction or while holding content row locks.
+
+The policy rejects clear profanity, targeted harassment, threats, hate against protected
+groups (including religious groups), explicit sexual content/solicitation, child sexual
+exploitation, serious harmful instructions, and dangerous activities promoted to minors.
+Peaceful religious discussion, criticism without abuse, prevention/education, and ordinary
+16+/18+ event labels remain allowed. Automatic rejection does not ban the account.
+Existing manual reports and administrator moderation remain available. Private abuse
+reports are deliberately not filtered, so users can report and quote abusive content.
+Existing published records are not bulk rescanned. Uploaded image pixels, OCR and
+external link destinations are not analyzed by this text-only model.
+
+Explicit first-person threats are rejected by a narrow local guard before inference;
+other content is reviewed by the model using the policy above. All changed textual
+fields are grouped for checking. Long input is checked in at most
+1000-character batches with a 200-character overlap; no tail is silently truncated.
+A write supports at most 8000 normalized text characters (413 above this limit).
+Completed verdicts are cached for 24 hours in PostgreSQL using a policy-versioned content
+hash. Only the hash, field/rule pairs and expiry are stored, without source text or quotes.
+Identical concurrent requests share work within an API instance; the cache and the two
+inference slots are shared across API instances and with the event draft assistant.
+Each account can start 20 uncached checks per ten minutes (429 when exhausted).
+The combined model timeout for all batches is 60 seconds. Expired cache entries are
+removed by the API worker. Bump `textPolicyVersion` whenever moderation rules or the
+classifier change to invalidate old verdicts.
+
+When content is rejected, the write returns 422, for example:
+
+```json
+{
+  "status": "error",
+  "code": "CONTENT_REJECTED",
+  "message": "Content violates the community rules. Edit the indicated fields and try again.",
+  "details": [{ "field": "description", "rule": "THREATS" }]
+}
+```
+
+The frontend should keep the user's input, highlight `details[].field` and let the user
+edit and resubmit. For 503 retain the text and offer retry. The feature is a bounded
+automated filter and can still make classification errors. Run opt-in live checks by
+setting `CONTENT_MODERATION_LIVE_TEST_URL` and executing
+`pnpm --filter api exec vitest run --project unit tests/unit/moderation/text-moderation.live.test.ts`.
+
+Moderation live tests also require the local, ignored file
+`tests/unit/moderation/text-moderation.live.cases.json`. Share it privately with developers who
+need the real examples. Without this file the suite is skipped with an explanatory test name.
+For a new set, copy `text-moderation.live.cases.example.json` next to it without `.example` in
+the name, then replace the rejection placeholders with your private examples. The example file
+documents the structure; its placeholders are not a working rejection dataset. Each case uses
+a neutral lowercase `name` in reports; source text and model verdicts are not logged. Invalid
+JSON or structure fails the suite with a generic message that does not expose the input.
+
 ## Local event draft assistant
 
 The quick start builds and starts Ollama. To start Ollama on its own, run
@@ -404,7 +547,18 @@ Use `http://ollama:11434` for an API on the same Compose network.
 
 Add a «Заповнити з опису» action to the event creation screen. Enable it for users eligible to create events (active user account, verified email, completed onboarding, age 16+). The browser calls the LOKUA API. Keep the Ollama URL in the backend configuration.
 
-Send `POST /api/v1/assistant/event-draft` with a single `text` property (1–2000 characters after trimming). The route allows 10 requests per minute per account using the shared database rate-limit store and processes at most two model requests concurrently per API process. The model context is fixed at 4096 tokens and generated output at 512 tokens. Category context is capped at 30 entries. For browser sessions, reuse the existing API client with cookies enabled. In local development use `localhost` for both the frontend and the API, and set `CLIENT_URL` to the frontend's exact origin, including its port. For Postman, Bearer authentication is also supported.
+Send `POST /api/v1/assistant/event-draft` with a single `text` property (1–2000 characters after trimming). The route allows 10 requests per minute per account using the shared database rate-limit store and admits at most two generations across API instances sharing that database. Apply migrations before enabling the assistant: `assistant_generation_slots` is required. Slots expire after 90 seconds if an API process crashes; model requests time out after 60 seconds. Ollama currently executes one generation at a time, so the second admitted request can wait inside Ollama. The model context is fixed at 4096 tokens and generated output at 512 tokens. Category context is capped at 30 entries. For browser sessions, reuse the existing API client with cookies enabled. In local development use `localhost` for both the frontend and the API, and set `CLIENT_URL` to the frontend's exact origin, including its port. For Postman, Bearer authentication is also supported.
+
+The bundled model remains Qwen3 1.7B. Each draft uses one inference request with worked examples: the model first selects a category name and copies original-language evidence phrases, then writes Ukrainian title/description suggestions. The backend converts supported explicit phrases into form values and leaves unknown or contradictory facts null. Explicit format, registration, and capacity phrases can also be recognized directly when the model misses or translates its evidence. Date-like location hints are discarded. If generated prose adds a recognized price, age, format, registration, or capacity fact absent from the source, that prose falls back to the original input, truncated to the field limit; this fallback can retain the source language. Evidence fields remain internal, so the HTTP response shape is unchanged. The result is an editable draft, not a publication: organizers review and submit it through the normal event validation flow.
+
+For checks against a running model, set `ASSISTANT_LIVE_TEST_URL` to its base URL and run `pnpm --filter api exec vitest run --project unit tests/unit/assistant/ollama-event-draft.live.test.ts`. These synthetic quality checks cover Ukrainian, Russian, and English inputs, including missing facts, price versus registration, age restrictions, category selection, and unsupported price/age claims in generated prose. They make actual inference requests; mocked unit/API tests and PostgreSQL integration tests verify the transport, access controls, and shared concurrency limit separately. Passing these examples does not guarantee correct extraction for every description.
+
+Both live suites read `apps/api/.env`. The template includes `ASSISTANT_LIVE_TEST_URL` and
+`CONTENT_MODERATION_LIVE_TEST_URL`, pointing to local Ollama. With those lines enabled, a normal
+test run includes the live checks and requires Ollama with the configured model. Comment out
+either line with `#` to skip that suite; uncomment it to enable it again. Restart a running test
+watcher after changing `.env`. Variables already exported in your shell take precedence, so
+remove those shell variables if commenting out a line does not disable the suite.
 
 ```js
 async function suggestEventDraft(apiBaseUrl, description) {

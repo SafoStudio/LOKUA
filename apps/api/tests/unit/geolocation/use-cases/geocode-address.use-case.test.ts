@@ -6,6 +6,68 @@ import type {
 } from '../../../../src/modules/geolocation/application/index.js';
 
 describe('GeocodeAddressUseCase', () => {
+  it('shares concurrent normalized requests until the provider and cache write finish', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const result = {
+      formattedAddress: 'Kyiv, Ukraine',
+      city: 'Kyiv',
+      district: null,
+      countryCode: 'UA',
+      coordinates: { latitude: 50.45, longitude: 30.52 },
+      provider: 'test',
+      providerPlaceId: '42'
+    };
+    const provider: GeocodingProvider = {
+      providerName: 'test',
+      geocode: vi.fn(async () => {
+        await gate;
+        return result;
+      })
+    };
+    const cache: GeocodingCacheRepository = {
+      findByQueryHash: vi.fn().mockResolvedValue(null),
+      save: vi.fn(),
+      deleteExpired: vi.fn()
+    };
+    const useCase = new GeocodeAddressUseCase(provider, cache, { cacheTtlSeconds: 60 });
+    const requests = [
+      useCase.execute({ address: ' Kyiv ', countryCode: ' ua ' }),
+      useCase.execute({ address: 'kyiv', countryCode: 'UA' })
+    ];
+    try {
+      await vi.waitFor(() => expect(provider.geocode).toHaveBeenCalledOnce());
+      expect(cache.findByQueryHash).toHaveBeenCalledOnce();
+    } finally {
+      release();
+    }
+    await expect(Promise.all(requests)).resolves.toEqual([result, result]);
+    expect(cache.save).toHaveBeenCalledOnce();
+  });
+
+  it('allows retrying a shared request after a provider failure', async () => {
+    const provider: GeocodingProvider = {
+      providerName: 'test',
+      geocode: vi.fn().mockRejectedValueOnce(new Error('Unavailable')).mockResolvedValue(null)
+    };
+    const cache: GeocodingCacheRepository = {
+      findByQueryHash: vi.fn().mockResolvedValue(null),
+      save: vi.fn(),
+      deleteExpired: vi.fn()
+    };
+    const useCase = new GeocodeAddressUseCase(provider, cache, { cacheTtlSeconds: 60 });
+    const results = await Promise.allSettled([
+      useCase.execute({ address: 'Kyiv' }),
+      useCase.execute({ address: 'Kyiv' })
+    ]);
+    expect(results.map(({ status }) => status)).toEqual(['rejected', 'rejected']);
+    expect(provider.geocode).toHaveBeenCalledOnce();
+    await expect(useCase.execute({ address: 'Kyiv' })).resolves.toBeNull();
+    expect(provider.geocode).toHaveBeenCalledTimes(2);
+  });
+
   it.each([-1, 0, 1])(
     'checks cache expiry against the injected clock (offset %i ms)',
     async (offset) => {

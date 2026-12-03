@@ -37,6 +37,19 @@ info:
     `pagination`. Sign-in and `/auth/me` return `{ "user": ... }`.
     Error responses contain `status` and `message`. Validation errors also include `details`.
 
+    ### Automated text moderation
+
+    When text moderation is enabled, user content writes can return 422 with
+    `code: CONTENT_REJECTED` and `details: [{ field, rule }]`. This applies to event
+    text, comments/replies, reviews/replies, profile text, user-created place text,
+    and participation/cancellation messages, including edits. Keep the user's input,
+    highlight the indicated field and allow correction. No content is saved on
+    rejection. A busy or unavailable checker returns 503; retain the text and offer retry.
+    New uncached checks are limited per account (429). Oversized combined text returns
+    413. Publication and onboarding completion return 409 if their text changes while
+    checking; reload and retry. Ordinary religious discussion and age labels are allowed.
+    Image pixels and external link destinations are not analyzed.
+
 servers:
   - url: http://localhost:3003
     description: Local Development Server

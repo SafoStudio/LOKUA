@@ -11,7 +11,8 @@ export class PostgresAssistantGenerationGate implements AssistantGenerationGate 
   async tryAcquire(): Promise<(() => Promise<void>) | null> {
     const leaseId = randomUUID();
     const [slot] = await this.dataSource.query<{ slot: number }[]>(
-      `UPDATE assistant_generation_slots
+      `WITH acquired AS (
+       UPDATE assistant_generation_slots
        SET lease_id = $1, expires_at = now() + interval '90 seconds'
        WHERE slot = (
          SELECT slot
@@ -21,7 +22,8 @@ export class PostgresAssistantGenerationGate implements AssistantGenerationGate 
          FOR UPDATE SKIP LOCKED
          LIMIT 1
        )
-       RETURNING slot`,
+       RETURNING slot
+       ) SELECT slot FROM acquired`,
       [leaseId]
     );
     if (!slot) return null;

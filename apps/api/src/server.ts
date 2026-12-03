@@ -45,6 +45,7 @@ try {
   const stopEventLifecycleWorker = modules.events.startLifecycleWorker();
   const stopNotificationDelivery = modules.notifications.startDeliveryWorker();
   const stopBlockExpiry = modules.moderation.startBlockExpiryWorker();
+  const stopTextCacheCleanup = modules.moderation.startTextCacheCleanup();
   const stopAccountDeletion = modules.startAccountDeletionWorker();
   const stopGeocodingCacheCleanup = modules.geolocation.startCacheCleanup();
   const stopAuthCleanup = modules.auth.startCleanupWorker();
@@ -59,6 +60,7 @@ try {
       stopEventLifecycleWorker(),
       stopNotificationDelivery(),
       stopBlockExpiry(),
+      stopTextCacheCleanup(),
       stopAccountDeletion(),
       stopGeocodingCacheCleanup(),
       stopAuthCleanup(),

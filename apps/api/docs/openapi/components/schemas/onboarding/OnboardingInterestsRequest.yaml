@@ -1,4 +1,5 @@
 type: object
+additionalProperties: false
 required:
   - interestIds
 properties:
@@ -6,7 +7,7 @@ properties:
     type: array
     minItems: 3
     maxItems: 20
-    uniqueItems: true
+    description: IDs are normalized to lowercase and deduplicated; at least three distinct interests are required.
     items:
       type: string
       format: uuid

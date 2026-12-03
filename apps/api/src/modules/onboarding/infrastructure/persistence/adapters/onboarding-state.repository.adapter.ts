@@ -45,23 +45,10 @@ export class OnboardingStateRepositoryAdapter implements OnboardingStateReposito
     tx?: TransactionContext
   ): Promise<OnboardingState> {
     const repo = this.getRepo(tx);
-    const entity = await repo.findOne({ where: { id } });
-    if (!entity) throw new Error(`OnboardingState ${id} not found`);
-
-    if (data.currentStep !== undefined) entity.currentStep = data.currentStep;
-    if (data.completedSteps !== undefined) entity.completedSteps = data.completedSteps;
-    if (data.dateOfBirth !== undefined) entity.dateOfBirth = data.dateOfBirth;
-    if (data.name !== undefined) entity.name = data.name;
-    if (data.mainPhotoUrl !== undefined) entity.mainPhotoUrl = data.mainPhotoUrl;
-    if (data.cityId !== undefined) entity.cityId = data.cityId;
-    if (data.interestIds !== undefined) entity.interestIds = data.interestIds;
-    if (data.bio !== undefined) entity.bio = data.bio;
-    if (data.languages !== undefined) entity.languages = data.languages;
-    if (data.socialLinks !== undefined) entity.socialLinks = data.socialLinks;
-    if (data.completedAt !== undefined) entity.completedAt = data.completedAt;
-
-    const saved = await repo.save(entity);
-    return this.toDomain(saved);
+    const result = await repo.update(id, data);
+    if (!result.affected) throw new Error(`OnboardingState ${id} not found`);
+    // Read through TypeORM so the date-only transformer is applied to the updated state.
+    return this.toDomain(await repo.findOneByOrFail({ id }));
   }
 
   private getRepo(tx?: TransactionContext): Repository<OnboardingStateEntity> {

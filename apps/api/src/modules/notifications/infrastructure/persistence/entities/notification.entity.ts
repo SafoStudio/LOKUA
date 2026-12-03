@@ -7,7 +7,7 @@ import {
   ManyToOne,
   JoinColumn
 } from 'typeorm';
-import type { NotificationType } from '../../../domain/index.js';
+import type { NotificationTargetType, NotificationType } from '../../../domain/index.js';
 
 @Entity({ name: 'notifications' })
 @Index('idx_notifications_is_read', ['recipientId', 'isRead'])
@@ -31,7 +31,7 @@ export class NotificationEntity {
   type!: NotificationType;
 
   @Column({ type: 'varchar', length: 50, name: 'target_type' })
-  targetType!: string;
+  targetType!: NotificationTargetType;
 
   @Column({ type: 'uuid', name: 'target_id' })
   targetId!: string;

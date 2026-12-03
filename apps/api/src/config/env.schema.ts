@@ -17,6 +17,7 @@ export const envSchema = z
     DATABASE_URL_DIRECT: z.url().optional(),
     NOMINATIM_BASE_URL: z.url({ protocol: /^https?$/ }).optional(),
     ASSISTANT_OLLAMA_URL: z.url({ protocol: /^https?$/ }).optional(),
+    CONTENT_MODERATION_MODE: z.enum(['enforce', 'off']).default('enforce'),
 
     LOG_LEVEL: z
       .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])

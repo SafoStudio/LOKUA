@@ -95,6 +95,12 @@
       '400': *notificationValidation
       '401': *notificationUnauthorized
       '403': *notificationForbidden
+      '404':
+        description: Account unavailable
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
 
 /api/v1/notifications/{id}/read:
   patch:

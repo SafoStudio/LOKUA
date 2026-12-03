@@ -5,6 +5,8 @@
     description: |
       Admin-only. Atomically updates `users.birth_date` and writes an entry
       to `audit_logs` with `action: USER_BIRTH_DATE_CHANGED`.
+      Rechecks the administrator's current role, account status and session inside the transaction.
+      Birth dates must have a positive year and must not be later than the current UTC date.
     security:
       - CookieAuth: []
       - BearerAuth: []

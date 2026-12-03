@@ -1,9 +1,9 @@
 import type { TransactionContext } from '../../common/index.js';
-import type { NotificationType } from './domain/index.js';
+import type { NotificationTargetType, NotificationType } from './domain/index.js';
 
 export interface NotificationInput {
   type: NotificationType;
-  targetType: 'EVENT' | 'COMMENT' | 'REVIEW' | 'USER';
+  targetType: NotificationTargetType;
   targetId: string;
   recipientId: string;
   eventTitle?: string;

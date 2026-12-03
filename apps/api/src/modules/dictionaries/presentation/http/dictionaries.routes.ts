@@ -1,6 +1,7 @@
 import { Router } from 'express';
+import type { RequestHandler } from 'express';
 import { z } from 'zod';
-import { validate } from '../../../../middlewares/index.js';
+import { validateRequest } from '../../../../middlewares/index.js';
 import type {
   Category,
   CategoryProvider,
@@ -57,9 +58,20 @@ export function createPublicDictionariesRouter(
 
 export function createAdminDictionariesRouter(
   categories: AdminDictionary<Category, CategoryInput>,
-  interests: AdminDictionary<Interest, InterestInput>
+  interests: AdminDictionary<Interest, InterestInput>,
+  requireAuth: RequestHandler,
+  requireAdmin: RequestHandler
 ) {
   const router = Router();
+  router.use(
+    ['/categories', '/interests'],
+    (_req, res, next) => {
+      res.set('Cache-Control', 'private, no-store');
+      next();
+    },
+    requireAuth,
+    requireAdmin
+  );
   router.use('/categories', createAdminDictionaryRouter(categories, categoryBody, categoryPatch));
   router.use('/interests', createAdminDictionaryRouter(interests, interestBody, interestPatch));
   return router;
@@ -71,20 +83,20 @@ function createAdminDictionaryRouter<Item, Input>(
   patchBody: z.ZodType<Partial<Input>>
 ) {
   const router = Router();
-  router.use((_req, res, next) => {
-    res.set('Cache-Control', 'private, no-store');
-    next();
-  });
   router.get('/', async (_req, res) => {
     res.json({ data: await dictionary.list() });
   });
-  router.post('/', validate({ body: createBody }), async (req, res) => {
-    res.status(201).json({ data: await dictionary.create(req.body as Input) });
-  });
-  router.patch('/:id', validate({ params, body: patchBody }), async (req, res) => {
-    res.json({
-      data: await dictionary.update(req.params.id as string, req.body as Partial<Input>)
-    });
-  });
+  router.post(
+    '/',
+    validateRequest({ body: createBody }, async (_req, res, { body }) => {
+      res.status(201).json({ data: await dictionary.create(body) });
+    })
+  );
+  router.patch(
+    '/:id',
+    validateRequest({ params, body: patchBody }, async (_req, res, { params, body }) => {
+      res.json({ data: await dictionary.update(params.id, body) });
+    })
+  );
   return router;
 }

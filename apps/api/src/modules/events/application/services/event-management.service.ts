@@ -10,6 +10,7 @@ import type { AccessService, AuthUser, AuthUserProvider } from '../../../users/i
 import type { Event } from '../../domain/models/event.js';
 import { validateCreateEvent } from '../../domain/rules/create-event.rules.js';
 import {
+  isCompletedEvent,
   isEditableEvent,
   isRestrictedEventEdit,
   validateEventTags,
@@ -20,6 +21,8 @@ import type { EventManagementRepository } from '../ports/event-management.reposi
 import type { CreateEventData } from '../types/create-event-data.js';
 import type { NotificationPublisher } from '../../../notifications/index.js';
 import { publishEventNotification } from '../publish-event-notification.js';
+import type { TextModeration } from '../../../moderation/index.js';
+import { eventModerationFields } from '../event-moderation.js';
 
 export class EventManagementService {
   constructor(
@@ -31,7 +34,8 @@ export class EventManagementService {
     private readonly locations: LocationProvider,
     private readonly clock: () => Date,
     private readonly notifications?: NotificationPublisher,
-    private readonly images?: ImageOwnership
+    private readonly images?: ImageOwnership,
+    private readonly textModeration?: TextModeration
   ) {}
 
   async getDraft(user: AuthUser, id: string): Promise<Event | null> {
@@ -42,6 +46,7 @@ export class EventManagementService {
 
   async create(user: AuthUser, data: CreateEventData): Promise<Event> {
     this.assertNewImages(user.id, data);
+    await this.textModeration?.assertAllowed(user.id, eventModerationFields(data));
     return this.unitOfWork.run(async (tx) => {
       const events = this.events.inTransaction(tx);
       const account = await this.lockActiveOrganizer(events, user, tx);
@@ -53,9 +58,10 @@ export class EventManagementService {
     });
   }
 
-  update(user: AuthUser, id: string, patch: Partial<CreateEventData>): Promise<Event> {
+  async update(user: AuthUser, id: string, patch: Partial<CreateEventData>): Promise<Event> {
+    const checked = await this.checkText(user, id, patch);
     return this.change(user, id, async (events, event, now, tx, account) => {
-      if (!isEditableEvent(event)) {
+      if (!isEditableEvent(event) || isCompletedEvent(event, now)) {
         throw new AppError('Event cannot be edited in its current status', 409);
       }
 
@@ -63,6 +69,12 @@ export class EventManagementService {
       this.assertNewImages(user.id, patch, event);
       const published = event.status !== 'DRAFT';
       if (patch.isFree && patch.priceText === undefined) next.priceText = null;
+      if (checked !== undefined) {
+        this.assertChecked(
+          checked,
+          eventModerationFields({ ...next, tags: patch.tags ?? (await events.readTags(id)) })
+        );
+      }
       const { location, tags } = await this.validate(
         account,
         { ...next, mediaUrls: patch.mediaUrls },
@@ -130,9 +142,16 @@ export class EventManagementService {
     });
   }
 
-  publish(user: AuthUser, id: string): Promise<Event> {
+  async publish(user: AuthUser, id: string): Promise<Event> {
+    const checked = await this.checkText(user, id);
     return this.change(user, id, async (events, event, now, tx, account) => {
       if (event.status !== 'DRAFT') throw new AppError('Only drafts can be published', 409);
+      if (checked !== undefined) {
+        this.assertChecked(
+          checked,
+          eventModerationFields({ ...event, tags: await events.readTags(id) })
+        );
+      }
       const { location } = await this.validate(account, event, tx);
       await this.ensureLocationAvailable(events, user.id, event.primaryLocationId);
       validatePublicationDates(event, now);
@@ -147,7 +166,8 @@ export class EventManagementService {
     });
   }
 
-  cancel(user: AuthUser, id: string, reason: string): Promise<Event> {
+  async cancel(user: AuthUser, id: string, reason: string): Promise<Event> {
+    await this.textModeration?.assertAllowed(user.id, { cancellationReason: reason });
     return this.change(user, id, async (events, event, now, tx) => {
       if (
         (event.status !== 'PUBLISHED' && event.status !== 'FULL') ||
@@ -246,6 +266,23 @@ export class EventManagementService {
       if (!event) throw new AppError('Event not found', 404);
       return execute(events, event, this.clock(), tx, account);
     });
+  }
+
+  private async checkText(user: AuthUser, id: string, patch: Partial<CreateEventData> = {}) {
+    if (!this.textModeration) return undefined;
+    const event = await this.events.findOwned(id, user.id);
+    if (!event) throw new AppError('Event not found', 404);
+    const next = { ...event, ...patch, tags: patch.tags ?? (await this.events.readTags(id)) };
+    if (patch.isFree && patch.priceText === undefined) next.priceText = null;
+    const fields = eventModerationFields(next);
+    await this.textModeration.assertAllowed(user.id, fields);
+    return JSON.stringify(fields);
+  }
+
+  private assertChecked(checked: string, fields: ReturnType<typeof eventModerationFields>) {
+    if (checked !== JSON.stringify(fields)) {
+      throw new AppError('Event content changed during checking. Retry the request.', 409);
+    }
   }
 
   private async lockActiveOrganizer(

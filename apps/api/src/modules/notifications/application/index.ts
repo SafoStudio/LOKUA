@@ -1,1 +1,5 @@
-export type { NotificationReader, NotificationRecord } from './ports/notification-reader.js';
+export type {
+  NotificationReader,
+  NotificationRecord,
+  NotificationPreferences
+} from './ports/notification-reader.js';

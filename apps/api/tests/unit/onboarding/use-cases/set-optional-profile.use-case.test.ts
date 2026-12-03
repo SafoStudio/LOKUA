@@ -73,6 +73,19 @@ describe('SetOptionalProfileUseCase', () => {
     ).rejects.toMatchObject({ statusCode: 400 });
   });
 
+  it.each([
+    { bio: 'Bad\0bio' },
+    { languages: ['en\0'] },
+    { socialLinks: { 'bad\0key': 'https://example.com' } },
+    { socialLinks: { site: 'https://example.com/\0path' } },
+    { bio: 'Valid', extra: true }
+  ])('rejects unsafe or unknown optional fields %j', async (data) => {
+    await expect(
+      useCase.execute({ user: createMockAuthUser(), ip: null }, data)
+    ).rejects.toMatchObject({ statusCode: 400 });
+    expect(onboardingUsers.applyOptionalProfile).not.toHaveBeenCalled();
+  });
+
   it('throws 422 for bio > 300 chars', async () => {
     await expect(
       useCase.execute({ user: createMockAuthUser(), ip: null }, { bio: 'a'.repeat(301) })
