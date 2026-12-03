@@ -1,10 +1,12 @@
 import { EventParticipationRepositoryAdapter } from '../../src/modules/events/infrastructure/persistence/adapters/event-participation.repository.adapter.js';
 import { EventManagementRepositoryAdapter } from '../../src/modules/events/infrastructure/persistence/adapters/event-management.repository.adapter.js';
 import { randomUUID } from 'node:crypto';
+import { once } from 'node:events';
+import { createServer } from 'node:http';
 import express from 'express';
 import type { RequestHandler } from 'express';
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { AppError, TypeOrmUnitOfWork } from '../../src/common/index.js';
 import { errorHandler } from '../../src/middlewares/index.js';
 import { createDictionariesModule } from '../../src/modules/dictionaries/index.js';
@@ -219,6 +221,19 @@ describe('event management and feed with PostgreSQL', () => {
 
   function createEventsTestApi(testUsers: AuthUser[]) {
     return createEventsTestContext(testUsers).api;
+  }
+
+  async function createListeningEventsTestApi(testUsers: AuthUser[]) {
+    // Start before concurrent requests so Supertest needs no per-request startup listeners.
+    const server = createServer(createEventsTestContext(testUsers).app);
+    onTestFinished(async () => {
+      if (!server.listening) return;
+      await new Promise<void>((resolve, reject) => {
+        server.close((error) => (error ? reject(error) : resolve()));
+      });
+    });
+    await once(server.listen(0, '127.0.0.1'), 'listening');
+    return request(server);
   }
 
   function createEventsTestContext(
@@ -1015,6 +1030,63 @@ describe('event management and feed with PostgreSQL', () => {
     expect(await occurrences.findOneByOrFail({ eventId: draft.id })).toMatchObject({
       status: 'CANCELLED'
     });
+  });
+
+  it.each(['PUBLISHED', 'FULL'] as const)(
+    'does not revive an ended %s event before the lifecycle worker completes it',
+    async (status) => {
+      const owner = await createUser();
+      const event = await publishForFeed(owner, {});
+      const events = dataSource.getRepository(EventEntity);
+      const occurrences = dataSource.getRepository(EventOccurrenceEntity);
+      const firstStartsAt = new Date(now.getTime() - 3_600_000);
+      await events.update(event.id, { status, firstStartsAt, firstEndsAt: now });
+      await occurrences.update(
+        { eventId: event.id },
+        { startsAt: firstStartsAt, endsAt: now, status: status === 'FULL' ? 'FULL' : 'SCHEDULED' }
+      );
+
+      await expect(
+        manageEvent.update(owner, event.id, {
+          firstEndsAt: new Date(now.getTime() + 3_600_000),
+          tags: ['revived']
+        })
+      ).rejects.toMatchObject({ statusCode: 409 });
+      expect(await events.findOneByOrFail({ id: event.id })).toMatchObject({
+        status,
+        firstEndsAt: now
+      });
+      expect(await occurrences.findOneByOrFail({ eventId: event.id })).toMatchObject({
+        endsAt: now
+      });
+      expect(await new EventManagementRepositoryAdapter(events).readTags(event.id)).not.toContain(
+        'revived'
+      );
+    }
+  );
+
+  it('allows extending an ongoing event before its current end', async () => {
+    const owner = await createUser();
+    const event = await publishForFeed(owner, {});
+    const firstStartsAt = new Date(now.getTime() - 3_600_000);
+    await dataSource.getRepository(EventEntity).update(event.id, {
+      firstStartsAt,
+      firstEndsAt: new Date(now.getTime() + 1)
+    });
+    await dataSource
+      .getRepository(EventOccurrenceEntity)
+      .update(
+        { eventId: event.id },
+        { startsAt: firstStartsAt, endsAt: new Date(now.getTime() + 1) }
+      );
+    const firstEndsAt = new Date(now.getTime() + 3_600_000);
+    await expect(manageEvent.update(owner, event.id, { firstEndsAt })).resolves.toMatchObject({
+      firstEndsAt,
+      status: 'PUBLISHED'
+    });
+    expect(
+      await dataSource.getRepository(EventOccurrenceEntity).findOneByOrFail({ eventId: event.id })
+    ).toMatchObject({ endsAt: firstEndsAt });
   });
 
   it('requires age, verification, onboarding, an active account and a known category', async () => {
@@ -2219,7 +2291,7 @@ describe('event management and feed with PostgreSQL', () => {
       firstStartsAt: new Date(now + 30 * 60 * 1000),
       firstEndsAt: new Date(now + 60 * 60 * 1000)
     });
-    const api = createEventsTestApi([owner]);
+    const api = await createListeningEventsTestApi([owner]);
     const post = (id: string) =>
       api.post(`/events/${id}/comments`).set('X-Test-User', owner.id).send({ text: 'New comment' });
     await post(first.id).expect(201);
@@ -3252,7 +3324,7 @@ describe('event management and feed with PostgreSQL', () => {
   it('enforces the rolling report quota across concurrent submissions', async () => {
     const reporter = await createUser();
     const targets = await Promise.all(Array.from({ length: 11 }, () => createUser()));
-    const api = createEventsTestApi([reporter]);
+    const api = await createListeningEventsTestApi([reporter]);
     const responses = await Promise.all(
       targets.map((target) =>
         api

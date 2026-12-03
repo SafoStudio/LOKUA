@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import { describe, expect, it } from 'vitest';
 import { generateEventDraft } from '../../../src/modules/assistant/ollama-event-draft.js';
 import { ageFrom, priceFrom } from '../../../src/modules/assistant/event-draft-evidence.js';

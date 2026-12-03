@@ -10,6 +10,7 @@ import type { AccessService, AuthUser, AuthUserProvider } from '../../../users/i
 import type { Event } from '../../domain/models/event.js';
 import { validateCreateEvent } from '../../domain/rules/create-event.rules.js';
 import {
+  isCompletedEvent,
   isEditableEvent,
   isRestrictedEventEdit,
   validateEventTags,
@@ -60,7 +61,7 @@ export class EventManagementService {
   async update(user: AuthUser, id: string, patch: Partial<CreateEventData>): Promise<Event> {
     const checked = await this.checkText(user, id, patch);
     return this.change(user, id, async (events, event, now, tx, account) => {
-      if (!isEditableEvent(event)) {
+      if (!isEditableEvent(event) || isCompletedEvent(event, now)) {
         throw new AppError('Event cannot be edited in its current status', 409);
       }
 

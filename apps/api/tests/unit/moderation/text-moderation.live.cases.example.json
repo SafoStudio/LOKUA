@@ -1,0 +1,27 @@
+{
+  "cases": [
+    {
+      "name": "allowed-community-meeting",
+      "text": "A friendly book club meeting open to everyone.",
+      "blocked": false
+    },
+    {
+      "name": "local-rejection-example",
+      "text": "Replace this placeholder with a private example that should be rejected.",
+      "blocked": true
+    }
+  ],
+  "fieldCase": {
+    "fields": {
+      "title": "Book club",
+      "description": "Replace this placeholder with a private rejection example.",
+      "tags": "books\nmeeting"
+    },
+    "offendingField": "description"
+  },
+  "tailCase": {
+    "prefix": "We will discuss books and plans for our next meeting. ",
+    "repeat": 65,
+    "suffix": "Replace this placeholder with a private rejection example."
+  }
+}
