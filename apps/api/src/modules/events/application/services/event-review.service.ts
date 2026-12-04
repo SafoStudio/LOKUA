@@ -1,8 +1,8 @@
 import { EVENT_LIMITS } from '../../domain/event-limits.js';
 import { isReviewWindowOpen } from '../../domain/rules/event-review.rules.js';
-import { findCurrentAccountForUpdate } from '../../../users/index.js';
+import { findCurrentAccountForUpdate, calculateAge } from '../../../users/index.js';
 import { AppError } from '../../../../common/index.js';
-import { calculateAge } from '../../../users/index.js';
+
 import type { TransactionContext, UnitOfWork } from '../../../../common/index.js';
 import type {
   AccessService,
@@ -11,14 +11,15 @@ import type {
   UserBlockProvider,
   UserProfileProvider
 } from '../../../users/index.js';
-import type { Event } from '../../domain/models/event.js';
+import type { Event } from '../../domain/index.js';
 import type { EventReview } from '../../domain/models/event-review.js';
 import type { EventManagementRepository } from '../ports/event-management.repository.js';
-import type { EventRepository } from '../ports/event.repository.js';
+import type { OrganizerHistoryReader } from '../index.js';
 import type { EventParticipationRepository } from '../ports/event-participation.repository.js';
 import type { NotificationPublisher } from '../../../notifications/index.js';
 import { publishEventNotification } from '../publish-event-notification.js';
 import { eventPerson } from '../event-person.js';
+import { canViewEventContent } from '../event-visibility.js';
 import type { TextModeration } from '../../../moderation/index.js';
 import type {
   EventReviewRepository,
@@ -28,28 +29,30 @@ import type {
 
 const previewLimit = 3;
 
+export interface EventReviewDependencies {
+  events: Pick<EventParticipationRepository, 'findEvent' | 'inTransaction'>;
+  history: OrganizerHistoryReader;
+  management: Pick<EventManagementRepository, 'inTransaction'>;
+  reviews: EventReviewRepository;
+  unitOfWork: UnitOfWork;
+  access: AccessService;
+  users: AuthUserProvider;
+  blocks: UserBlockProvider;
+  profiles: UserProfileProvider;
+  clock: () => Date;
+  notifications?: NotificationPublisher;
+  textModeration?: TextModeration;
+}
+
 export class EventReviewService {
-  constructor(
-    private readonly events: Pick<EventParticipationRepository, 'findEvent' | 'inTransaction'>,
-    private readonly history: Pick<EventRepository, 'findOrganizerHistory'>,
-    private readonly management: Pick<EventManagementRepository, 'inTransaction'>,
-    private readonly reviews: EventReviewRepository,
-    private readonly unitOfWork: UnitOfWork,
-    private readonly access: AccessService,
-    private readonly users: AuthUserProvider,
-    private readonly blocks: UserBlockProvider,
-    private readonly profiles: UserProfileProvider,
-    private readonly clock: () => Date,
-    private readonly notifications?: NotificationPublisher,
-    private readonly textModeration?: TextModeration
-  ) {}
+  constructor(private readonly deps: EventReviewDependencies) {}
 
   rating(organizerId: string) {
-    return this.reviews.getOrganizerRating(organizerId);
+    return this.deps.reviews.getOrganizerRating(organizerId);
   }
 
   eventRating(eventId: string) {
-    return this.reviews.getEventRating(eventId);
+    return this.deps.reviews.getEventRating(eventId);
   }
 
   preview(organizerId: string, blockedAuthorIds: string[], eventId: string) {
@@ -74,20 +77,20 @@ export class EventReviewService {
     return (
       event.organizerId !== authorId &&
       isReviewWindowOpen(event, now) &&
-      !(await this.reviews.findByAuthor(event.id, authorId))
+      !(await this.deps.reviews.findByAuthor(event.id, authorId))
     );
   }
 
   async listForEvent(eventId: string, user: AuthUser | null, query: ReviewPageQuery) {
-    const event = await this.events.findEvent(eventId);
+    const event = await this.deps.events.findEvent(eventId);
     if (!event || event.status !== 'COMPLETED') throw new AppError('Event not found', 404);
     const [blockerIds, blockedAuthorIds] = user
       ? await Promise.all([
-          this.blocks.listBlockerIds(user.id),
-          this.blocks.listRelatedUserIds(user.id)
+          this.deps.blocks.listBlockerIds(user.id),
+          this.deps.blocks.listRelatedUserIds(user.id)
         ])
       : [[], []];
-    this.ensureEventVisibility(event, user, blockerIds, this.clock());
+    this.ensureEventVisibility(event, user, blockerIds, this.deps.clock());
     return this.page({ ...query, organizerId: event.organizerId, eventId, blockedAuthorIds });
   }
 
@@ -96,19 +99,19 @@ export class EventReviewService {
     const [rating, reviews, history] = await Promise.all([
       this.rating(organizerId),
       this.page({ ...filters, limit: previewLimit }),
-      this.history.findOrganizerHistory({
+      this.deps.history.findOrganizerHistory({
         organizerId,
         ageRestrictions: filters.ageRestrictions,
         limit: previewLimit
       })
     ]);
-    const age = user ? calculateAge(profile.birthDate ?? null, this.clock()) : undefined;
+    const age = user ? calculateAge(profile.birthDate ?? null, this.deps.clock()) : undefined;
     return { profile, age, rating, reviews, history };
   }
 
   async listOrganizerHistory(organizerId: string, user: AuthUser | null, query: ReviewPageQuery) {
     const { filters } = await this.profileContext(organizerId, user);
-    return this.history.findOrganizerHistory({
+    return this.deps.history.findOrganizerHistory({
       ...query,
       organizerId,
       ageRestrictions: filters.ageRestrictions
@@ -121,14 +124,14 @@ export class EventReviewService {
   }
 
   async create(user: AuthUser, eventId: string, rating: number, text: string | null) {
-    await this.textModeration?.assertAllowed(user.id, { text });
-    const review = await this.unitOfWork.run(async (tx) => {
+    await this.deps.textModeration?.assertAllowed(user.id, { text });
+    const review = await this.deps.unitOfWork.run(async (tx) => {
       const { event, reviews } = await this.reviewContext(user, eventId, tx);
       if (await reviews.findByAuthor(eventId, user.id)) {
         throw new AppError('The participant has already reviewed this event', 409);
       }
       const saved = await reviews.create({ eventId, authorId: user.id, rating, text });
-      await publishEventNotification(this.notifications, tx, event, 'NEW_REVIEW', [
+      await publishEventNotification(this.deps.notifications, tx, event, 'NEW_REVIEW', [
         event.organizerId
       ]);
       return saved;
@@ -142,8 +145,8 @@ export class EventReviewService {
     reviewId: string,
     patch: { rating?: number; text?: string | null }
   ) {
-    await this.textModeration?.assertAllowed(user.id, { text: patch.text });
-    const review = await this.unitOfWork.run(async (tx) => {
+    await this.deps.textModeration?.assertAllowed(user.id, { text: patch.text });
+    const review = await this.deps.unitOfWork.run(async (tx) => {
       const { reviews } = await this.reviewContext(user, eventId, tx);
       const current = await reviews.find(eventId, reviewId);
       if (!current || current.authorId !== user.id || current.isHiddenByAdmin) {
@@ -159,17 +162,17 @@ export class EventReviewService {
   }
 
   async reply(user: AuthUser, eventId: string, reviewId: string, text: string) {
-    await this.textModeration?.assertAllowed(user.id, { organizerReply: text });
-    const review = await this.unitOfWork.run(async (tx) => {
+    await this.deps.textModeration?.assertAllowed(user.id, { organizerReply: text });
+    const review = await this.deps.unitOfWork.run(async (tx) => {
       const { event, reviews, current } = await this.lockOwnedReview(user, eventId, reviewId, tx);
       if (current.organizerReply !== null)
         throw new AppError('The review already has a reply', 409);
       const saved = await reviews.save({
         ...current,
         organizerReply: text,
-        organizerReplyAt: this.clock()
+        organizerReplyAt: this.deps.clock()
       });
-      await publishEventNotification(this.notifications, tx, event, 'REVIEW_REPLY', [
+      await publishEventNotification(this.deps.notifications, tx, event, 'REVIEW_REPLY', [
         saved.authorId
       ]);
       return saved;
@@ -178,8 +181,8 @@ export class EventReviewService {
   }
 
   async pin(user: AuthUser, eventId: string, reviewId: string, isPinned: boolean) {
-    const review = await this.unitOfWork.run(async (tx) => {
-      await this.management.inTransaction(tx).lockOrganizer(user.id);
+    const review = await this.deps.unitOfWork.run(async (tx) => {
+      await this.deps.management.inTransaction(tx).lockOrganizer(user.id);
       const { reviews, current } = await this.lockOwnedReview(user, eventId, reviewId, tx);
       if (current.isPinned === isPinned) return current;
       if (isPinned && (await reviews.countPinned(user.id)) >= EVENT_LIMITS.pinnedReviews) {
@@ -191,9 +194,9 @@ export class EventReviewService {
   }
 
   private async page(query: ReviewListQuery) {
-    const rows = await this.reviews.list({ ...query, limit: query.limit + 1 });
+    const rows = await this.deps.reviews.list({ ...query, limit: query.limit + 1 });
     const page = rows.slice(0, query.limit);
-    const profiles = await this.profiles.findByUserIds(page.map(({ authorId }) => authorId));
+    const profiles = await this.deps.profiles.findByUserIds(page.map(({ authorId }) => authorId));
     const items = page.map((review) => ({
       review,
       author: eventPerson(review.authorId, profiles.get(review.authorId) ?? null)
@@ -205,30 +208,30 @@ export class EventReviewService {
   }
 
   private async profileContext(organizerId: string, user: AuthUser | null) {
-    const blockedAuthorIds = user ? await this.blocks.listRelatedUserIds(user.id) : [];
+    const blockedAuthorIds = user ? await this.deps.blocks.listRelatedUserIds(user.id) : [];
     if (blockedAuthorIds.includes(organizerId)) throw new AppError('Profile not found', 404);
-    const profile = await this.profiles.findByUserId(organizerId);
+    const profile = await this.deps.profiles.findByUserId(organizerId);
     if (!profile?.onboardingCompleted || profile.status !== 'ACTIVE') {
       throw new AppError('Profile not found', 404);
     }
-    const ageRestrictions = this.visibleAgeRestrictions(organizerId, user, this.clock());
+    const ageRestrictions = this.visibleAgeRestrictions(organizerId, user, this.deps.clock());
     return { profile, filters: { organizerId, blockedAuthorIds, ageRestrictions } };
   }
 
   private visibleAgeRestrictions(organizerId: string, user: AuthUser | null, now: Date) {
-    return user?.id === organizerId || (user && this.access.canAccessAdmin(user, 'ADMIN'))
+    return user?.id === organizerId || (user && this.deps.access.canAccessAdmin(user, 'ADMIN'))
       ? undefined
-      : this.access.visibleEventAgeRestrictions(user, now);
+      : this.deps.access.visibleEventAgeRestrictions(user, now);
   }
 
   private async reviewContext(user: AuthUser, eventId: string, tx: TransactionContext) {
     const account = await this.lockReviewAccount(user, tx);
     const { event, events } = await this.lockCompletedEvent(eventId, tx);
-    const now = this.clock();
-    const blockedIds = await this.blocks.listBlockerIds(user.id, tx);
+    const now = this.deps.clock();
+    const blockedIds = await this.deps.blocks.listBlockerIds(user.id, tx);
     this.ensureEventVisibility(event, account, blockedIds, now);
     if (
-      !this.access.canJoinEvent(account, event.ageRestriction, now) ||
+      !this.deps.access.canJoinEvent(account, event.ageRestriction, now) ||
       event.organizerId === user.id ||
       (await events.findParticipation(eventId, user.id))?.status !== 'APPROVED'
     ) {
@@ -238,7 +241,7 @@ export class EventReviewService {
       );
     }
     if (!isReviewWindowOpen(event, now)) throw new AppError('The review period is closed', 409);
-    return { event, reviews: this.reviews.inTransaction(tx) };
+    return { event, reviews: this.deps.reviews.inTransaction(tx) };
   }
 
   private ensureEventVisibility(
@@ -247,27 +250,28 @@ export class EventReviewService {
     blockedIds: string[],
     now: Date
   ) {
-    if (user && this.access.canAccessAdmin(user, 'ADMIN')) return;
     if (
-      event.isHiddenByAdmin ||
-      (user?.id !== event.organizerId &&
-        (blockedIds.includes(event.organizerId) ||
-          !this.access.canViewEvent(user, event.ageRestriction, now)))
+      !canViewEventContent(event, {
+        user,
+        access: this.deps.access,
+        blockerIds: blockedIds,
+        now
+      })
     ) {
       throw new AppError('Event not found', 404);
     }
   }
 
   private async lockReviewAccount(user: AuthUser, tx: TransactionContext): Promise<AuthUser> {
-    const account = await findCurrentAccountForUpdate(this.users, user, tx);
-    if (!account || !this.access.canPostEventContent(account)) {
+    const account = await findCurrentAccountForUpdate(this.deps.users, user, tx);
+    if (!account || !this.deps.access.canPostEventContent(account)) {
       throw new AppError('The account is not eligible to manage reviews', 403);
     }
     return account;
   }
 
   private async lockCompletedEvent(eventId: string, tx: TransactionContext) {
-    const events = this.events.inTransaction(tx);
+    const events = this.deps.events.inTransaction(tx);
     const event = await events.lockEvent(eventId);
     if (!event || event.status !== 'COMPLETED') throw new AppError('Event not found', 404);
     return { event, events };
@@ -284,7 +288,7 @@ export class EventReviewService {
     if (event.isHiddenByAdmin || event.organizerId !== user.id) {
       throw new AppError('Review not found', 404);
     }
-    const reviews = this.reviews.inTransaction(tx);
+    const reviews = this.deps.reviews.inTransaction(tx);
     const current = await reviews.find(eventId, reviewId);
     if (!current || current.isHiddenByAdmin) throw new AppError('Review not found', 404);
     return { event, reviews, current };
@@ -295,7 +299,7 @@ export class EventReviewService {
   }
 
   private async author(id: string) {
-    const profile = await this.profiles.findByUserId(id);
+    const profile = await this.deps.profiles.findByUserId(id);
     return eventPerson(id, profile);
   }
 }

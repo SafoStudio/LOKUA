@@ -1,7 +1,5 @@
 import type { AgeRestriction } from '../../../../common/index.js';
-import type { EventFormat } from '../types/event-format.js';
-import type { EventStatus } from '../types/event-status.js';
-import type { ParticipationMode } from '../types/participation-mode.js';
+import type { EventFormat, EventStatus, ParticipationMode } from '../index.js';
 
 export interface Event {
   id: string;

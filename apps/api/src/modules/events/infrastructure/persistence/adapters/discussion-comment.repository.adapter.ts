@@ -3,7 +3,7 @@ import { toEntityManager } from '../../../../../common/index.js';
 import type { TransactionContext } from '../../../../../common/index.js';
 import type { DiscussionCommentRepository } from '../../../application/ports/discussion-comment.repository.js';
 import type { DiscussionComment } from '../../../domain/models/discussion-comment.js';
-import { DiscussionCommentEntity } from '../entities/discussion-comment.entity.js';
+import { DiscussionCommentEntity } from '../../index.js';
 
 export class DiscussionCommentRepositoryAdapter implements DiscussionCommentRepository {
   constructor(private readonly repository: Repository<DiscussionCommentEntity>) {}

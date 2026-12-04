@@ -1,6 +1,6 @@
 import type { TransactionContext } from '../../../common/index.js';
 import type { NotificationInput, NotificationPublisher } from '../../notifications/index.js';
-import type { Event } from '../domain/models/event.js';
+import type { Event } from '../domain/index.js';
 
 export async function publishEventNotification(
   publisher: NotificationPublisher | undefined,

@@ -16,7 +16,7 @@ import type {
   UserBlockProvider
 } from '../../../users/index.js';
 import type { EventParticipation } from '../../domain/models/event-participation.js';
-import type { Event } from '../../domain/models/event.js';
+import type { Event } from '../../domain/index.js';
 import type { EventParticipationRepository } from '../ports/event-participation.repository.js';
 import type { NotificationPublisher } from '../../../notifications/index.js';
 import { publishEventNotification } from '../publish-event-notification.js';

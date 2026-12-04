@@ -1,5 +1,4 @@
-import type { Event } from '../models/event.js';
-import type { ParticipationStatus } from '../types/participation-status.js';
+import type { Event, ParticipationStatus } from '../index.js';
 
 export function isParticipationOpen(
   event: Event,

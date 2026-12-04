@@ -7,7 +7,7 @@ import type {
   UserProfileProvider
 } from '../../../users/index.js';
 import type { EventFeedRepository } from '../ports/event.repository.js';
-import type { GetEventsQuery } from '../types/get-events-query.js';
+import type { GetEventsQuery } from '../index.js';
 
 export class GetEventsUseCase {
   constructor(

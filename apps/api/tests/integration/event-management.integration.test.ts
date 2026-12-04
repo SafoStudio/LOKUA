@@ -1,3 +1,4 @@
+import { ReleaseHiddenReviewPins1795784659676 } from '../../src/db/migrations/1795784659676-ReleaseHiddenReviewPins.js';
 import { EventParticipationRepositoryAdapter } from '../../src/modules/events/infrastructure/persistence/adapters/event-participation.repository.adapter.js';
 import { EventManagementRepositoryAdapter } from '../../src/modules/events/infrastructure/persistence/adapters/event-management.repository.adapter.js';
 import { randomUUID } from 'node:crypto';
@@ -39,10 +40,11 @@ import {
   JwtAccountRecoveryLinkProvider,
   PasskeyChallengeEntity,
   PasskeyChallengeRepositoryAdapter,
-  PasswordCredentialEntity
+  PasswordCredentialEntity,
+  JwtTokenService
 } from '../../src/modules/auth/infrastructure/index.js';
 import { AccountEmailCodeUseCase } from '../../src/modules/auth/application/use-cases/account-email-code.use-case.js';
-import { JwtTokenService } from '../../src/modules/auth/infrastructure/crypto/jwt-token.service.js';
+
 import { createAuthMiddleware } from '../../src/modules/auth/presentation/http/auth.middleware.js';
 import { ChangeEmailUseCase } from '../../src/modules/auth/application/use-cases/change-email.use-case.js';
 import { JwtEmailChangeTokens } from '../../src/modules/auth/infrastructure/crypto/email-change-tokens.js';
@@ -77,11 +79,12 @@ import {
   DiscussionCommentEntity,
   DiscussionCommentQuotaEntity,
   EventEntity,
-  EventReviewEntity
+  EventReviewEntity,
+  EventOccurrenceEntity,
+  EventParticipationEntity
 } from '../../src/modules/events/infrastructure/index.js';
 import { EventLifecycleRepositoryAdapter } from '../../src/modules/events/infrastructure/persistence/adapters/event-lifecycle.repository.adapter.js';
-import { EventOccurrenceEntity } from '../../src/modules/events/infrastructure/persistence/entities/event-occurrence.entity.js';
-import { EventParticipationEntity } from '../../src/modules/events/infrastructure/persistence/entities/event-participation.entity.js';
+
 import { createTestDataSource } from './helpers/test-db.js';
 
 describe('event management and feed with PostgreSQL', () => {
@@ -2478,6 +2481,120 @@ describe('event management and feed with PostgreSQL', () => {
       firstEndsAt: new Date(recentEnd - 7 * 24 * hour)
     });
     await api.patch(reviewPath).set('X-Test-User', first.id).send({ rating: 1 }).expect(409);
+  });
+
+  it.each(['REVIEW', 'EVENT'] as const)(
+    'releases pinned reviews atomically when moderation hides %s and keeps them unpinned on restore',
+    async (type) => {
+      const [owner, staff, ...authors] = await Promise.all(
+        Array.from({ length: 6 }, () => createUser())
+      );
+      await dataSource.getRepository(UserEntity).update(staff.id, { role: 'ADMIN' });
+      const { api, moderation } = createEventsTestContext([owner, { ...staff, role: 'ADMIN' }]);
+      const firstEvent = await publishForFeed(owner, {});
+      const otherEvent = await publishForFeed(owner, {});
+      await dataSource
+        .getRepository(EventEntity)
+        .update([firstEvent.id, otherEvent.id], { status: 'COMPLETED' });
+      const reviews = dataSource.getRepository(EventReviewEntity);
+      const entries = await reviews.save(
+        authors.map((author, index) =>
+          reviews.create({
+            eventId: index < 2 ? firstEvent.id : otherEvent.id,
+            authorId: author.id,
+            rating: 5,
+            isPinned: index < 3
+          })
+        )
+      );
+      const first = entries[0];
+      const pin = (entry: EventReviewEntity, isPinned: boolean) =>
+        api
+          .put(`/events/${entry.eventId}/reviews/${entry.id}/pin`)
+          .set('X-Test-User', owner.id)
+          .send({ isPinned });
+      const targetId = type === 'REVIEW' ? first.id : firstEvent.id;
+      const hide = (isHiddenByAdmin: boolean) =>
+        api
+          .patch(`/admin/content/${type}/${targetId}/visibility`)
+          .set('X-Test-User', staff.id)
+          .send({ isHiddenByAdmin, reason: 'Moderation test' });
+
+      await pin(entries[3], true).expect(409);
+      const audit = vi
+        .spyOn(moderation.audit, 'log')
+        .mockRejectedValueOnce(new Error('Audit unavailable'));
+      try {
+        await hide(true).expect(500);
+      } finally {
+        audit.mockRestore();
+      }
+      expect(await reviews.countBy({ id: first.id, isPinned: true })).toBe(1);
+      expect(await reviews.findOneByOrFail({ id: first.id })).toMatchObject({
+        isHiddenByAdmin: false
+      });
+      expect(
+        await dataSource.getRepository(EventEntity).findOneByOrFail({ id: firstEvent.id })
+      ).toMatchObject({ isHiddenByAdmin: false });
+
+      await hide(true).expect(200);
+      await hide(true).expect(200);
+      expect((await reviews.findOneByOrFail({ id: first.id })).isPinned).toBe(false);
+      expect((await reviews.findOneByOrFail({ id: entries[1].id })).isPinned).toBe(
+        type === 'REVIEW'
+      );
+      expect((await reviews.findOneByOrFail({ id: entries[2].id })).isPinned).toBe(true);
+      await pin(first, true).expect(404);
+      await pin(entries[3], true).expect(200);
+      const profile = await api.get(`/users/${owner.id}`).expect(200);
+      expect(profile.body.data.reviews.data.map(({ id }: { id: string }) => id)).not.toContain(
+        first.id
+      );
+
+      await hide(false).expect(200);
+      expect((await reviews.findOneByOrFail({ id: first.id })).isPinned).toBe(false);
+      await pin(entries[3], false).expect(200);
+      await pin(entries[1], true).expect(200);
+      const concurrent = await Promise.all([pin(first, true), pin(entries[3], true)]);
+      expect(concurrent.map(({ status }) => status).sort()).toEqual([200, 409]);
+    }
+  );
+
+  it('repairs legacy pins on hidden reviews and events without clearing visible pins', async () => {
+    const [owner, first, second, third] = await Promise.all([
+      createUser(),
+      createUser(),
+      createUser(),
+      createUser()
+    ]);
+    const visible = await publishForFeed(owner, {});
+    const hidden = await publishForFeed(owner, {});
+    await dataSource.getRepository(EventEntity).update(hidden.id, { isHiddenByAdmin: true });
+    const reviews = dataSource.getRepository(EventReviewEntity);
+    const entries = await reviews.save([
+      reviews.create({ eventId: visible.id, authorId: first.id, rating: 5, isPinned: true }),
+      reviews.create({
+        eventId: visible.id,
+        authorId: second.id,
+        rating: 5,
+        isPinned: true,
+        isHiddenByAdmin: true
+      }),
+      reviews.create({ eventId: hidden.id, authorId: third.id, rating: 5, isPinned: true })
+    ]);
+    const runner = dataSource.createQueryRunner();
+    await runner.connect();
+    try {
+      const migration = new ReleaseHiddenReviewPins1795784659676();
+      await migration.up(runner);
+      await migration.up(runner);
+      await migration.down();
+    } finally {
+      await runner.release();
+    }
+    expect((await reviews.findOneByOrFail({ id: entries[0].id })).isPinned).toBe(true);
+    expect((await reviews.findOneByOrFail({ id: entries[1].id })).isPinned).toBe(false);
+    expect((await reviews.findOneByOrFail({ id: entries[2].id })).isPinned).toBe(false);
   });
 
   it('enforces current account eligibility and moderation on reviews and organizer actions', async () => {

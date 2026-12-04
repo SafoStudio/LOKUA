@@ -1,10 +1,9 @@
 import type { Repository } from 'typeorm';
-import type { Event } from '../../domain/models/event.js';
-import type { EventStatus } from '../../domain/types/event-status.js';
-import type { OccurrenceStatus } from '../../domain/types/occurrence-status.js';
-import type { EventEntity } from './entities/event.entity.js';
-import { EventParticipationEntity } from './entities/event-participation.entity.js';
-import { EventOccurrenceEntity } from './entities/event-occurrence.entity.js';
+import type { Event, EventStatus, OccurrenceStatus } from '../../domain/index.js';
+
+import type { EventEntity } from '../index.js';
+import { EventParticipationEntity, EventOccurrenceEntity } from '../index.js';
+
 import { toEvent } from './event.mapper.js';
 
 const statusByEventStatus: Record<EventStatus, OccurrenceStatus> = {

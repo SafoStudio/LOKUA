@@ -2,7 +2,7 @@ import type { Repository, SelectQueryBuilder } from 'typeorm';
 import { AppError } from '../../../../../common/index.js';
 import type {
   EventFeedRepository,
-  EventRepository,
+  OrganizerHistoryReader,
   FindPublishedEventsQuery,
   FindPublishedEventsResult
 } from '../../../application/ports/event.repository.js';
@@ -10,8 +10,8 @@ import { decodeEventCursor, encodeEventCursor } from '../event-cursor.js';
 import type { EventCursor } from '../event-cursor.js';
 import { areaPoint, snapshotDistrict } from '../event-location-query.js';
 import { toEvent } from '../event.mapper.js';
-import type { EventEntity } from '../entities/event.entity.js';
-import { EventLocationSnapshotEntity } from '../entities/event-location-snapshot.entity.js';
+import type { EventEntity } from '../../index.js';
+import { EventLocationSnapshotEntity } from '../../index.js';
 
 interface FeedRow {
   feed_available: boolean;
@@ -27,9 +27,7 @@ const feedDistance = `ST_Distance(
   CAST(ST_SetSRID(ST_MakePoint(:originLongitude, :originLatitude), 4326) AS geography)
 )`;
 
-export class EventFeedRepositoryAdapter
-  implements EventFeedRepository, Pick<EventRepository, 'findOrganizerHistory'>
-{
+export class EventFeedRepositoryAdapter implements EventFeedRepository, OrganizerHistoryReader {
   constructor(private readonly repository: Repository<EventEntity>) {}
 
   async findPublished(query: FindPublishedEventsQuery): Promise<FindPublishedEventsResult> {
@@ -261,7 +259,7 @@ export class EventFeedRepositoryAdapter
     }
   }
 
-  async findOrganizerHistory(query: Parameters<EventRepository['findOrganizerHistory']>[0]) {
+  async findOrganizerHistory(query: Parameters<OrganizerHistoryReader['findOrganizerHistory']>[0]) {
     const { organizerId, ageRestrictions, limit, cursor } = query;
     if (ageRestrictions?.length === 0) return { items: [], nextCursor: null };
 

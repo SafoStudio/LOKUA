@@ -5,21 +5,21 @@ import { obfuscateCoordinates } from '../../../../geolocation/index.js';
 import type { Location } from '../../../../geolocation/index.js';
 import type { EventManagementRepository } from '../../../application/ports/event-management.repository.js';
 import { toEntityManager } from '../../../../../common/index.js';
-import type { Event } from '../../../domain/models/event.js';
-import type { EventRepository } from '../../../application/ports/event.repository.js';
-import type { CreateEventData } from '../../../application/types/create-event-data.js';
+import type { Event } from '../../../domain/index.js';
+import type { CreateEventData } from '../../../application/index.js';
 import { areaPoint, foreignPrivateLocation, snapshotDistrict } from '../event-location-query.js';
 import { toEvent } from '../event.mapper.js';
-import { EventParticipationEntity } from '../entities/event-participation.entity.js';
-import { EventLocationSnapshotEntity } from '../entities/event-location-snapshot.entity.js';
-import { EventTagEntity } from '../entities/event-tag.entity.js';
-import { TagEntity } from '../entities/tag.entity.js';
-import { EventEntity } from '../entities/event.entity.js';
+import {
+  EventParticipationEntity,
+  EventLocationSnapshotEntity,
+  EventTagEntity,
+  TagEntity,
+  EventEntity
+} from '../../index.js';
+
 import { countApproved, save, syncSchedule } from '../event-write-queries.js';
 
-export class EventManagementRepositoryAdapter
-  implements EventManagementRepository, Pick<EventRepository, 'create'>
-{
+export class EventManagementRepositoryAdapter implements EventManagementRepository {
   constructor(private readonly repository: Repository<EventEntity>) {}
 
   async create(organizerId: string, data: CreateEventData): Promise<Event> {

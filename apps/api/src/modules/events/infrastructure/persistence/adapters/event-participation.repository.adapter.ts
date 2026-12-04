@@ -3,11 +3,11 @@ import type { TransactionContext } from '../../../../../common/index.js';
 import type { EventParticipationRepository } from '../../../application/ports/event-participation.repository.js';
 import type { EventParticipation } from '../../../domain/models/event-participation.js';
 import { toEntityManager } from '../../../../../common/index.js';
-import type { Event } from '../../../domain/models/event.js';
-import type { ParticipationStatus } from '../../../domain/types/participation-status.js';
+import type { Event, ParticipationStatus } from '../../../domain/index.js';
+
 import { toEvent } from '../event.mapper.js';
-import { EventParticipationEntity } from '../entities/event-participation.entity.js';
-import { EventEntity } from '../entities/event.entity.js';
+import { EventParticipationEntity, EventEntity } from '../../index.js';
+
 import { countApproved, save, syncSchedule } from '../event-write-queries.js';
 
 export class EventParticipationRepositoryAdapter implements EventParticipationRepository {

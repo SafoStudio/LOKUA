@@ -15,6 +15,7 @@ import type { EventManagementRepository } from '../ports/event-management.reposi
 import type { EventParticipationRepository } from '../ports/event-participation.repository.js';
 import type { EventReviewService } from '../services/event-review.service.js';
 import { eventPerson } from '../event-person.js';
+import { canViewEventContent } from '../event-visibility.js';
 
 export class GetEventByIdUseCase {
   constructor(
@@ -81,9 +82,12 @@ export class GetEventByIdUseCase {
         ])
       : [[], []];
     if (
-      !privileged &&
-      (blockerIds.includes(event.organizerId) ||
-        !this.access.canViewEvent(viewer, event.ageRestriction, now))
+      !canViewEventContent(event, {
+        user: viewer,
+        access: this.access,
+        blockerIds,
+        now
+      })
     ) {
       throw new AppError('Event not found', 404);
     }

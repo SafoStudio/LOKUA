@@ -1,5 +1,5 @@
 import { EVENT_TIMING } from '../event-limits.js';
-import type { Event } from '../models/event.js';
+import type { Event } from '../index.js';
 
 export function isReviewWindowOpen(event: Event, now: Date): boolean {
   const endsAt = event.firstEndsAt?.getTime();
