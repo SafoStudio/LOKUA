@@ -1,5 +1,5 @@
 import type { Point, ValueTransformer } from 'typeorm';
-import type { Coordinates } from '../types/coordinates.js';
+import type { Coordinates } from '../index.js';
 
 export const geojsonPointTransformer: ValueTransformer = {
   to(value: Coordinates | null | undefined): Point | null {

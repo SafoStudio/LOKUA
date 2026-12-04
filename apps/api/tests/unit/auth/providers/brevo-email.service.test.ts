@@ -19,7 +19,7 @@ describe('BrevoEmailService', () => {
     const { default: nodemailer } = await import('nodemailer');
     const { env } = await import('../../../../src/config/env.js');
     const { BrevoEmailService } =
-      await import('../../../../src/modules/auth/infrastructure/providers/brevo-email.service.js');
+      await import('../../../../src/modules/auth/infrastructure/index.js');
     const original = env.LOCAL_SMTP_PORT;
     try {
       env.LOCAL_SMTP_PORT = port;

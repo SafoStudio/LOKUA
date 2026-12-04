@@ -1,8 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestDataSource, clearAllTables } from './helpers/test-db.js';
-import { UserEntity } from '../../src/modules/users/infrastructure/persistence/entities/user.entity.js';
-import { UserProfileProviderAdapter } from '../../src/modules/users/infrastructure/persistence/adapters/user-profile.provider.adapter.js';
+import {
+  UserEntity,
+  UserProfileProviderAdapter
+} from '../../src/modules/users/infrastructure/index.js';
+
 import { eventPerson } from '../../src/modules/events/application/event-person.js';
 import { createSharedAuthRateLimit } from '../../src/modules/auth/infrastructure/persistence/adapters/auth-rate-limit.js';
 import { createImageMediaRouter } from '../../src/modules/storage/presentation/http/image-media.routes.js';

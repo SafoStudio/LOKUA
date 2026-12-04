@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { TypeOrmUnitOfWork } from '../../src/common/index.js';
 import { PasswordManagementService } from '../../src/modules/auth/application/services/password-management.service.js';
 import { TypeOrmPasswordManagementStore } from '../../src/modules/auth/infrastructure/persistence/adapters/password-management.store.js';
-import { SecurityEventRepositoryAdapter } from '../../src/modules/auth/infrastructure/persistence/adapters/security-event.repository.adapter.js';
+import { SecurityEventRepositoryAdapter } from '../../src/modules/auth/infrastructure/index.js';
 import { createTestDataSource, clearAllTables } from './helpers/test-db.js';
 import { createUsersModule } from '../../src/modules/users/index.js';
 

@@ -1,6 +1,6 @@
 import { createHmac, randomBytes } from 'node:crypto';
 import type { Logger } from 'typeorm';
-import { logger } from '../common/logger.js';
+import { logger } from '../common/index.js';
 
 // Process-local key prevents dictionary recovery of SQL literals from operation IDs.
 const operationHashKey = randomBytes(32);

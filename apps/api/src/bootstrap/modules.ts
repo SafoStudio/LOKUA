@@ -2,7 +2,7 @@ import type { DataSource } from 'typeorm';
 import { Router } from 'express';
 import { env } from '../config/env.js';
 import { createAssistantModule } from '../modules/assistant/index.js';
-import { startBatchWorker } from '../common/start-batch-worker.js';
+import { startBatchWorker } from '../common/index.js';
 import { createDictionariesModule } from '../modules/dictionaries/index.js';
 import {
   createProfilePhotosRouter,

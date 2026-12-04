@@ -1,5 +1,5 @@
 import type { DataSource, EntityManager } from 'typeorm';
-import type { TransactionContext, UnitOfWork } from '../types/unit-of-work.js';
+import type { TransactionContext, UnitOfWork } from '../index.js';
 
 export class TypeOrmUnitOfWork implements UnitOfWork {
   constructor(private readonly dataSource: DataSource) {}

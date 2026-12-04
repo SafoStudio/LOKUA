@@ -4,11 +4,14 @@ import { EventManagementService } from '../../../src/modules/events/application/
 import { EventDiscussionService } from '../../../src/modules/events/application/services/event-discussion.service.js';
 import { EventReviewService } from '../../../src/modules/events/application/services/event-review.service.js';
 import { EventParticipationService } from '../../../src/modules/events/application/services/event-participation.service.js';
-import { ProfileSettingsService } from '../../../src/modules/users/application/services/profile-settings.service.js';
-import { SetProfileUseCase } from '../../../src/modules/onboarding/application/use-cases/set-profile.use-case.js';
-import { SetOptionalProfileUseCase } from '../../../src/modules/onboarding/application/use-cases/set-optional-profile.use-case.js';
-import { CompleteOnboardingUseCase } from '../../../src/modules/onboarding/application/use-cases/complete-onboarding.use-case.js';
-import { CreateLocationUseCase } from '../../../src/modules/geolocation/application/use-cases/create-location.use-case.js';
+import { ProfileSettingsService } from '../../../src/modules/users/index.js';
+import {
+  SetProfileUseCase,
+  SetOptionalProfileUseCase,
+  CompleteOnboardingUseCase
+} from '../../../src/modules/onboarding/application/index.js';
+
+import { CreateLocationUseCase } from '../../../src/modules/geolocation/application/index.js';
 import { createMockAuthUser } from '../../fixtures/users.fixture.js';
 import { createOnboardingState } from '../onboarding/helpers/fixtures.js';
 
@@ -43,20 +46,19 @@ describe('All user text writes pass through moderation before database mutations
       undefined,
       moderation
     );
-    const reviews = new EventReviewService(
-      unused,
-      unused,
-      unused,
-      unused,
-      unit,
-      unused,
-      unused,
-      unused,
-      unused,
+    const reviews = new EventReviewService({
+      events: unused,
+      history: unused,
+      management: unused,
+      reviews: unused,
+      unitOfWork: unit,
+      access: unused,
+      users: unused,
+      blocks: unused,
+      profiles: unused,
       clock,
-      undefined,
-      moderation
-    );
+      textModeration: moderation
+    });
     const participation = new EventParticipationService(
       unused,
       unit,

@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import request from 'supertest';
 import { createTestApp } from './helpers/test-app.js';
 import { env } from '../../src/config/env.js';
-import { logger } from '../../src/common/logger.js';
+import { logger } from '../../src/common/index.js';
 
 describe('API Infrastructure, Security & Error Handling', () => {
   it.each([
