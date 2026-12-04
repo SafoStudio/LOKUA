@@ -14,8 +14,8 @@ import type {
   ReportObjectType,
   ReportStatus
 } from '../../domain/index.js';
-import type { ModerationStorePort } from '../ports/moderation-store.js';
-import type { AuditLogger } from '../ports/audit-logger.js';
+import type { ModerationStorePort, AuditLogger } from '../index.js';
+
 import { requireCurrentAdmin } from '../current-admin.js';
 
 export class ModerationUseCase {

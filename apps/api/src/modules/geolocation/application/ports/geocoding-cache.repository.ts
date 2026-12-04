@@ -1,4 +1,4 @@
-import type { GeocodingCache } from '../../domain/models/geocoding-cache.js';
+import type { GeocodingCache } from '../../domain/index.js';
 
 export interface CreateGeocodingCacheInput {
   queryHash: string;

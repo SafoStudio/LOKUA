@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { AppError } from '../../../common/index.js';
 import { buildStorageKey } from '../domain/index.js';
-import type { StorageFacade } from './ports/storage.facade.js';
+import type { StorageFacade } from './index.js';
 
 export type ImageScope = 'PROFILE' | 'EVENT';
 export const maxImageUploadBytes = 5 * 1024 * 1024;

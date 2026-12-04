@@ -14,7 +14,7 @@ import { processImage } from './infrastructure/process-image.js';
 import { createImageMediaRouter } from './presentation/http/image-media.routes.js';
 import type { DataSource } from 'typeorm';
 import { ImageCleanupStore } from './infrastructure/image-cleanup.store.js';
-import { startBatchWorker } from '../../common/start-batch-worker.js';
+import { startBatchWorker } from '../../common/index.js';
 
 export function createStorageModule() {
   const storage = new S3StorageService({

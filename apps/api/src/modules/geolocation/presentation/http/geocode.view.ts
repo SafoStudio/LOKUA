@@ -1,4 +1,4 @@
-import type { GeocodingResult } from '../../application/ports/geocoding.provider.js';
+import type { GeocodingResult } from '../../index.js';
 
 export interface GeocodeView {
   formattedAddress: string;

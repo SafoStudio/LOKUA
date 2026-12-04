@@ -1,5 +1,5 @@
 import type { Coordinates } from '../../../../common/index.js';
-import type { GeocodingResult } from './geocoding.provider.js';
+import type { GeocodingResult } from '../index.js';
 
 export interface ReverseGeocodingProvider {
   readonly providerName: string;

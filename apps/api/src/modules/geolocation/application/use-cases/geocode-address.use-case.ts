@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { GeocodingCacheRepository } from '../ports/geocoding-cache.repository.js';
-import type { GeocodingProvider, GeocodingResult } from '../ports/geocoding.provider.js';
+import type { GeocodingCacheRepository, GeocodingProvider, GeocodingResult } from '../index.js';
 
 export interface GeocodeAddressInput {
   address: string;

@@ -3,7 +3,7 @@ import {
   InvalidSignedUrlTtlError,
   StorageObjectKey
 } from '../../domain/index.js';
-import type { StorageService } from '../ports/storage.service.js';
+import type { StorageService } from '../index.js';
 
 const MAX_TTL_SECONDS = 604800;
 

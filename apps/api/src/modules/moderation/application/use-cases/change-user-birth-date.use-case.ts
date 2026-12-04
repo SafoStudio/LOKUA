@@ -1,5 +1,5 @@
 import type { UnitOfWork } from '../../../../common/index.js';
-import type { AuditLogger } from '../ports/audit-logger.js';
+import type { AuditLogger } from '../index.js';
 import type { AuthUser, User, UserProvider } from '../../../users/index.js';
 import { AppError } from '../../../../common/index.js';
 import { requireCurrentAdmin } from '../current-admin.js';

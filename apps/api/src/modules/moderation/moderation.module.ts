@@ -18,7 +18,7 @@ import { AuditLogEntity, AuditLoggerAdapter } from './infrastructure/index.js';
 import { createAdminUsersController } from './presentation/http/admin-users.controller.js';
 import { createAdminUsersRouter } from './presentation/http/admin-users.routes.js';
 import { TypeOrmUnitOfWork } from '../../common/index.js';
-import { startBatchWorker } from '../../common/start-batch-worker.js';
+import { startBatchWorker } from '../../common/index.js';
 import { ModerationUseCase } from './application/use-cases/moderation.use-case.js';
 import { ModerationStore } from './infrastructure/persistence/adapters/moderation.store.js';
 import { GetAdminStatisticsUseCase } from './application/use-cases/get-admin-statistics.use-case.js';

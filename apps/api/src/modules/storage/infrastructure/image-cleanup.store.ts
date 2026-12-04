@@ -1,5 +1,5 @@
 import type { DataSource } from 'typeorm';
-import { logger } from '../../../common/logger.js';
+import { logger } from '../../../common/index.js';
 
 export interface ImageInventory {
   listImagePage(

@@ -3,13 +3,13 @@ import { IsNull } from 'typeorm';
 import { logger, toEntityManager } from '../../../common/index.js';
 import type { TransactionContext } from '../../../common/index.js';
 import { notificationCopy } from '../notification-copy.js';
-import type { NotificationInput, NotificationPublisher } from '../notification-publisher.js';
+import type { NotificationInput, NotificationPublisher } from '../index.js';
 import type {
   NotificationPreferences,
   NotificationReader,
   NotificationRecord
 } from '../application/index.js';
-import { NotificationEntity } from './persistence/entities/notification.entity.js';
+import { NotificationEntity } from './index.js';
 import { safeError } from '../../../common/safe-error.js';
 
 export type NotificationEmailSender = (email: {
