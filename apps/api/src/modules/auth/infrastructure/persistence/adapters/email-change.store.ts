@@ -6,7 +6,7 @@ import {
   TypeOrmUnitOfWork
 } from '../../../../../common/index.js';
 import type { EmailChangeStore } from '../../../application/use-cases/change-email.use-case.js';
-import { EmailVerificationTokenEntity } from '../entities/email-verification-token.entity.js';
+import { EmailVerificationTokenEntity } from '../../index.js';
 
 export class TypeOrmEmailChangeStore implements EmailChangeStore {
   private readonly unitOfWork: TypeOrmUnitOfWork;

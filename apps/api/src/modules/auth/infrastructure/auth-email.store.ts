@@ -3,11 +3,14 @@ import type { DataSource, EntityManager } from 'typeorm';
 import type { AuthEmailOutbox } from '../application/ports/auth-email-outbox.js';
 import type { AuthEmailCipher } from './crypto/auth-email-cipher.js';
 import type { AuthEmailPayload } from './crypto/auth-email-cipher.js';
-import { PasswordResetTokenRepositoryAdapter } from './persistence/adapters/password-reset-token.repository.adapter.js';
-import { PasswordResetTokenEntity } from './persistence/entities/password-reset-token.entity.js';
+import {
+  PasswordResetTokenRepositoryAdapter,
+  PasswordResetTokenEntity,
+  SecurityEventRepositoryAdapter,
+  SecurityEventEntity
+} from './index.js';
+
 import { hashSignupVerification } from '../application/use-cases/request-signup-email.use-case.js';
-import { SecurityEventRepositoryAdapter } from './persistence/adapters/security-event.repository.adapter.js';
-import { SecurityEventEntity } from './persistence/entities/security-event.entity.js';
 
 interface Delivery {
   id: string;

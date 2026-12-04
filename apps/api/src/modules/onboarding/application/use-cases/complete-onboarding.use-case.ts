@@ -2,8 +2,8 @@ import { calculateAge, type UserOnboardingProvider } from '../../../users/index.
 import { AppError } from '../../../../common/index.js';
 import type { UnitOfWork } from '../../../../common/index.js';
 import type { AuditLogger, TextModeration } from '../../../moderation/index.js';
-import type { OnboardingStateRepository } from '../ports/onboarding-state.repository.js';
-import type { OnboardingContext } from '../types/context.js';
+import type { OnboardingStateRepository, OnboardingContext } from '../index.js';
+
 import type { OnboardingState } from '../../domain/index.js';
 import { OnboardingAlreadyCompletedError, OnboardingIncompleteError } from '../../domain/index.js';
 

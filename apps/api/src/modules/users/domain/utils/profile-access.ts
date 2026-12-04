@@ -1,4 +1,4 @@
-import type { UserStatus } from '../types/user-status.js';
+import type { UserStatus } from '../index.js';
 
 export function hasActiveCompletedProfile(user: {
   status: UserStatus;

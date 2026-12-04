@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import type { AuthEmailOutbox } from '../ports/auth-email-outbox.js';
-import type { SecurityContext } from '../security-context.js';
+import type { SecurityContext } from '../index.js';
 
 const TOKEN_TTL_MS = 60 * 60 * 1000;
 

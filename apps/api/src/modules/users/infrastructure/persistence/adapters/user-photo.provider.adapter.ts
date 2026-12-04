@@ -2,8 +2,7 @@ import type { DataSource } from 'typeorm';
 import { AppError } from '../../../../../common/index.js';
 import type { UserPhotoProvider } from '../../../application/ports/user-photo.provider.js';
 import { hasActiveCompletedProfile } from '../../../domain/utils/profile-access.js';
-import { UserEntity } from '../entities/user.entity.js';
-import { UserPhotoEntity } from '../entities/user-photo.entity.js';
+import { UserEntity, UserPhotoEntity } from '../../index.js';
 
 const photoOrder = { isPrimary: 'DESC', orderNum: 'ASC', createdAt: 'ASC', id: 'ASC' } as const;
 

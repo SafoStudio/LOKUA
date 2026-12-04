@@ -1,11 +1,14 @@
 import { AppError } from '../../../../common/index.js';
-import type { IssueAuthTokensUseCase, AuthResult } from './issue-auth-tokens.use-case.js';
+import type {
+  IssueAuthTokensUseCase,
+  AuthResult,
+  PasskeyChallengeRepository,
+  PasskeyCredentialRepository,
+  PasskeyVerificationService,
+  SecurityEventRepository,
+  SecurityContext
+} from '../index.js';
 import type { AuthUser, AuthUserProvider } from '../../../users/index.js';
-import type { PasskeyChallengeRepository } from '../ports/passkey-challenge.repository.js';
-import type { PasskeyCredentialRepository } from '../ports/passkey-credential.repository.js';
-import type { PasskeyVerificationService } from '../ports/passkey-verification.service.js';
-import type { SecurityEventRepository } from '../ports/security-event.repository.js';
-import type { SecurityContext } from '../security-context.js';
 
 function getCredentialId(response: unknown): string {
   const id = response && typeof response === 'object' && 'id' in response ? response.id : undefined;

@@ -1,5 +1,5 @@
 import type { TransactionContext } from '../../../../common/index.js';
-import type { OnboardingStateRepository } from '../ports/onboarding-state.repository.js';
+import type { OnboardingStateRepository } from '../index.js';
 import { OnboardingAlreadyCompletedError } from '../../domain/index.js';
 import type { OnboardingState } from '../../domain/index.js';
 

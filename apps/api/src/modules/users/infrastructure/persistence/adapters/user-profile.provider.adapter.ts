@@ -1,6 +1,6 @@
 import type { Repository } from 'typeorm';
 import type { UserProfile, UserProfileProvider } from '../../../application/index.js';
-import type { UserEntity } from '../entities/user.entity.js';
+import type { UserEntity } from '../../index.js';
 
 interface UserProfileRow {
   id: string;

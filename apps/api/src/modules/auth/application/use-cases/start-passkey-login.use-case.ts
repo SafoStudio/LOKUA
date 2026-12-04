@@ -1,5 +1,4 @@
-import type { PasskeyChallengeRepository } from '../ports/passkey-challenge.repository.js';
-import type { PasskeyVerificationService } from '../ports/passkey-verification.service.js';
+import type { PasskeyChallengeRepository, PasskeyVerificationService } from '../index.js';
 
 const CHALLENGE_TTL_MS = 5 * 60 * 1000;
 

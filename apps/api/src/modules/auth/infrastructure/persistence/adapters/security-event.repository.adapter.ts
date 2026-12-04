@@ -1,7 +1,7 @@
 import type { Repository } from 'typeorm';
 import type { SecurityEventRepository } from '../../../application/index.js';
 import type { SecurityEventType } from '../../../domain/index.js';
-import type { SecurityEventEntity } from '../entities/security-event.entity.js';
+import type { SecurityEventEntity } from '../../index.js';
 import { logger } from '../../../../../common/index.js';
 
 export class SecurityEventRepositoryAdapter implements SecurityEventRepository {

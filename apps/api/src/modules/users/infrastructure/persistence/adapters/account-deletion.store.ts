@@ -3,7 +3,7 @@ import { IsNull } from 'typeorm';
 import { toEntityManager } from '../../../../../common/index.js';
 import type { TransactionContext } from '../../../../../common/index.js';
 import type { AccountDeletionStore } from '../../../application/services/account-deletion.service.js';
-import { UserEntity } from '../entities/user.entity.js';
+import { UserEntity } from '../../index.js';
 
 const deletedName = 'Видалений користувач';
 

@@ -1,4 +1,4 @@
-import type { UserRepository } from '../ports/user.repository.js';
+import type { UserRepository } from '../index.js';
 import { AppError } from '../../../../common/index.js';
 
 export class MarkEmailVerifiedUseCase {

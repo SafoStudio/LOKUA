@@ -1,5 +1,4 @@
-import type { OnboardingState } from './models/onboarding-state.js';
-import type { OnboardingStep } from './types/onboarding-step.js';
+import type { OnboardingState, OnboardingStep } from './index.js';
 
 export const ONBOARDING_STEP_ORDER: readonly OnboardingStep[] = [
   'DATE_OF_BIRTH',

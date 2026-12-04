@@ -1,12 +1,14 @@
 import { randomUUID, createHash } from 'node:crypto';
 import type { AuthUserProvider } from '../../../users/index.js';
-import type { TokenService } from '../ports/token.service.js';
-import type { RefreshSessionRepository } from '../ports/refresh-session.repository.js';
-import type { SecurityEventRepository } from '../ports/security-event.repository.js';
-import type { SecurityContext } from '../security-context.js';
-import { AppError } from '../../../../common/index.js';
-import { logger } from '../../../../common/logger.js';
-import type { AuthResult } from './issue-auth-tokens.use-case.js';
+import type {
+  TokenService,
+  RefreshSessionRepository,
+  SecurityEventRepository,
+  SecurityContext,
+  AuthResult
+} from '../index.js';
+
+import { AppError, logger } from '../../../../common/index.js';
 
 export class RefreshTokensUseCase {
   constructor(

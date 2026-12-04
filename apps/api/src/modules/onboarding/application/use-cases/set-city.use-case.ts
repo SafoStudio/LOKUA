@@ -3,15 +3,15 @@ import type { CityProvider } from '../../../dictionaries/index.js';
 import { AppError, assertString } from '../../../../common/index.js';
 import type { UnitOfWork } from '../../../../common/index.js';
 import type { AuditLogger } from '../../../moderation/index.js';
-import type { OnboardingStateRepository } from '../ports/onboarding-state.repository.js';
-import type { OnboardingContext } from '../types/context.js';
+import type { OnboardingStateRepository, OnboardingContext } from '../index.js';
+
 import type { OnboardingState } from '../../domain/index.js';
 import {
   OnboardingAlreadyCompletedError,
-  OnboardingStepOutOfOrderError
+  OnboardingStepOutOfOrderError,
+  advanceStep
 } from '../../domain/index.js';
 import { ensureOnboardingState } from './ensure-onboarding-state.js';
-import { advanceStep } from '../../domain/advance-step.js';
 
 export class SetCityUseCase {
   constructor(

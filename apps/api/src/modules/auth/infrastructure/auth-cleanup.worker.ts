@@ -1,5 +1,5 @@
-import { startBatchWorker } from '../../../common/start-batch-worker.js';
-import type { PasskeyChallengeRepository } from '../application/ports/passkey-challenge.repository.js';
+import { startBatchWorker } from '../../../common/index.js';
+import type { PasskeyChallengeRepository } from '../application/index.js';
 import type { AuthCleanupStore } from './persistence/adapters/auth-cleanup.store.js';
 
 export function startAuthCleanupWorker(

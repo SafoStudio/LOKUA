@@ -2,7 +2,7 @@ import type { DataSource } from 'typeorm';
 import { PasswordManagementService } from './application/services/password-management.service.js';
 import { TypeOrmPasswordManagementStore } from './infrastructure/persistence/adapters/password-management.store.js';
 import { createAccountEmails } from './infrastructure/providers/account-emails.js';
-import { TypeOrmUnitOfWork } from '../../common/index.js';
+import { TypeOrmUnitOfWork, startBatchWorker } from '../../common/index.js';
 import type { AuthUserProvider, AccessService, UserProfileProvider } from '../users/index.js';
 import {
   RegisterWithPasswordUseCase,
@@ -66,7 +66,6 @@ import { AuthCleanupStore } from './infrastructure/persistence/adapters/auth-cle
 import { RequestSignupEmailUseCase } from './application/use-cases/request-signup-email.use-case.js';
 import { AuthEmailStore } from './infrastructure/auth-email.store.js';
 import { AuthEmailCipher } from './infrastructure/crypto/auth-email-cipher.js';
-import { startBatchWorker } from '../../common/start-batch-worker.js';
 
 interface CreateAuthModuleDependencies {
   dataSource: DataSource;

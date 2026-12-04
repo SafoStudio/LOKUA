@@ -1,4 +1,4 @@
-import type { BrevoEmailService } from './brevo-email.service.js';
+import type { BrevoEmailService } from '../index.js';
 
 export function createAccountEmails(
   emailService: Pick<BrevoEmailService, 'sendNotificationEmail'>,

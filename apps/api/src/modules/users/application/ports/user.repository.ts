@@ -1,4 +1,4 @@
-import type { CreateUserData } from '../types/create-user-data.js';
+import type { CreateUserData } from '../index.js';
 import type { User } from '../../domain/index.js';
 import type { TransactionContext } from '../../../../common/index.js';
 

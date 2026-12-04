@@ -1,7 +1,7 @@
 import { MoreThan, type Repository } from 'typeorm';
 import type { EmailVerificationToken } from '../../../domain/index.js';
 import type { EmailVerificationTokenRepository } from '../../../application/index.js';
-import type { EmailVerificationTokenEntity } from '../entities/email-verification-token.entity.js';
+import type { EmailVerificationTokenEntity } from '../../index.js';
 
 export class EmailVerificationTokenRepositoryAdapter implements EmailVerificationTokenRepository {
   constructor(private readonly repository: Repository<EmailVerificationTokenEntity>) {}

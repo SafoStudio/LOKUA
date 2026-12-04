@@ -1,7 +1,7 @@
 import type { RequestHandler } from 'express';
 import { z } from 'zod';
 import { validate } from '../../../../middlewares/index.js';
-import type { ProfilePhotosService } from '../../application/services/profile-photos.service.js';
+import type { ProfilePhotosService } from '../../index.js';
 import { createPrivateUsersRouter, requireCurrentUserId } from './private-users-router.js';
 
 const profilePhotosSchema = z.strictObject({

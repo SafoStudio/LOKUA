@@ -1,7 +1,9 @@
 import { createHash } from 'node:crypto';
-import type { RefreshSessionRepository } from '../ports/refresh-session.repository.js';
-import type { SecurityEventRepository } from '../ports/security-event.repository.js';
-import type { SecurityContext } from '../security-context.js';
+import type {
+  RefreshSessionRepository,
+  SecurityEventRepository,
+  SecurityContext
+} from '../index.js';
 
 export class LogoutUseCase {
   constructor(
