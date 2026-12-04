@@ -4,7 +4,7 @@ import {
   InvalidEventPriceError
 } from '../errors.js';
 
-import type { EventFormat } from '../types/event-format.js';
+import type { EventFormat } from '../index.js';
 
 interface CreateEventRulesData {
   firstStartsAt?: Date | null;

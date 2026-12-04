@@ -1,6 +1,5 @@
 import type { User } from '../../domain/index.js';
-import type { UserRepository } from '../ports/user.repository.js';
-import type { CreateUserData } from '../types/create-user-data.js';
+import type { UserRepository, CreateUserData } from '../index.js';
 
 export class CreateUserUseCase {
   constructor(private readonly userRepository: UserRepository) {}

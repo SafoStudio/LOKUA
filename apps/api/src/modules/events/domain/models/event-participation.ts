@@ -1,5 +1,4 @@
-import type { ParticipationStatus } from '../types/participation-status.js';
-import type { ParticipationMode } from '../types/participation-mode.js';
+import type { ParticipationStatus, ParticipationMode } from '../index.js';
 
 export interface EventParticipation {
   id: string;

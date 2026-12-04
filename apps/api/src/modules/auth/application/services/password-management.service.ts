@@ -1,16 +1,18 @@
 import { AppError } from '../../../../common/index.js';
 import type { TransactionContext, UnitOfWork } from '../../../../common/index.js';
 import type { AuthUserProvider } from '../../../users/index.js';
-import type { PasswordCredentialRepository } from '../ports/password-credential.repository.js';
-import type { PasswordResetTokenRepository } from '../ports/password-reset-token.repository.js';
-import type { RefreshSessionRepository } from '../ports/refresh-session.repository.js';
-import type { SecurityEventRepository } from '../ports/security-event.repository.js';
-import type { PasskeyCredentialRepository } from '../ports/passkey-credential.repository.js';
-import type { PasswordHasher } from '../ports/password-hasher.js';
-import type { SecurityContext } from '../security-context.js';
-import { ChangePasswordUseCase } from '../use-cases/change-password.use-case.js';
-import type { ChangePasswordInput } from '../use-cases/change-password.use-case.js';
-import { ResetPasswordUseCase } from '../use-cases/reset-password.use-case.js';
+import type {
+  PasswordCredentialRepository,
+  PasswordResetTokenRepository,
+  RefreshSessionRepository,
+  SecurityEventRepository,
+  PasskeyCredentialRepository,
+  PasswordHasher,
+  SecurityContext,
+  ChangePasswordInput
+} from '../index.js';
+
+import { ChangePasswordUseCase, ResetPasswordUseCase } from '../index.js';
 
 export interface PasswordManagementStore {
   inTransaction(tx: TransactionContext): {

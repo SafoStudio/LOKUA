@@ -1,12 +1,12 @@
 import type { RequestHandler } from 'express';
 import type { DataSource } from 'typeorm';
-import { startBatchWorker } from '../../common/start-batch-worker.js';
+import { startBatchWorker } from '../../common/index.js';
 import { NotificationStore } from './infrastructure/notification.store.js';
 import type {
   AccountRecoveryLink,
   NotificationEmailSender
 } from './infrastructure/notification.store.js';
-import type { NotificationPublisher } from './notification-publisher.js';
+import type { NotificationPublisher } from './index.js';
 import { createNotificationsRouter } from './presentation/http/notifications.routes.js';
 
 export interface CreateNotificationsModuleDependencies {

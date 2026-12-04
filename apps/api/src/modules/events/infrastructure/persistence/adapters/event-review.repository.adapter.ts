@@ -7,8 +7,7 @@ import type {
   ReviewListQuery
 } from '../../../application/ports/event-review.repository.js';
 import type { EventReview } from '../../../domain/models/event-review.js';
-import { EventEntity } from '../entities/event.entity.js';
-import { EventReviewEntity } from '../entities/event-review.entity.js';
+import { EventEntity, EventReviewEntity } from '../../index.js';
 
 export class EventReviewRepositoryAdapter implements EventReviewRepository {
   constructor(private readonly repository: Repository<EventReviewEntity>) {}

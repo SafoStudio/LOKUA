@@ -1,11 +1,15 @@
 import type { TransactionContext } from '../../../../../common/index.js';
-import type { CreateLocationProviderInput } from '../../../application/ports/location.provider.js';
-import type { LocationProvider } from '../../../application/ports/location.provider.js';
-import type { CreateLocationUseCase } from '../../../application/use-cases/create-location.use-case.js';
-import type { Location } from '../../../domain/models/location.js';
-import type { PublicLocationView } from '../../../domain/models/location.js';
-import { toLocationProjection } from '../../../domain/models/location.js';
-import type { LocationRepositoryAdapter } from './location.repository.adapter.js';
+import type {
+  CreateLocationProviderInput,
+  LocationProvider,
+  Location,
+  PublicLocationView
+} from '../../../index.js';
+
+import type { CreateLocationUseCase } from '../../../application/index.js';
+
+import { toLocationProjection } from '../../../domain/index.js';
+import type { LocationRepositoryAdapter } from '../../index.js';
 
 export class LocationProviderAdapter implements LocationProvider {
   constructor(

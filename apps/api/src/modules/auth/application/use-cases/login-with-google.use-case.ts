@@ -1,10 +1,13 @@
-import type { AuthUser } from '../../../users/index.js';
-import type { AuthUserProvider } from '../../../users/index.js';
-import type { GoogleOAuthProvider } from '../ports/google-oauth.provider.js';
-import type { GoogleCredentialRepository } from '../ports/google-credential.repository.js';
-import type { GoogleLoginTransaction } from '../ports/google-login-transaction.js';
-import type { SecurityEventRepository } from '../ports/security-event.repository.js';
-import type { SecurityContext } from '../security-context.js';
+import type { AuthUser, AuthUserProvider } from '../../../users/index.js';
+
+import type {
+  GoogleOAuthProvider,
+  GoogleCredentialRepository,
+  GoogleLoginTransaction,
+  SecurityEventRepository,
+  SecurityContext
+} from '../index.js';
+
 import { AppError } from '../../../../common/index.js';
 
 export class LoginWithGoogleUseCase {

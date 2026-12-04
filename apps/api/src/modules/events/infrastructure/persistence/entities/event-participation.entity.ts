@@ -8,8 +8,8 @@ import {
   ManyToOne,
   JoinColumn
 } from 'typeorm';
-import type { ParticipationMode } from '../../../domain/types/participation-mode.js';
-import type { ParticipationStatus } from '../../../domain/types/participation-status.js';
+import type { ParticipationMode } from '../../../domain/index.js';
+import type { ParticipationStatus } from '../../../domain/index.js';
 
 @Entity({ name: 'event_participations' })
 @Index('idx_participations_unique_pair', ['eventId', 'userId'], { unique: true })

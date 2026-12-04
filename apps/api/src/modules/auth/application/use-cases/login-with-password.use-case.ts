@@ -1,10 +1,13 @@
 import type { AuthUser, AuthUserProvider } from '../../../users/index.js';
-import type { PasswordHasher } from '../ports/password-hasher.js';
-import type { PasswordCredentialRepository } from '../ports/password-credential.repository.js';
-import type { SecurityEventRepository } from '../ports/security-event.repository.js';
+import type {
+  PasswordHasher,
+  PasswordCredentialRepository,
+  SecurityEventRepository,
+  SecurityContext
+} from '../index.js';
+
 import { AppError } from '../../../../common/index.js';
 import { validatePasswordLength } from '../validation/password.validation.js';
-import type { SecurityContext } from '../security-context.js';
 
 export interface LoginWithPasswordInput {
   email: string;

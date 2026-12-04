@@ -6,7 +6,7 @@ import type {
   ProfileSettingsPatch,
   ProfileSettingsStore
 } from '../../../application/services/profile-settings.service.js';
-import { UserEntity } from '../entities/user.entity.js';
+import { UserEntity } from '../../index.js';
 
 export class TypeOrmProfileSettingsStore implements ProfileSettingsStore {
   private readonly unitOfWork: TypeOrmUnitOfWork;

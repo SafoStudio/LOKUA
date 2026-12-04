@@ -1,5 +1,4 @@
-import type { ReportObjectType } from '../types/report-object-type.js';
-import type { ReportStatus } from '../types/report-status.js';
+import type { ReportObjectType, ReportStatus } from '../index.js';
 
 export interface ModerationReport {
   id: string;

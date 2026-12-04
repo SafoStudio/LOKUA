@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Event } from '../../../src/modules/events/domain/models/event.js';
+import type { Event } from '../../../src/modules/events/domain/index.js';
 import {
   canReopenParticipation,
   eventStatusForCapacity,

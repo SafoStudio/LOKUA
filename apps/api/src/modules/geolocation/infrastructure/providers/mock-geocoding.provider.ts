@@ -1,7 +1,10 @@
-import type { GeocodingProvider } from '../../application/ports/geocoding.provider.js';
-import type { GeocodingResult } from '../../application/ports/geocoding.provider.js';
-import type { ReverseGeocodingProvider } from '../../application/ports/reverse-geocoding.provider.js';
-import type { GeocodeOptions } from '../../application/ports/geocoding.provider.js';
+import type {
+  GeocodingProvider,
+  GeocodingResult,
+  ReverseGeocodingProvider,
+  GeocodeOptions
+} from '../../index.js';
+
 import type { Coordinates } from '../../../../common/index.js';
 
 export class MockGeocodingProvider implements GeocodingProvider, ReverseGeocodingProvider {

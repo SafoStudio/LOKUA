@@ -1,6 +1,5 @@
 import { AppError } from '../../../common/index.js';
-import type { Category } from './ports/category.provider.js';
-import type { Interest } from './ports/interest.provider.js';
+import type { Category, Interest } from './index.js';
 
 export type CategoryInput = Pick<Category, 'name' | 'slug'> &
   Partial<Pick<Category, 'icon' | 'orderNum' | 'isActive'>>;

@@ -9,7 +9,7 @@ import {
   JoinColumn,
   Check
 } from 'typeorm';
-import type { OccurrenceStatus } from '../../../domain/types/occurrence-status.js';
+import type { OccurrenceStatus } from '../../../domain/index.js';
 
 @Entity({ name: 'event_occurrences' })
 @Check('chk_event_occurrences_dates', '"ends_at" > "starts_at"')

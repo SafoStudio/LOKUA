@@ -8,7 +8,7 @@ import type {
   ReportStatus
 } from '../../../domain/index.js';
 import type { ModerationStorePort } from '../../../application/index.js';
-import { ReportEntity } from '../entities/report.entity.js';
+import { ReportEntity } from '../../index.js';
 import { readModerationTarget, setModerationVisibility } from './moderation-targets.js';
 
 interface AccountState {

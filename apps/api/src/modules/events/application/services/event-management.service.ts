@@ -1,5 +1,6 @@
 import { EVENT_LIMITS } from '../../domain/event-limits.js';
-import { eventStatusForCapacity } from '../../domain/rules/event-participation.rules.js';
+import { publishedEventStatusAfterUpdate } from '../../domain/rules/event-update.rules.js';
+import { mergeEventPatch } from '../merge-event-patch.js';
 import { findCurrentAccountForUpdate } from '../../../users/index.js';
 import { AppError } from '../../../../common/index.js';
 import type { TransactionContext, UnitOfWork } from '../../../../common/index.js';
@@ -7,8 +8,8 @@ import type { CategoryProvider } from '../../../dictionaries/index.js';
 import type { LocationProvider } from '../../../geolocation/index.js';
 import type { ImageOwnership } from '../../../storage/index.js';
 import type { AccessService, AuthUser, AuthUserProvider } from '../../../users/index.js';
-import type { Event } from '../../domain/models/event.js';
-import { validateCreateEvent } from '../../domain/rules/create-event.rules.js';
+import type { Event } from '../../domain/index.js';
+import { validateCreateEvent } from '../../domain/index.js';
 import {
   isCompletedEvent,
   isEditableEvent,
@@ -18,7 +19,7 @@ import {
   validatePublicationDates
 } from '../../domain/rules/event-lifecycle.rules.js';
 import type { EventManagementRepository } from '../ports/event-management.repository.js';
-import type { CreateEventData } from '../types/create-event-data.js';
+import type { CreateEventData } from '../index.js';
 import type { NotificationPublisher } from '../../../notifications/index.js';
 import { publishEventNotification } from '../publish-event-notification.js';
 import type { TextModeration } from '../../../moderation/index.js';
@@ -65,10 +66,9 @@ export class EventManagementService {
         throw new AppError('Event cannot be edited in its current status', 409);
       }
 
-      const next = { ...event, ...patch };
+      const next = mergeEventPatch(event, patch);
       this.assertNewImages(user.id, patch, event);
       const published = event.status !== 'DRAFT';
-      if (patch.isFree && patch.priceText === undefined) next.priceText = null;
       if (checked !== undefined) {
         this.assertChecked(
           checked,
@@ -86,31 +86,11 @@ export class EventManagementService {
       }
 
       if (published) {
-        const startsChanged = next.firstStartsAt?.getTime() !== event.firstStartsAt?.getTime();
-        if (startsChanged) {
-          if (event.firstStartsAt && event.firstStartsAt <= now) {
-            throw new AppError('A started event cannot be rescheduled', 409);
-          }
-          validatePublicationDates(next, now);
-        }
-        if (!next.firstStartsAt || !next.firstEndsAt || next.firstEndsAt <= now) {
-          throw new AppError('A published event requires a schedule ending in the future', 422);
-        }
-
-        if (isRestrictedEventEdit(event, next) && (await events.hasParticipantHistory(event))) {
-          throw new AppError(
-            'Event format or age restriction cannot change after participation',
-            409
-          );
-        }
-
-        const approved = await events.countApproved(event);
-        if (next.capacityLimit !== null && next.capacityLimit < approved) {
-          throw new AppError('Capacity cannot be below the approved participant count', 409);
-        }
-        if (next.firstStartsAt > now) {
-          next.status = eventStatusForCapacity(next.capacityLimit, approved);
-        }
+        next.status = publishedEventStatusAfterUpdate(event, next, now, {
+          approved: await events.countApproved(event),
+          hasParticipantHistory:
+            isRestrictedEventEdit(event, next) && (await events.hasParticipantHistory(event))
+        });
       }
 
       const saved = await events.save(next);
@@ -252,7 +232,7 @@ export class EventManagementService {
     user: AuthUser,
     id: string,
     execute: (
-      events: ReturnType<EventManagementRepository['inTransaction']>,
+      events: EventManagementRepository,
       event: Event,
       now: Date,
       tx: TransactionContext,
@@ -272,8 +252,10 @@ export class EventManagementService {
     if (!this.textModeration) return undefined;
     const event = await this.events.findOwned(id, user.id);
     if (!event) throw new AppError('Event not found', 404);
-    const next = { ...event, ...patch, tags: patch.tags ?? (await this.events.readTags(id)) };
-    if (patch.isFree && patch.priceText === undefined) next.priceText = null;
+    const next = {
+      ...mergeEventPatch(event, patch),
+      tags: patch.tags ?? (await this.events.readTags(id))
+    };
     const fields = eventModerationFields(next);
     await this.textModeration.assertAllowed(user.id, fields);
     return JSON.stringify(fields);

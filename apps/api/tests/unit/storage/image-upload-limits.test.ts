@@ -3,7 +3,7 @@ import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
 import { createImageMediaRouter } from '../../../src/modules/storage/presentation/http/image-media.routes.js';
 import { ImageMediaService } from '../../../src/modules/storage/application/image-media.service.js';
-import { errorHandler } from '../../../src/middlewares/error.middleware.js';
+import { errorHandler } from '../../../src/middlewares/index.js';
 import type { AuthUser } from '../../../src/modules/users/index.js';
 
 function setup(decode = vi.fn<() => Promise<Buffer>>(async () => Buffer.from('webp'))) {

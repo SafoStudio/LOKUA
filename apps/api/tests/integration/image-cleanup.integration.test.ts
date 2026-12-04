@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestDataSource, clearAllTables } from './helpers/test-db.js';
 import { ImageCleanupStore } from '../../src/modules/storage/infrastructure/image-cleanup.store.js';
-import { UserEntity } from '../../src/modules/users/infrastructure/persistence/entities/user.entity.js';
+import { UserEntity } from '../../src/modules/users/infrastructure/index.js';
 
 describe('image lifecycle with PostgreSQL and isolated object-store fixtures', () => {
   const db = createTestDataSource();

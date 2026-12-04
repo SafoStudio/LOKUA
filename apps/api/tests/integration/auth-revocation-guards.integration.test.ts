@@ -1,8 +1,14 @@
 import { beforeAll, afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestDataSource, isDatabaseReachable, clearAllTables } from './helpers/test-db.js';
 import { TypeOrmEmailChangeStore } from '../../src/modules/auth/infrastructure/persistence/adapters/email-change.store.js';
-import { PasskeyCredentialRepositoryAdapter } from '../../src/modules/auth/infrastructure/persistence/adapters/passkey-credential.repository.adapter.js';
-import { PasskeyCredentialEntity } from '../../src/modules/auth/infrastructure/persistence/entities/passkey-credential.entity.js';
+import {
+  PasskeyCredentialRepositoryAdapter,
+  PasskeyCredentialEntity,
+  JwtTokenService,
+  BcryptPasswordHasher,
+  PasswordCredentialEntity
+} from '../../src/modules/auth/infrastructure/index.js';
+
 import { TypeOrmAccountDeletionStore } from '../../src/modules/users/infrastructure/persistence/adapters/account-deletion.store.js';
 import type { TransactionContext } from '../../src/common/index.js';
 import express from 'express';
@@ -10,11 +16,6 @@ import request from 'supertest';
 import { createApp } from '../../src/app.js';
 import { createUsersModule } from '../../src/modules/users/index.js';
 import { createAuthModule } from '../../src/modules/auth/index.js';
-import {
-  JwtTokenService,
-  BcryptPasswordHasher,
-  PasswordCredentialEntity
-} from '../../src/modules/auth/infrastructure/index.js';
 
 const db = createTestDataSource();
 const available = await isDatabaseReachable(createTestDataSource());

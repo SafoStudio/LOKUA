@@ -1,6 +1,6 @@
 import type { AgeRestriction } from '../../../../common/index.js';
-import type { EventFormat } from '../../domain/types/event-format.js';
-import type { ParticipationMode } from '../../domain/types/participation-mode.js';
+import type { EventFormat } from '../../domain/index.js';
+import type { ParticipationMode } from '../../domain/index.js';
 
 export interface CreateEventData {
   title: string;

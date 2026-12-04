@@ -1,4 +1,4 @@
-import type { CreateEventData } from './types/create-event-data.js';
+import type { CreateEventData } from './index.js';
 
 export function eventModerationFields(
   data: Pick<

@@ -3,15 +3,16 @@ import { AppError } from '../../../../common/index.js';
 import type { UnitOfWork } from '../../../../common/index.js';
 import type { AuditLogger, TextModeration } from '../../../moderation/index.js';
 import type { ImageOwnership } from '../../../storage/index.js';
-import type { OnboardingStateRepository } from '../ports/onboarding-state.repository.js';
-import type { OnboardingContext } from '../types/context.js';
+import type { OnboardingStateRepository, OnboardingContext } from '../index.js';
+
 import type { OnboardingState } from '../../domain/index.js';
 import {
   OnboardingAlreadyCompletedError,
-  OnboardingStepOutOfOrderError
+  OnboardingStepOutOfOrderError,
+  advanceStep
 } from '../../domain/index.js';
 import { ensureOnboardingState } from './ensure-onboarding-state.js';
-import { advanceStep } from '../../domain/advance-step.js';
+
 import { profileSchema } from '../profile.schema.js';
 
 export class SetProfileUseCase {

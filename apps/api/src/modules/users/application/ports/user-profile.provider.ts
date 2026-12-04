@@ -1,4 +1,4 @@
-import type { UserProfile } from '../types/user-profile.js';
+import type { UserProfile } from '../index.js';
 
 export interface UserProfileProvider {
   findByUserId(userId: string): Promise<UserProfile | null>;

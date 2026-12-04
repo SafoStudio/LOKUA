@@ -1,6 +1,6 @@
 import type { Repository } from 'typeorm';
 import type { Country, CountryProvider } from '../../../application/index.js';
-import type { CountryEntity } from '../entities/country.entity.js';
+import type { CountryEntity } from '../../index.js';
 
 export class CountryRepositoryAdapter implements CountryProvider {
   constructor(private readonly repo: Repository<CountryEntity>) {}

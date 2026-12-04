@@ -1,12 +1,11 @@
 import type { TransactionContext } from '../../../../common/index.js';
 import type { Location } from '../../../geolocation/index.js';
-import type { Event } from '../../domain/models/event.js';
-import type { EventRepository } from './event.repository.js';
+import type { Event } from '../../domain/index.js';
+import type { CreateEventData } from '../index.js';
 
 export interface EventManagementRepository {
-  inTransaction(
-    tx: TransactionContext
-  ): EventManagementRepository & Pick<EventRepository, 'create'>;
+  inTransaction(tx: TransactionContext): EventManagementRepository;
+  create(organizerId: string, data: CreateEventData): Promise<Event>;
   lockOrganizer(id: string): Promise<void>;
   lockUpcoming(organizerId: string, now: Date): Promise<Event[]>;
   findOwned(id: string, organizerId: string, lock?: boolean): Promise<Event | null>;

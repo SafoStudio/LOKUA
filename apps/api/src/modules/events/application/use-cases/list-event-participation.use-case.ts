@@ -8,6 +8,7 @@ import type {
 } from '../../../users/index.js';
 import type { EventParticipationRepository } from '../ports/event-participation.repository.js';
 import { eventPerson } from '../event-person.js';
+import { canViewEventContent } from '../event-visibility.js';
 
 export interface ParticipationPageQuery {
   limit: number;
@@ -47,10 +48,7 @@ export class ListEventParticipationUseCase {
       }
     } else if (!admin) {
       const blockerIds = await this.blocks.listBlockerIds(user.id);
-      if (
-        blockerIds.includes(event.organizerId) ||
-        !this.access.canViewEvent(user, event.ageRestriction, now)
-      ) {
+      if (!canViewEventContent(event, { user, access: this.access, blockerIds, now })) {
         throw new AppError('Event not found', 404);
       }
       if (

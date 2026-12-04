@@ -1,5 +1,5 @@
-import type { Event } from '../../domain/models/event.js';
-import type { EventEntity } from './entities/event.entity.js';
+import type { Event } from '../../domain/index.js';
+import type { EventEntity } from '../index.js';
 
 export function toEvent(entity: EventEntity): Event {
   return {

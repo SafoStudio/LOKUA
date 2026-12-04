@@ -5,10 +5,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { createTestDataSource, clearAllTables } from './helpers/test-db.js';
 import { AuthEmailStore } from '../../src/modules/auth/infrastructure/auth-email.store.js';
 import { AuthEmailCipher } from '../../src/modules/auth/infrastructure/crypto/auth-email-cipher.js';
-import { UserEntity } from '../../src/modules/users/infrastructure/persistence/entities/user.entity.js';
+import { UserEntity } from '../../src/modules/users/infrastructure/index.js';
 import { createUsersModule } from '../../src/modules/users/index.js';
 import { createAuthModule } from '../../src/modules/auth/index.js';
-import { BrevoEmailService } from '../../src/modules/auth/infrastructure/providers/brevo-email.service.js';
+import { BrevoEmailService } from '../../src/modules/auth/infrastructure/index.js';
 import { createApp } from '../../src/app.js';
 import { env } from '../../src/config/env.js';
 

@@ -1,6 +1,10 @@
 import type { Request, Response } from 'express';
-import type { GetEventsUseCase } from '../../application/use-cases/get-events.use-case.js';
-import type { GetEventByIdUseCase } from '../../application/use-cases/get-event-by-id.use-case.js';
+import type {
+  GetEventsUseCase,
+  GetEventByIdUseCase,
+  GetEventsQuery
+} from '../../application/index.js';
+
 import type { CreateEventSchema } from './create-event.schema.js';
 import { toEventContext } from './event-context.js';
 import {
@@ -10,7 +14,7 @@ import {
   toMapEventView,
   toMyEventView
 } from './event.view.js';
-import type { GetEventsQuery } from '../../application/types/get-events-query.js';
+
 import type { MyEventsQuery } from '../../application/ports/my-events.repository.js';
 import type { GetMyEventsUseCase } from '../../application/use-cases/get-my-events.use-case.js';
 

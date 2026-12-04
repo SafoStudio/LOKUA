@@ -1,6 +1,6 @@
 import { EVENT_LIMITS, EVENT_TIMING } from '../event-limits.js';
 import { AppError } from '../../../../common/index.js';
-import type { Event } from '../models/event.js';
+import type { Event } from '../index.js';
 
 export function validateEventTags(tags: string[]): string[] {
   const names = tags.map((tag) => tag.trim().toLowerCase());

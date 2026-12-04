@@ -3,7 +3,7 @@ import type {
   PasswordCredentialRepository,
   PasswordCredential
 } from '../../../application/index.js';
-import type { PasswordCredentialEntity } from '../entities/password-credential.entity.js';
+import type { PasswordCredentialEntity } from '../../index.js';
 
 export class PasswordCredentialRepositoryAdapter implements PasswordCredentialRepository {
   constructor(private readonly repository: Repository<PasswordCredentialEntity>) {}

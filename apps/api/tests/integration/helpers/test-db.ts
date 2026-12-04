@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { ReleaseHiddenReviewPins1795784659676 } from '../../../src/db/migrations/1795784659676-ReleaseHiddenReviewPins.js';
 import { HardenDictionaryIdentity1795784659675 } from '../../../src/db/migrations/1795784659675-HardenDictionaryIdentity.js';
 import { AddTextModerationCache1795784659674 } from '../../../src/db/migrations/1795784659674-AddTextModerationCache.js';
 import { FenceQueuedPasswordResetRequests1795784659669 } from '../../../src/db/migrations/1795784659669-FenceQueuedPasswordResetRequests.js';
@@ -169,7 +170,8 @@ export function createTestDataSource(url: string = TEST_DATABASE_URL): DataSourc
       IndexModerationQueries1795784659672,
       NarrowOrganizerPaginationIndex1795784659673,
       AddTextModerationCache1795784659674,
-      HardenDictionaryIdentity1795784659675
+      HardenDictionaryIdentity1795784659675,
+      ReleaseHiddenReviewPins1795784659676
     ]
   });
 }

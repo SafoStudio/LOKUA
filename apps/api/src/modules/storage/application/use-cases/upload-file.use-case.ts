@@ -4,7 +4,7 @@ import {
   StorageObjectKey,
   UploadTooLargeError
 } from '../../domain/index.js';
-import type { StorageService, UploadFileResult } from '../ports/storage.service.js';
+import type { StorageService, UploadFileResult } from '../index.js';
 
 export interface UploadFileCommand {
   key: string;

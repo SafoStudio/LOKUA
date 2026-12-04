@@ -1,5 +1,5 @@
 import type { User } from '../../domain/index.js';
-import type { UserRepository } from '../ports/user.repository.js';
+import type { UserRepository } from '../index.js';
 
 export class FindUserByEmailUseCase {
   constructor(private readonly userRepository: UserRepository) {}

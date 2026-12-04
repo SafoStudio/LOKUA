@@ -3,9 +3,9 @@ import type {
   AccountStatus,
   ContentType,
   ReportObjectType,
-  ReportStatus
+  ReportStatus,
+  ModerationReport
 } from '../../domain/index.js';
-import type { ModerationReport } from '../../domain/models/moderation-report.js';
 
 export interface ModerationTarget {
   id: string;

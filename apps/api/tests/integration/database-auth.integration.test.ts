@@ -1,4 +1,4 @@
-import { ChangeUserBirthDateUseCase } from '../../src/modules/moderation/application/use-cases/change-user-birth-date.use-case.js';
+import { ChangeUserBirthDateUseCase } from '../../src/modules/moderation/application/index.js';
 import { TypeOrmUnitOfWork } from '../../src/common/index.js';
 import { createUsersModule } from '../../src/modules/users/index.js';
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
@@ -20,7 +20,8 @@ import {
   SecurityEventRepositoryAdapter,
   TypeOrmRegistrationTransaction,
   TypeOrmGoogleLoginTransaction,
-  TypeOrmPasskeySignupTransaction
+  TypeOrmPasskeySignupTransaction,
+  JwtTokenService
 } from '../../src/modules/auth/infrastructure/index.js';
 import { hashSignupVerification } from '../../src/modules/auth/application/use-cases/request-signup-email.use-case.js';
 import { createHash, randomUUID } from 'node:crypto';
@@ -29,7 +30,7 @@ import request from 'supertest';
 import { createSharedAuthRateLimit } from '../../src/modules/auth/infrastructure/persistence/adapters/auth-rate-limit.js';
 import { createAuthModule } from '../../src/modules/auth/index.js';
 import { createApp as createApiApp } from '../../src/app.js';
-import { JwtTokenService } from '../../src/modules/auth/infrastructure/index.js';
+
 import { createOnboardingModule } from '../../src/modules/onboarding/index.js';
 import { createDictionariesModule } from '../../src/modules/dictionaries/index.js';
 

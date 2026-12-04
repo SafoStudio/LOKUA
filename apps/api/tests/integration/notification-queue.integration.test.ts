@@ -3,8 +3,8 @@ import { createNotificationsModule } from '../../src/modules/notifications/index
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestDataSource, clearAllTables } from './helpers/test-db.js';
 import { NotificationStore } from '../../src/modules/notifications/infrastructure/notification.store.js';
-import { NotificationEntity } from '../../src/modules/notifications/infrastructure/persistence/entities/notification.entity.js';
-import { UserEntity } from '../../src/modules/users/infrastructure/persistence/entities/user.entity.js';
+import { NotificationEntity } from '../../src/modules/notifications/infrastructure/index.js';
+import { UserEntity } from '../../src/modules/users/infrastructure/index.js';
 
 describe('notification delivery leases with PostgreSQL', () => {
   const db = createTestDataSource();

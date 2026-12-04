@@ -1,4 +1,4 @@
-import type { UploadFileInput, UploadFileResult } from './storage.service.js';
+import type { UploadFileInput, UploadFileResult } from '../index.js';
 
 export interface SignedUrlRequestOptions {
   /**

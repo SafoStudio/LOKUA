@@ -189,7 +189,11 @@
   patch:
     tags: [Admin / Moderation]
     summary: Hide or restore event content as an administrator
-    description: Supply reportId when hiding content to resolve that report in the same transaction.
+    description: >-
+      Supply reportId when hiding content to resolve that report in the same transaction.
+      Hiding a review removes its pin. Hiding an event removes the pins of all its reviews.
+      Restoring visibility does not restore pins. These changes and the moderation audit
+      are committed atomically.
     security: *moderationSecurity
     parameters:
       - name: type

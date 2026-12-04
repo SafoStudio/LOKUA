@@ -9,9 +9,9 @@ import {
   JoinColumn,
   Check
 } from 'typeorm';
-import type { EventFormat } from '../../../domain/types/event-format.js';
-import type { EventStatus } from '../../../domain/types/event-status.js';
-import type { ParticipationMode } from '../../../domain/types/participation-mode.js';
+import type { EventFormat } from '../../../domain/index.js';
+import type { EventStatus } from '../../../domain/index.js';
+import type { ParticipationMode } from '../../../domain/index.js';
 import type { AgeRestriction } from '../../../../../common/index.js';
 
 @Entity({ name: 'events' })

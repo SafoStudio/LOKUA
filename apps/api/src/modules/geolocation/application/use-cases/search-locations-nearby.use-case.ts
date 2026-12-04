@@ -1,9 +1,12 @@
-import type { LocationRepository, NearbyLocationResult } from '../ports/location.repository.js';
+import type { LocationRepository, NearbyLocationResult } from '../index.js';
 import type { Coordinates } from '../../../../common/index.js';
-import type { PublicLocationView } from '../../domain/models/location.js';
-import { isValidCoordinates } from '../../domain/utils/coordinates.js';
-import { InvalidCoordinatesError, LocationValidationError } from '../../domain/errors.js';
-import { toLocationProjection } from '../../domain/models/location.js';
+import type { PublicLocationView } from '../../index.js';
+import {
+  isValidCoordinates,
+  InvalidCoordinatesError,
+  LocationValidationError,
+  toLocationProjection
+} from '../../domain/index.js';
 
 export interface SearchNearbyInput {
   coordinates: Coordinates;

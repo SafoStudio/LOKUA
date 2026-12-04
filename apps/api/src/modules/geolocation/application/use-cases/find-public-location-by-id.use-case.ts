@@ -1,7 +1,6 @@
-import type { LocationRepository } from '../ports/location.repository.js';
-import type { PublicLocationView } from '../../domain/models/location.js';
-import { toLocationProjection } from '../../domain/models/location.js';
-import { LocationNotFoundError } from '../../domain/errors.js';
+import type { LocationRepository } from '../index.js';
+import type { PublicLocationView } from '../../index.js';
+import { toLocationProjection, LocationNotFoundError } from '../../domain/index.js';
 
 export interface FindPublicLocationByIdInput {
   id: string;

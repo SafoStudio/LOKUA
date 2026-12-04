@@ -94,5 +94,12 @@ export async function setModerationVisibility(
       [id, hidden]
     );
   }
+  if (hidden && type !== 'COMMENT') {
+    await manager.query(
+      `UPDATE event_reviews SET is_pinned = false, updated_at = now()
+       WHERE ${type === 'EVENT' ? 'event_id' : 'id'} = $1 AND is_pinned`,
+      [id]
+    );
+  }
   return target.is_hidden_by_admin;
 }

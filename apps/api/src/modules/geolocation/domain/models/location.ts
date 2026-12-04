@@ -1,5 +1,5 @@
 import type { Coordinates } from '../../../../common/index.js';
-import type { PrecisionLevel } from '../types/precision-level.js';
+import type { PrecisionLevel } from '../index.js';
 
 export interface Location {
   id: string;

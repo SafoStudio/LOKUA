@@ -1,5 +1,5 @@
 import type { ValueTransformer } from 'typeorm';
-import type { GeoJSONPolygon } from '../types/geojson.js';
+import type { GeoJSONPolygon } from '../index.js';
 
 function isGeoJSONPolygon(value: unknown): value is GeoJSONPolygon {
   if (typeof value !== 'object' || value === null) return false;

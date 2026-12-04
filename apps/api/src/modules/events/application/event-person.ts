@@ -7,3 +7,8 @@ export function eventPerson(id: string, profile: UserProfile | null) {
   }
   return { id, name: profile.name, avatarUrl: profile.avatarUrl };
 }
+
+export function discussionAuthor(id: string, profile: UserProfile | null) {
+  const person = eventPerson(id, profile);
+  return person.id === null ? null : person;
+}

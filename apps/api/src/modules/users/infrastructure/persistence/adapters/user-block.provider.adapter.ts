@@ -1,5 +1,5 @@
 import type { Repository } from 'typeorm';
-import type { UserBlockProvider } from '../../../application/ports/user-block.provider.js';
+import type { UserBlockProvider } from '../../../index.js';
 import { AppError, toEntityManager } from '../../../../../common/index.js';
 import type { TransactionContext } from '../../../../../common/index.js';
 import { UserBlockEntity } from '../entities/user-block.entity.js';

@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { AppError } from '../../../../common/index.js';
 import type { AuthUser } from '../../../users/index.js';
-import type { PasskeyChallengeRepository } from '../ports/passkey-challenge.repository.js';
+import type { PasskeyChallengeRepository } from '../index.js';
 
 export class AccountEmailCodeUseCase {
   constructor(

@@ -1,11 +1,11 @@
 import type { Repository } from 'typeorm';
 import type { MyEventsRepository } from '../../../application/ports/my-events.repository.js';
 import { AppError } from '../../../../../common/index.js';
-import type { ParticipationStatus } from '../../../domain/types/participation-status.js';
+import type { ParticipationStatus } from '../../../domain/index.js';
 import { decodeMyEventsCursor, encodeMyEventsCursor } from '../event-cursor.js';
 import { toEvent } from '../event.mapper.js';
-import { EventParticipationEntity } from '../entities/event-participation.entity.js';
-import type { EventEntity } from '../entities/event.entity.js';
+import { EventParticipationEntity } from '../../index.js';
+import type { EventEntity } from '../../index.js';
 
 interface MyEventRow {
   my_sort_at: string;

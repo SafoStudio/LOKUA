@@ -10,7 +10,7 @@ import type {
   UserBlockProvider,
   UserProfileProvider
 } from '../../../users/index.js';
-import type { Event } from '../../domain/models/event.js';
+import type { Event } from '../../domain/index.js';
 import type { DiscussionComment } from '../../domain/models/discussion-comment.js';
 import type {
   DiscussionCommentRepository,
@@ -19,6 +19,8 @@ import type {
 import type { EventParticipationRepository } from '../ports/event-participation.repository.js';
 import type { NotificationPublisher } from '../../../notifications/index.js';
 import { publishEventNotification } from '../publish-event-notification.js';
+import { canViewEventContent } from '../event-visibility.js';
+import { discussionAuthor } from '../event-person.js';
 import type { TextModeration } from '../../../moderation/index.js';
 
 export class EventDiscussionService {
@@ -72,7 +74,7 @@ export class EventDiscussionService {
     const authors = new Map(
       page.map(({ authorId }) => [
         authorId,
-        this.toAuthor(authorId, profiles.get(authorId) ?? null)
+        discussionAuthor(authorId, profiles.get(authorId) ?? null)
       ])
     );
     return {
@@ -218,15 +220,12 @@ export class EventDiscussionService {
     ) {
       throw new AppError('Discussion not found', 404);
     }
-    const admin = user !== null && this.access.canAccessAdmin(user, 'ADMIN');
-    if (event.isHiddenByAdmin && !admin) throw new AppError('Discussion not found', 404);
-    if (!admin && user?.id !== event.organizerId) {
-      if (
-        !this.access.canViewEvent(user, event.ageRestriction, now) ||
-        (user && (await this.blocks.listBlockerIds(user.id, tx)).includes(event.organizerId))
-      ) {
-        throw new AppError('Discussion not found', 404);
-      }
+    const blockerIds =
+      user && user.id !== event.organizerId && !this.access.canAccessAdmin(user, 'ADMIN')
+        ? await this.blocks.listBlockerIds(user.id, tx)
+        : [];
+    if (!canViewEventContent(event, { user, access: this.access, blockerIds, now })) {
+      throw new AppError('Discussion not found', 404);
     }
     return user ? this.blocks.listBlockedIds(user.id, tx) : [];
   }
@@ -239,11 +238,6 @@ export class EventDiscussionService {
 
   private async author(id: string) {
     const profile = await this.profiles.findByUserId(id);
-    return this.toAuthor(id, profile);
-  }
-
-  private toAuthor(id: string, profile: Awaited<ReturnType<UserProfileProvider['findByUserId']>>) {
-    if (profile?.status === 'PENDING_DELETION' || profile?.status === 'DELETED') return null;
-    return { id, name: profile?.name ?? null, avatarUrl: profile?.avatarUrl ?? null };
+    return discussionAuthor(id, profile);
   }
 }

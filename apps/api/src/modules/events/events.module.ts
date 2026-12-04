@@ -29,11 +29,11 @@ import type {
   UserBlockProvider,
   UserProfileProvider
 } from '../users/index.js';
-import { DiscussionCommentEntity } from './infrastructure/persistence/entities/discussion-comment.entity.js';
-import { EventEntity } from './infrastructure/persistence/entities/event.entity.js';
-import { EventReviewEntity } from './infrastructure/persistence/entities/event-review.entity.js';
-import { GetEventsUseCase } from './application/use-cases/get-events.use-case.js';
-import { GetEventByIdUseCase } from './application/use-cases/get-event-by-id.use-case.js';
+import { DiscussionCommentEntity } from './infrastructure/index.js';
+import { EventEntity } from './infrastructure/index.js';
+import { EventReviewEntity } from './infrastructure/index.js';
+import { GetEventsUseCase } from './application/index.js';
+import { GetEventByIdUseCase } from './application/index.js';
 import { createEventsController } from './presentation/http/events.controller.js';
 import { createDiscussionController } from './presentation/http/discussion.controller.js';
 import { createEventReviewController } from './presentation/http/event-review.controller.js';
@@ -81,20 +81,20 @@ export function createEventsModule({
   const feedRepository = new EventFeedRepositoryAdapter(eventRows);
 
   const unitOfWork = new TypeOrmUnitOfWork(dataSource);
-  const reviews = new EventReviewService(
-    participationRepository,
-    feedRepository,
-    eventRepository,
-    new EventReviewRepositoryAdapter(dataSource.getRepository(EventReviewEntity)),
+  const reviews = new EventReviewService({
+    events: participationRepository,
+    history: feedRepository,
+    management: eventRepository,
+    reviews: new EventReviewRepositoryAdapter(dataSource.getRepository(EventReviewEntity)),
     unitOfWork,
     access,
-    authUsers,
+    users: authUsers,
     blocks,
     profiles,
     clock,
     notifications,
     textModeration
-  );
+  });
   const discussion = new EventDiscussionService(
     participationRepository,
     new DiscussionCommentRepositoryAdapter(dataSource.getRepository(DiscussionCommentEntity)),

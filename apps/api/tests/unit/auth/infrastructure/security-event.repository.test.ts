@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { SecurityEventRepositoryAdapter } from '../../../../src/modules/auth/infrastructure/persistence/adapters/security-event.repository.adapter.js';
+import { SecurityEventRepositoryAdapter } from '../../../../src/modules/auth/infrastructure/index.js';
 
 describe('SecurityEventRepositoryAdapter', () => {
   it('propagates persistence errors when the event is required by a transaction', async () => {

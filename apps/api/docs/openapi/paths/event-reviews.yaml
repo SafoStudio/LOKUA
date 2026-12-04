@@ -133,7 +133,10 @@
   put:
     tags: [Reviews]
     summary: Pin or unpin a review as the event organizer
-    description: The organizer can have up to three pinned reviews across their events.
+    description: >-
+      The organizer can have up to three pinned reviews across their events.
+      Moderation removes pins when hiding a review or its event; restoring visibility
+      does not restore pins. Hidden content cannot be pinned.
     security: *reviewWriteSecurity
     requestBody:
       required: true

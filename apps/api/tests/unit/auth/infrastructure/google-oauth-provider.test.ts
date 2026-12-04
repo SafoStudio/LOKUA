@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { OAuth2Client } from 'google-auth-library';
-import { GoogleOAuthProviderAdapter } from '../../../../src/modules/auth/infrastructure/providers/google-oauth.provider.js';
+import { GoogleOAuthProviderAdapter } from '../../../../src/modules/auth/infrastructure/index.js';
 
 describe('GoogleOAuthProviderAdapter', () => {
   it('converts SDK failures to a sanitized authentication error', async () => {

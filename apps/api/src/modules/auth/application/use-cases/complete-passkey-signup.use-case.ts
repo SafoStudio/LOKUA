@@ -1,10 +1,13 @@
 import { AppError } from '../../../../common/index.js';
-import type { PasskeyChallengeRepository } from '../ports/passkey-challenge.repository.js';
-import type { PasskeyVerificationService } from '../ports/passkey-verification.service.js';
-import type { PasskeySignupTransaction } from '../ports/passkey-signup-transaction.js';
-import type { SecurityEventRepository } from '../ports/security-event.repository.js';
-import type { SecurityContext } from '../security-context.js';
-import type { IssueAuthTokensUseCase, AuthResult } from './issue-auth-tokens.use-case.js';
+import type {
+  PasskeyChallengeRepository,
+  PasskeyVerificationService,
+  PasskeySignupTransaction,
+  SecurityEventRepository,
+  SecurityContext,
+  IssueAuthTokensUseCase,
+  AuthResult
+} from '../index.js';
 
 export interface CompletePasskeySignupInput {
   challenge: string;

@@ -1,6 +1,6 @@
 import type { TransactionContext } from '../../../../common/index.js';
-import type { AuthUser } from '../../domain/models/auth-user.js';
-import type { AuthUserProvider } from '../ports/auth-user.provider.js';
+import type { AuthUser } from '../../index.js';
+import type { AuthUserProvider } from '../index.js';
 
 export async function findCurrentAccountForUpdate(
   users: Pick<AuthUserProvider, 'findById'>,

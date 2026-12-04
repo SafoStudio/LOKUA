@@ -1,8 +1,11 @@
 import { createHash } from 'node:crypto';
 import type { AuthUserProvider } from '../../../users/index.js';
-import type { EmailVerificationTokenRepository } from '../ports/email-verification-token.repository.js';
-import type { SecurityEventRepository } from '../ports/security-event.repository.js';
-import type { SecurityContext } from '../security-context.js';
+import type {
+  EmailVerificationTokenRepository,
+  SecurityEventRepository,
+  SecurityContext
+} from '../index.js';
+
 import type { TransactionContext } from '../../../../common/index.js';
 import { AppError } from '../../../../common/index.js';
 

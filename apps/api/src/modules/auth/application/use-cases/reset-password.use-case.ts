@@ -1,11 +1,14 @@
 import { createHash } from 'node:crypto';
-import type { PasswordCredentialRepository } from '../ports/password-credential.repository.js';
-import type { PasswordResetTokenRepository } from '../ports/password-reset-token.repository.js';
-import type { PasswordHasher } from '../ports/password-hasher.js';
-import type { RefreshSessionRepository } from '../ports/refresh-session.repository.js';
-import type { SecurityEventRepository } from '../ports/security-event.repository.js';
-import type { PasskeyCredentialRepository } from '../ports/passkey-credential.repository.js';
-import type { SecurityContext } from '../security-context.js';
+import type {
+  PasswordCredentialRepository,
+  PasswordResetTokenRepository,
+  PasswordHasher,
+  RefreshSessionRepository,
+  SecurityEventRepository,
+  PasskeyCredentialRepository,
+  SecurityContext
+} from '../index.js';
+
 import { AppError } from '../../../../common/index.js';
 import { validatePasswordLength } from '../validation/password.validation.js';
 

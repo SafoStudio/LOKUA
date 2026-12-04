@@ -1,4 +1,4 @@
-export type { EventRepository } from './ports/event.repository.js';
+export type { OrganizerHistoryReader } from './ports/event.repository.js';
 export type { CreateEventData } from './types/create-event-data.js';
 export type { EventContext } from './types/event-context.js';
 export type { GetEventsQuery } from './types/get-events-query.js';

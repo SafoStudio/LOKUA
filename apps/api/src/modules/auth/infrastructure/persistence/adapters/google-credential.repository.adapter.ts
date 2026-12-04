@@ -1,6 +1,6 @@
 import type { Repository } from 'typeorm';
 import type { GoogleCredentialRepository, GoogleCredential } from '../../../application/index.js';
-import type { GoogleCredentialEntity } from '../entities/google-credential.entity.js';
+import type { GoogleCredentialEntity } from '../../index.js';
 
 export class GoogleCredentialRepositoryAdapter implements GoogleCredentialRepository {
   constructor(private readonly repository: Repository<GoogleCredentialEntity>) {}

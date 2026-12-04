@@ -1,5 +1,4 @@
-import type { UserRole } from '../types/user-role.js';
-import type { UserStatus } from '../types/user-status.js';
+import type { UserRole, UserStatus } from '../index.js';
 
 export interface User {
   id: string;

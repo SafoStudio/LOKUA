@@ -1,6 +1,6 @@
 import type { TransactionContext } from '../../../../common/index.js';
-import type { Event } from '../../domain/models/event.js';
-import type { ParticipationStatus } from '../../domain/types/participation-status.js';
+import type { Event } from '../../domain/index.js';
+import type { ParticipationStatus } from '../../domain/index.js';
 import type { EventParticipation } from '../../domain/models/event-participation.js';
 import type { EventManagementRepository } from './event-management.repository.js';
 

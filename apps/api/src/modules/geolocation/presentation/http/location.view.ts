@@ -1,4 +1,4 @@
-import type { Location } from '../../domain/models/location.js';
+import type { Location } from '../../index.js';
 
 export interface LocationView {
   id: string;

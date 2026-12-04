@@ -1,9 +1,12 @@
 import type { AuthUser } from '../../../users/index.js';
-import type { PasskeyChallengeRepository } from '../ports/passkey-challenge.repository.js';
-import type { PasswordHasher } from '../ports/password-hasher.js';
-import type { RegistrationTransaction } from '../ports/registration-transaction.js';
-import type { SecurityEventRepository } from '../ports/security-event.repository.js';
-import type { SecurityContext } from '../security-context.js';
+import type {
+  PasskeyChallengeRepository,
+  PasswordHasher,
+  RegistrationTransaction,
+  SecurityEventRepository,
+  SecurityContext
+} from '../index.js';
+
 import { AppError } from '../../../../common/index.js';
 import { validatePasswordLength } from '../validation/password.validation.js';
 import { hashSignupVerification } from './request-signup-email.use-case.js';

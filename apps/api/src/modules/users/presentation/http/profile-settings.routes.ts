@@ -4,7 +4,7 @@ import { AppError } from '../../../../common/index.js';
 import { optionalProfileFields } from '../../../../common/validation/profile-fields.schema.js';
 import { validate } from '../../../../middlewares/index.js';
 import type { UserProfileProvider } from '../../application/index.js';
-import type { ProfileSettingsService } from '../../application/services/profile-settings.service.js';
+import type { ProfileSettingsService } from '../../index.js';
 import { createPrivateUsersRouter, requireCurrentUserId } from './private-users-router.js';
 
 const settingsBody = z

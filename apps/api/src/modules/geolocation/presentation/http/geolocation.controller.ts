@@ -1,13 +1,16 @@
 import type { Request, Response } from 'express';
 import { AppError } from '../../../../common/index.js';
-import type { CreateLocationUseCase } from '../../application/use-cases/create-location.use-case.js';
-import type { FindPublicLocationByIdUseCase } from '../../application/use-cases/find-public-location-by-id.use-case.js';
-import type { SearchLocationsNearbyUseCase } from '../../application/use-cases/search-locations-nearby.use-case.js';
-import type { SearchLocationsInBBoxUseCase } from '../../application/use-cases/search-locations-in-bbox.use-case.js';
-import type { GeocodeAddressUseCase } from '../../application/use-cases/geocode-address.use-case.js';
-import type { ReverseGeocodeUseCase } from '../../application/use-cases/reverse-geocode.use-case.js';
-import type { Location } from '../../domain/models/location.js';
-import { LocationNotFoundError } from '../../domain/errors.js';
+import type {
+  CreateLocationUseCase,
+  FindPublicLocationByIdUseCase,
+  SearchLocationsNearbyUseCase,
+  SearchLocationsInBBoxUseCase,
+  GeocodeAddressUseCase,
+  ReverseGeocodeUseCase
+} from '../../application/index.js';
+
+import type { Location } from '../../index.js';
+import { LocationNotFoundError } from '../../domain/index.js';
 import { toLocationView } from './location.view.js';
 import { toGeocodeView } from './geocode.view.js';
 import type { NearbyQuery, BBoxQuery } from './geolocation.schema.js';

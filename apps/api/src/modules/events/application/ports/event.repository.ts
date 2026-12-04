@@ -1,8 +1,7 @@
-import type { Coordinates } from '../../../../common/index.js';
-import type { Event } from '../../domain/models/event.js';
-import type { CreateEventData } from '../types/create-event-data.js';
-import type { AgeRestriction } from '../../../../common/index.js';
-import type { GetEventsQuery } from '../types/get-events-query.js';
+import type { Coordinates, AgeRestriction } from '../../../../common/index.js';
+import type { Event } from '../../domain/index.js';
+
+import type { GetEventsQuery } from '../index.js';
 
 export interface FindPublishedEventsQuery extends GetEventsQuery {
   cityId?: string;
@@ -40,9 +39,7 @@ export interface EventFeedRepository {
   findPublished(query: FindPublishedEventsQuery): Promise<FindPublishedEventsResult>;
 }
 
-export interface EventRepository {
-  create(organizerId: string, data: CreateEventData): Promise<Event>;
-
+export interface OrganizerHistoryReader {
   findOrganizerHistory(query: {
     organizerId: string;
     ageRestrictions?: AgeRestriction[];

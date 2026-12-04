@@ -1,4 +1,4 @@
-import type { OnboardingStep } from '../types/onboarding-step.js';
+import type { OnboardingStep } from '../index.js';
 
 export interface OnboardingState {
   id: string;

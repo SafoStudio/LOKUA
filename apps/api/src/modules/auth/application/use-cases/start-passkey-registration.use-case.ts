@@ -1,8 +1,10 @@
 import { AppError } from '../../../../common/index.js';
 import type { AuthUserProvider } from '../../../users/index.js';
-import type { PasskeyChallengeRepository } from '../ports/passkey-challenge.repository.js';
-import type { PasskeyCredentialRepository } from '../ports/passkey-credential.repository.js';
-import type { PasskeyVerificationService } from '../ports/passkey-verification.service.js';
+import type {
+  PasskeyChallengeRepository,
+  PasskeyCredentialRepository,
+  PasskeyVerificationService
+} from '../index.js';
 
 const CHALLENGE_TTL_MS = 5 * 60 * 1000;
 
