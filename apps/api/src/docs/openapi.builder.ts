@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import YAML from 'yaml';
-import type { OpenApiSpec } from './openapi.types.js';
+import type { OpenApiSpec } from './index.js';
 
 function parseYamlFile(filePath: string): Record<string, unknown> {
   if (!fs.existsSync(filePath)) {
