@@ -23,6 +23,12 @@ export class GeocodingNotFoundError extends AppError {
   }
 }
 
+export class GeocodingBusyError extends AppError {
+  constructor(readonly retryAfter: number) {
+    super('Geocoding is temporarily unavailable', 503);
+  }
+}
+
 export class GeocodingProviderError extends AppError {
   constructor(provider: string, detail: string) {
     super(`Geocoding provider '${provider}' error: ${detail}`, 502);

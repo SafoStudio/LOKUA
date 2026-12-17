@@ -1,4 +1,4 @@
-import type { LocationRepository } from '../index.js';
+import type { CatalogLocation } from '../../domain/index.js';
 import type { PublicLocationView } from '../../index.js';
 import { toLocationProjection, LocationNotFoundError } from '../../domain/index.js';
 
@@ -7,10 +7,14 @@ export interface FindPublicLocationByIdInput {
 }
 
 export class FindPublicLocationByIdUseCase {
-  constructor(private readonly locationRepository: Pick<LocationRepository, 'findById'>) {}
+  constructor(
+    private readonly locationRepository: {
+      findDiscoverableById(id: string): Promise<CatalogLocation | null>;
+    }
+  ) {}
 
   async execute(input: FindPublicLocationByIdInput): Promise<PublicLocationView> {
-    const location = await this.locationRepository.findById(input.id);
+    const location = await this.locationRepository.findDiscoverableById(input.id);
     if (!location) {
       throw new LocationNotFoundError(input.id);
     }

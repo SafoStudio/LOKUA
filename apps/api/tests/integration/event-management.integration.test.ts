@@ -133,7 +133,8 @@ describe('event management and feed with PostgreSQL', () => {
       dataSource,
       cities,
       countries,
-      users: users.users,
+      users: users.authUsers,
+      textModeration: { assertAllowed: async () => {} },
       requireAuth: (_req, _res, next) => next()
     }).locations;
     getEvents = new GetEventsUseCase(
@@ -264,7 +265,8 @@ describe('event management and feed with PostgreSQL', () => {
       dataSource,
       cities,
       countries,
-      users: users.users,
+      users: users.authUsers,
+      textModeration: { assertAllowed: async () => {} },
       requireAuth
     });
     const accountRecoveryLinks = new JwtAccountRecoveryLinkProvider(
@@ -501,7 +503,7 @@ describe('event management and feed with PostgreSQL', () => {
     expect(cancelled.body.data.cancellationReason).toBe('Weather');
 
     const exactCoordinates = { latitude: 50.450123, longitude: 30.523456 };
-    const location = await locations.create({
+    const location = await locations.createCatalog({
       name: 'Private venue',
       address: 'Private address',
       cityId: kyivId,
@@ -510,8 +512,7 @@ describe('event management and feed with PostgreSQL', () => {
       exactCoordinates,
       publicCoordinates: exactCoordinates,
       provider: 'manual',
-      providerPlaceId: null,
-      createdBy: null
+      providerPlaceId: null
     });
     locationIds.push(location.id);
     const existingEvent = await publishForFeed(applicant, {
@@ -602,7 +603,35 @@ describe('event management and feed with PostgreSQL', () => {
     );
   });
 
-  it('preserves the provider identifier through concurrent geocoding cache writes', async () => {
+  it('upserts concurrent independent cache writes and cleans only expired entries', async () => {
+    const repo = dataSource.getRepository(GeocodingCacheEntity);
+    const first = new GeocodingCacheRepositoryAdapter(repo);
+    const second = new GeocodingCacheRepositoryAdapter(repo);
+    const input = {
+      queryHash: randomUUID(),
+      provider: 'test-' + randomUUID(),
+      providerPlaceId: '42',
+      city: 'Kyiv',
+      countryCode: 'UA',
+      formattedAddress: 'Kyiv, Ukraine',
+      latitude: 50,
+      longitude: 30,
+      ttlSeconds: 3600
+    };
+    const expired = { ...input, queryHash: randomUUID(), ttlSeconds: -60 };
+    try {
+      await Promise.all([first.save(input), second.save(input)]);
+      expect(await repo.countBy({ queryHash: input.queryHash })).toBe(1);
+      await first.save(expired);
+      await second.deleteExpired();
+      expect(await first.findByQueryHash(expired.queryHash)).toBeNull();
+      expect(await first.findByQueryHash(input.queryHash)).toMatchObject({ providerPlaceId: '42' });
+    } finally {
+      await repo.delete({ provider: input.provider });
+    }
+  });
+
+  it('preserves the provider identifier through deduplicated geocoding requests', async () => {
     const repository = dataSource.getRepository(GeocodingCacheEntity);
     const providerName = `test-${randomUUID()}`;
     const result = {
@@ -663,7 +692,7 @@ describe('event management and feed with PostgreSQL', () => {
     const api = createEventsTestApi([owner, outsider]);
     const exactCoordinates = { latitude: 50.4548, longitude: 30.5248 };
     const publicCoordinates = { latitude: 50.45, longitude: 30.52 };
-    const catalog = await locations.create({
+    const catalog = await locations.createCatalog({
       name: 'Catalog venue',
       address: 'Catalog address',
       cityId: kyivId,
@@ -672,8 +701,7 @@ describe('event management and feed with PostgreSQL', () => {
       exactCoordinates,
       publicCoordinates,
       provider: 'manual',
-      providerPlaceId: null,
-      createdBy: null
+      providerPlaceId: null
     });
     locationIds.push(catalog.id);
     const created = await api
@@ -689,7 +717,11 @@ describe('event management and feed with PostgreSQL', () => {
       .expect(201);
     const privateId = created.body.data.id as string;
     locationIds.push(privateId);
-    expect(created.body.data.publicCoordinates).toEqual(publicCoordinates);
+    const city = await createDictionariesModule({ dataSource }).cities.findById(kyivId);
+    expect(created.body.data.publicCoordinates).toEqual({
+      latitude: city!.latitude,
+      longitude: city!.longitude
+    });
     await api.get(`/geo/locations/${privateId}`).expect(404);
     await api
       .get(`/geo/locations/${privateId}?precision=EXACT`)
@@ -753,6 +785,96 @@ describe('event management and feed with PostgreSQL', () => {
       .expect(404);
   });
 
+  it('keeps catalog venues discoverable until publication and protects cancelled events', async () => {
+    const owner = await createUser();
+    const api = createEventsTestApi([owner]);
+    const venue = await locations.createCatalog({
+      name: 'Catalog venue',
+      address: 'Venue street',
+      cityId: kyivId,
+      districtId: null,
+      countryCode: 'UA',
+      exactCoordinates: { latitude: 50.452, longitude: 30.522 },
+      publicCoordinates: { latitude: 50.45, longitude: 30.52 },
+      provider: 'manual',
+      providerPlaceId: null
+    });
+    locationIds.push(venue.id);
+    const path = `/geo/locations/${venue.id}`;
+    const draft = await manageEvent.create(
+      owner,
+      eventData({
+        format: 'OFFLINE',
+        primaryLocationId: venue.id,
+        onlineUrl: null,
+        hideExactAddress: true
+      })
+    );
+    const response = await api.get(path).expect(200);
+    expect(response.body.data).toEqual({
+      id: venue.id,
+      name: venue.name,
+      cityId: kyivId,
+      districtId: null,
+      countryCode: 'UA',
+      coordinates: venue.publicCoordinates,
+      isExact: false
+    });
+    await manageEvent.publish(owner, draft.id);
+    await api.get(path).expect(404);
+    await manageEvent.cancel(owner, draft.id, 'Cancelled');
+    await api.get(path).expect(404);
+  });
+
+  it('enforces real account status and per-user write limits for private locations', async () => {
+    const [owner, outsider] = await Promise.all([createUser(), createUser()]);
+    const users = createUsersModule({ dataSource });
+    const { cities, countries } = createDictionariesModule({ dataSource });
+    const tokens = new JwtTokenService();
+    const { requireAuth } = createAuthMiddleware({
+      tokenService: tokens,
+      users: users.authUsers,
+      access: users.access
+    });
+    const app = express();
+    app.use(express.json());
+    app.use(
+      createGeolocationModule({
+        dataSource,
+        cities,
+        countries,
+        users: users.authUsers,
+        requireAuth,
+        textModeration: { assertAllowed: async () => {} }
+      }).router
+    );
+    app.use(errorHandler);
+    const api = request(app);
+    const token = 'Bearer ' + (await tokens.signAccessToken({ userId: owner.id }));
+    const otherToken = 'Bearer ' + (await tokens.signAccessToken({ userId: outsider.id }));
+    const created = await api
+      .post('/locations')
+      .set('Authorization', token)
+      .send({
+        name: 'Private',
+        address: 'Private street',
+        cityId: kyivId,
+        exactCoordinates: { latitude: 50.468, longitude: 30.521 }
+      })
+      .expect(201);
+    locationIds.push(created.body.data.id);
+    const path = `/locations/${created.body.data.id}?precision=EXACT`;
+    await api.get(path).expect(401);
+    await api.get(path).set('Authorization', token).expect(200);
+    await api.get(path).set('Authorization', otherToken).expect(404);
+    const invalid = (auth: string) => api.post('/locations').set('Authorization', auth).send({});
+    for (let i = 0; i < 9; i++) await invalid(token).expect(400);
+    await invalid(token).expect(429).expect('Retry-After', /^\d+$/);
+    await invalid(otherToken).expect(400);
+    await dataSource.getRepository(UserEntity).update(owner.id, { status: 'BLOCKED_PERMANENT' });
+    await api.get(path).set('Authorization', token).expect(403);
+  });
+
   it('uses rectangular map bounds without curved geography edges', async () => {
     const api = createEventsTestApi([]);
     const points = [
@@ -762,7 +884,7 @@ describe('event management and feed with PostgreSQL', () => {
     ];
     const venues = [];
     for (const point of points) {
-      const venue = await locations.create({
+      const venue = await locations.createCatalog({
         name: 'Bounding box regression',
         address: 'Catalog address',
         cityId: kyivId,
@@ -771,8 +893,7 @@ describe('event management and feed with PostgreSQL', () => {
         exactCoordinates: point,
         publicCoordinates: point,
         provider: 'manual',
-        providerPlaceId: null,
-        createdBy: null
+        providerPlaceId: null
       });
       locationIds.push(venue.id);
       venues.push(venue);
@@ -790,7 +911,7 @@ describe('event management and feed with PostgreSQL', () => {
   it('treats location search wildcards as literal characters', async () => {
     const repository = new LocationRepositoryAdapter(dataSource.getRepository(LocationEntity));
     for (const character of ['%', '_', '\\']) {
-      const venue = await locations.create({
+      const venue = await locations.createCatalog({
         name: `Literal ${character} venue`,
         address: 'Catalog address',
         cityId: kyivId,
@@ -799,17 +920,19 @@ describe('event management and feed with PostgreSQL', () => {
         exactCoordinates: { latitude: 50.45, longitude: 30.52 },
         publicCoordinates: { latitude: 50.45, longitude: 30.52 },
         provider: 'manual',
-        providerPlaceId: null,
-        createdBy: null
+        providerPlaceId: null
       });
       locationIds.push(venue.id);
       const results = await repository.search(character, kyivId, 200);
       expect(results.map(({ id }) => id)).toContain(venue.id);
-      expect(
-        results.every(
-          ({ name, address }) => name.includes(character) || address.includes(character)
-        )
-      ).toBe(true);
+      for (const result of results) {
+        expect(result).not.toHaveProperty('address');
+        expect(result).not.toHaveProperty('exactCoordinates');
+        const original = await locations.findById(result.id);
+        expect(original?.name.includes(character) || original?.address.includes(character)).toBe(
+          true
+        );
+      }
     }
   });
 
@@ -1291,7 +1414,7 @@ describe('event management and feed with PostgreSQL', () => {
     const owner = await createUser();
     const tag = randomUUID().replaceAll('-', '').slice(0, 30);
     const exactCoordinates = { latitude: 50.450123, longitude: 30.523456 };
-    const location = await locations.create({
+    const location = await locations.createCatalog({
       name: 'Private venue',
       address: 'Private venue address',
       cityId: kyivId,
@@ -1300,8 +1423,7 @@ describe('event management and feed with PostgreSQL', () => {
       exactCoordinates,
       publicCoordinates: obfuscateCoordinates(exactCoordinates),
       provider: 'manual',
-      providerPlaceId: null,
-      createdBy: null
+      providerPlaceId: null
     });
     locationIds.push(location.id);
 
@@ -1353,7 +1475,7 @@ describe('event management and feed with PostgreSQL', () => {
          ST_MakeEnvelope(30.519, 50.449, 30.525, 50.455, 4326)::geography)`,
       [districtId, kyivId, districtName, origin.longitude, origin.latitude]
     );
-    const location = await locations.create({
+    const location = await locations.createCatalog({
       name: 'Hidden map venue',
       address: 'Private venue address',
       cityId: kyivId,
@@ -1362,8 +1484,7 @@ describe('event management and feed with PostgreSQL', () => {
       exactCoordinates,
       publicCoordinates: exactCoordinates,
       provider: 'manual',
-      providerPlaceId: null,
-      createdBy: null
+      providerPlaceId: null
     });
     locationIds.push(location.id);
     const offline = {
@@ -3051,7 +3172,29 @@ describe('event management and feed with PostgreSQL', () => {
     const [owner, attendee] = await Promise.all([createUser(), createUser()]);
     const upcoming = await publishForFeed(owner, {});
     const completed = await publishForFeed(attendee, {});
-    const organizerHistory = await publishForFeed(owner, {});
+    const geoApi = createEventsTestApi([owner]);
+    const createPrivate = async () => {
+      const { body } = await geoApi
+        .post('/geo/locations')
+        .set('X-Test-User', owner.id)
+        .send({
+          name: 'Private name',
+          address: 'Private street',
+          cityId: kyivId,
+          providerPlaceId: 'secret',
+          exactCoordinates: { latitude: 50.489, longitude: 30.559 }
+        })
+        .expect(201);
+      locationIds.push(body.data.id);
+      return body.data.id as string;
+    };
+    const used = await createPrivate();
+    const unused = await createPrivate();
+    const organizerHistory = await publishForFeed(owner, {
+      format: 'OFFLINE',
+      primaryLocationId: used,
+      onlineUrl: null
+    });
     await dataSource
       .getRepository(EventEntity)
       .update(organizerHistory.id, { status: 'COMPLETED' });
@@ -3204,6 +3347,17 @@ describe('event management and feed with PostgreSQL', () => {
     await accountApi.post('/account/restore').send({ token: secondToken }).expect(400);
     expect(await accounts.finalizeNext()).toBe(true);
     expect(await accounts.finalizeNext()).toBe(false);
+    expect(await locations.findById(unused)).toBeNull();
+    const anonymized = await locations.findById(used);
+    expect(anonymized).toMatchObject({ address: '', createdBy: null, providerPlaceId: null });
+    expect(anonymized?.exactCoordinates).toEqual(anonymized?.publicCoordinates);
+    const [snapshot] = await dataSource.query(
+      'SELECT name, address, ST_Equals(coordinates::geometry, public_coordinates::geometry) AS masked FROM event_location_snapshot WHERE location_id = $1',
+      [used]
+    );
+    expect(snapshot).toMatchObject({ address: '', masked: true });
+    expect(snapshot.name).not.toBe('Private name');
+    await geoApi.get('/geo/locations/' + used).expect(404);
     expect(cleanupAttempts).toBe(1);
     expect(removedImages).toEqual([]);
     const userRows = dataSource.getRepository(UserEntity);

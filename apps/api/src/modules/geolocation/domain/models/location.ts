@@ -28,11 +28,24 @@ export interface PublicLocationView {
   address?: string;
 }
 
+export type CatalogLocation = Pick<
+  Location,
+  'id' | 'name' | 'cityId' | 'districtId' | 'countryCode' | 'publicCoordinates'
+>;
+
+export function toLocationProjection(
+  location: CatalogLocation,
+  precision: 'PUBLIC'
+): PublicLocationView;
 export function toLocationProjection(
   location: Location,
   precision: PrecisionLevel
+): PublicLocationView;
+export function toLocationProjection(
+  location: CatalogLocation | Location,
+  precision: PrecisionLevel
 ): PublicLocationView {
-  if (precision === 'EXACT') {
+  if (precision === 'EXACT' && 'exactCoordinates' in location) {
     return {
       id: location.id,
       name: location.name,

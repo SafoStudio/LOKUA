@@ -11,15 +11,17 @@ import { toEntityManager } from '../../../../../common/index.js';
 import { LocationEntity } from '../entities/location.entity.js';
 import { DistrictEntity } from '../entities/district.entity.js';
 
-// Both the current event location and its stored snapshot are private references.
-const discoverableLocation = `NOT loc.is_private AND NOT EXISTS (
-  SELECT 1 FROM events event
-  WHERE event.primary_location_id = loc.id AND event.format = 'OFFLINE'
-) AND NOT EXISTS (
-  SELECT 1 FROM event_location_snapshot snapshot
-  JOIN events event ON event.id = snapshot.event_id
-  WHERE snapshot.location_id = loc.id AND event.format = 'OFFLINE'
-)`;
+import { discoverableLocation } from '../../../../../common/database/location-access.js';
+import type { CatalogLocation } from '../../../domain/index.js';
+
+const publicColumns = [
+  'loc.id',
+  'loc.name',
+  'loc.cityId',
+  'loc.districtId',
+  'loc.countryCode',
+  'loc.publicCoordinates'
+];
 
 export class LocationRepositoryAdapter implements LocationRepository {
   constructor(private readonly repository: Repository<LocationEntity>) {}
@@ -30,13 +32,14 @@ export class LocationRepositoryAdapter implements LocationRepository {
     return entity ? this.toDomain(entity) : null;
   }
 
-  async findDiscoverableById(id: string): Promise<Location | null> {
+  async findDiscoverableById(id: string): Promise<CatalogLocation | null> {
     const entity = await this.repository
       .createQueryBuilder('loc')
+      .select(publicColumns)
       .where('loc.id = :id', { id })
       .andWhere(discoverableLocation)
       .getOne();
-    return entity ? this.toDomain(entity) : null;
+    return entity ? this.toCatalog(entity) : null;
   }
 
   async findExactById(id: string, viewerId: string): Promise<Location | null> {
@@ -48,8 +51,13 @@ export class LocationRepositoryAdapter implements LocationRepository {
     return entity ? this.toDomain(entity) : null;
   }
 
-  async create(input: CreateLocationInput): Promise<Location> {
-    const entity = this.repository.create({
+  countOwned(ownerId: string, tx: TransactionContext): Promise<number> {
+    return toEntityManager(tx).getRepository(LocationEntity).countBy({ createdBy: ownerId });
+  }
+
+  async create(input: CreateLocationInput, tx?: TransactionContext): Promise<Location> {
+    const repo = tx ? toEntityManager(tx).getRepository(LocationEntity) : this.repository;
+    const entity = repo.create({
       name: input.name,
       address: input.address,
       cityId: input.cityId,
@@ -63,7 +71,7 @@ export class LocationRepositoryAdapter implements LocationRepository {
       isPrivate: input.createdBy !== null
     });
 
-    const saved = await this.repository.save(entity);
+    const saved = await repo.save(entity);
     return this.toDomain(saved);
   }
 
@@ -81,6 +89,7 @@ export class LocationRepositoryAdapter implements LocationRepository {
     const origin = 'ST_SetSRID(ST_MakePoint(:longitude, :latitude), 4326)::geography';
     const { entities, raw } = await this.repository
       .createQueryBuilder('loc')
+      .select(publicColumns)
       .addSelect(`ST_Distance(loc.public_coordinates, ${origin})`, 'distance_meters')
       .where(`ST_DWithin(loc.public_coordinates, ${origin}, :radiusMeters)`, {
         ...coordinates,
@@ -93,7 +102,7 @@ export class LocationRepositoryAdapter implements LocationRepository {
       .getRawAndEntities<{ distance_meters: number }>();
 
     return entities.map((entity, index) => ({
-      location: this.toDomain(entity),
+      location: this.toCatalog(entity),
       distanceMeters: Number(raw[index].distance_meters)
     }));
   }
@@ -104,9 +113,10 @@ export class LocationRepositoryAdapter implements LocationRepository {
     maxLat: number,
     maxLng: number,
     limit: number
-  ): Promise<Location[]> {
+  ): Promise<CatalogLocation[]> {
     const entities = await this.repository
       .createQueryBuilder('loc')
+      .select(publicColumns)
       .where(
         'ST_Intersects(loc.public_coordinates::geometry, ST_MakeEnvelope(:minLng, :minLat, :maxLng, :maxLat, 4326))',
         { minLng, minLat, maxLng, maxLat }
@@ -117,12 +127,13 @@ export class LocationRepositoryAdapter implements LocationRepository {
       .limit(limit)
       .getMany();
 
-    return entities.map((entity) => this.toDomain(entity));
+    return entities.map((entity) => this.toCatalog(entity));
   }
 
-  async search(query: string, cityId: string | null, limit: number): Promise<Location[]> {
+  async search(query: string, cityId: string | null, limit: number): Promise<CatalogLocation[]> {
     const qb = this.repository
       .createQueryBuilder('loc')
+      .select(publicColumns)
       .where('(loc.name ILIKE :q OR loc.address ILIKE :q)', {
         q: `%${query.replace(/[\\%_]/g, (character) => `\\${character}`)}%`
       })
@@ -136,7 +147,12 @@ export class LocationRepositoryAdapter implements LocationRepository {
       .take(limit)
       .getMany();
 
-    return entities.map((entity) => this.toDomain(entity));
+    return entities.map((entity) => this.toCatalog(entity));
+  }
+
+  private toCatalog(entity: LocationEntity): CatalogLocation {
+    const { id, name, cityId, districtId, countryCode, publicCoordinates } = entity;
+    return { id, name, cityId, districtId, countryCode, publicCoordinates };
   }
 
   private toDomain(entity: LocationEntity): Location {

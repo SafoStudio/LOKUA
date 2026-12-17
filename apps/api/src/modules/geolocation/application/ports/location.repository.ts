@@ -1,3 +1,4 @@
+import type { CatalogLocation } from '../../domain/index.js';
 import type { Location } from '../../index.js';
 import type { Coordinates, TransactionContext } from '../../../../common/index.js';
 
@@ -15,13 +16,14 @@ export interface CreateLocationInput {
 }
 
 export interface NearbyLocationResult {
-  location: Location;
+  location: CatalogLocation;
   distanceMeters: number;
 }
 
 export interface LocationRepository {
   findById(id: string, tx?: TransactionContext): Promise<Location | null>;
-  create(input: CreateLocationInput): Promise<Location>;
+  countOwned(ownerId: string, tx: TransactionContext): Promise<number>;
+  create(input: CreateLocationInput, tx?: TransactionContext): Promise<Location>;
   districtBelongsToCity(districtId: string, cityId: string): Promise<boolean>;
   findNearby(
     coordinates: Coordinates,
@@ -34,6 +36,6 @@ export interface LocationRepository {
     maxLat: number,
     maxLng: number,
     limit: number
-  ): Promise<Location[]>;
-  search(query: string, cityId: string | null, limit: number): Promise<Location[]>;
+  ): Promise<CatalogLocation[]>;
+  search(query: string, cityId: string | null, limit: number): Promise<CatalogLocation[]>;
 }
