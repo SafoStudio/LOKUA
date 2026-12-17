@@ -38,7 +38,7 @@ export interface CreateGeolocationModuleDependencies {
   geocodingProvider?: GeocodingProvider;
   reverseGeocodingProvider?: ReverseGeocodingProvider;
   rateLimit?: RequestRateLimitFactory;
-  textModeration?: TextModeration;
+  textModeration: TextModeration;
 }
 
 export function createGeolocationModule({

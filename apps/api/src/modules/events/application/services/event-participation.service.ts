@@ -30,12 +30,12 @@ export class EventParticipationService {
     private readonly access: AccessService,
     private readonly blocks: UserBlockProvider,
     private readonly clock: () => Date,
-    private readonly notifications?: NotificationPublisher,
-    private readonly textModeration?: TextModeration
+    private readonly notifications: NotificationPublisher | undefined,
+    private readonly textModeration: TextModeration
   ) {}
 
   async join(user: AuthUser, eventId: string, message?: string) {
-    await this.textModeration?.assertAllowed(user.id, { applicationMessage: message });
+    await this.textModeration.assertAllowed(user.id, { applicationMessage: message });
     return this.withEvent(user, eventId, async (events, event, now, tx, account) => {
       if (
         event.isHiddenByAdmin ||
@@ -173,7 +173,7 @@ export class EventParticipationService {
   }
 
   async remove(user: AuthUser, eventId: string, participationId: string, reason?: string) {
-    await this.textModeration?.assertAllowed(user.id, { removalReason: reason });
+    await this.textModeration.assertAllowed(user.id, { removalReason: reason });
     return this.withEvent(user, eventId, async (events, event, now, tx, account) => {
       this.ensureOwner(event, account);
       const participation = await this.findManagedParticipation(events, event, participationId);

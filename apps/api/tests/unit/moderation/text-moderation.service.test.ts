@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   TextModerationService,
+  selectTextModeration,
   moderationDigest
 } from '../../../src/modules/moderation/application/services/text-moderation.service.js';
 import type { TextVerdict } from '../../../src/modules/moderation/application/ports/text-moderation.js';
@@ -12,7 +13,7 @@ function setup() {
     save: vi.fn(async (key: string, result: TextVerdict) => {
       cache.set(key, result);
     }),
-    consumeBudget: vi.fn().mockResolvedValue(true)
+    reserveBudget: vi.fn().mockResolvedValue(vi.fn().mockResolvedValue(undefined))
   };
   const release = vi.fn().mockResolvedValue(undefined);
   const gate = { tryAcquire: vi.fn().mockResolvedValue(release) };
@@ -27,6 +28,68 @@ function setup() {
 }
 
 describe('Text moderation caching and admission', () => {
+  it('only disables checks when explicitly configured', async () => {
+    const fields = { text: 'draft' };
+    await expect(
+      selectTextModeration('enforce').assertAllowed('user', fields)
+    ).rejects.toMatchObject({ statusCode: 503 });
+    await expect(
+      selectTextModeration('off').assertAllowed('user', fields)
+    ).resolves.toBeUndefined();
+    const { service } = setup();
+    expect(selectTextModeration('enforce', service)).toBe(service);
+  });
+
+  it('isolates concurrent budgets and refunds failed checks', async () => {
+    const { service, store, classify } = setup();
+    const refund = vi.fn().mockResolvedValue(undefined);
+    store.reserveBudget.mockImplementation(async (actor: string) =>
+      actor === 'limited' ? null : refund
+    );
+    const results = await Promise.allSettled(
+      ['limited', 'eligible'].map((id) => service.assertAllowed(id, { text: 'same' }))
+    );
+    expect(results[0]).toMatchObject({ status: 'rejected', reason: { statusCode: 429 } });
+    expect(results[1].status).toBe('fulfilled');
+    expect(classify).toHaveBeenCalledOnce();
+    classify.mockRejectedValueOnce(new Error('offline'));
+    await expect(service.assertAllowed('eligible', { text: 'another' })).rejects.toMatchObject({
+      statusCode: 503
+    });
+    expect(refund).toHaveBeenCalledOnce();
+  });
+
+  it('pauses after three failures and permits only one recovery probe', async () => {
+    vi.useFakeTimers();
+    try {
+      const { service, classify } = setup();
+      classify.mockRejectedValue(new Error('offline'));
+      for (let i = 0; i < 4; i++)
+        await expect(service.assertAllowed('user', { text: String(i) })).rejects.toMatchObject({
+          statusCode: 503
+        });
+      expect(classify).toHaveBeenCalledTimes(3);
+      vi.advanceTimersByTime(30_001);
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      classify.mockImplementation(async () => {
+        await gate;
+        return [];
+      });
+      const probe = service.assertAllowed('one', { text: 'probe' });
+      const second = service.assertAllowed('two', { text: 'other' });
+      await expect(second).rejects.toMatchObject({ statusCode: 503 });
+      release();
+      await probe;
+      await service.assertAllowed('two', { text: 'ok' });
+      expect(classify).toHaveBeenCalledTimes(5);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('skips empty/non-text changes, caches allowed results and rechecks changed text', async () => {
     const { service, classify, gate } = setup();
     await service.assertAllowed('user', { bio: null, tags: [] });
@@ -74,12 +137,12 @@ describe('Text moderation caching and admission', () => {
     await expect(service.assertAllowed('user', { text: 'Hello' })).rejects.toMatchObject({
       statusCode: 503
     });
-    store.consumeBudget.mockResolvedValueOnce(false);
+    store.reserveBudget.mockResolvedValueOnce(null);
     await expect(service.assertAllowed('user', { text: 'Hello' })).rejects.toMatchObject({
       statusCode: 429
     });
     expect(classify).not.toHaveBeenCalled();
-    expect(release).toHaveBeenCalledOnce();
+    expect(release).not.toHaveBeenCalled();
   });
 
   it('normalizes invisible characters and stable field ordering for the cache', () => {

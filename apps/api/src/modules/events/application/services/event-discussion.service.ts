@@ -33,8 +33,8 @@ export class EventDiscussionService {
     private readonly blocks: UserBlockProvider,
     private readonly profiles: UserProfileProvider,
     private readonly clock: () => Date,
-    private readonly notifications?: NotificationPublisher,
-    private readonly textModeration?: TextModeration
+    private readonly notifications: NotificationPublisher | undefined,
+    private readonly textModeration: TextModeration
   ) {}
 
   async list(eventId: string, user: AuthUser | null, query: DiscussionQuery) {
@@ -88,7 +88,7 @@ export class EventDiscussionService {
   }
 
   async create(user: AuthUser, eventId: string, text: string, parentId?: string) {
-    await this.textModeration?.assertAllowed(user.id, { text });
+    await this.textModeration.assertAllowed(user.id, { text });
     const { comment, isOrganizer } = await this.unitOfWork.run(async (tx) => {
       const { event, now, blockedIds } = await this.openDiscussion(user, eventId, tx);
       const comments = this.comments.inTransaction(tx);
@@ -130,7 +130,7 @@ export class EventDiscussionService {
   }
 
   async edit(user: AuthUser, eventId: string, commentId: string, text: string) {
-    await this.textModeration?.assertAllowed(user.id, { text });
+    await this.textModeration.assertAllowed(user.id, { text });
     const { comment, isOrganizer } = await this.changeComment(
       user,
       eventId,

@@ -30,7 +30,7 @@ export class CreateLocationUseCase {
     private readonly cityProvider: CityProvider,
     private readonly countryProvider: CountryProvider,
     private readonly userProvider: UserProvider,
-    private readonly textModeration?: TextModeration
+    private readonly textModeration: TextModeration
   ) {}
 
   async execute(input: CreateLocationUseCaseInput): Promise<Location> {
@@ -78,7 +78,7 @@ export class CreateLocationUseCase {
     }
 
     if (input.createdBy)
-      await this.textModeration?.assertAllowed(input.createdBy, {
+      await this.textModeration.assertAllowed(input.createdBy, {
         name: input.name,
         address: input.address
       });

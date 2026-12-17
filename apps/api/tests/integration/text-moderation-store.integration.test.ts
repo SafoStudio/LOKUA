@@ -42,8 +42,11 @@ describe('Shared text moderation cache and budget', () => {
   it('enforces a shared per-account limit under concurrency and resets expired windows', async () => {
     const store = new PostgresTextModerationStore(db);
     const actor = randomUUID();
-    const results = await Promise.all(Array.from({ length: 25 }, () => store.consumeBudget(actor)));
+    const results = await Promise.all(Array.from({ length: 25 }, () => store.reserveBudget(actor)));
     expect(results.filter(Boolean)).toHaveLength(20);
-    expect(await store.consumeBudget(randomUUID())).toBe(true);
+    expect(await store.reserveBudget(randomUUID())).toBeTypeOf('function');
+    await results.find((refund) => refund !== null)?.();
+    expect(await store.reserveBudget(actor)).toBeTypeOf('function');
+    expect(await store.reserveBudget(actor)).toBeNull();
   });
 });

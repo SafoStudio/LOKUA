@@ -38,7 +38,8 @@ describe('CreateLocationUseCase', () => {
     mockLocationRepo,
     mockCityProvider,
     mockCountryProvider,
-    mockUserProvider
+    mockUserProvider,
+    { assertAllowed: vi.fn() }
   );
 
   it('should create location and generate public coordinates if not provided', async () => {

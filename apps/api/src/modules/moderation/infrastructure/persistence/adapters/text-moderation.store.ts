@@ -1,3 +1,4 @@
+import { policy } from '../../../text-policy.js';
 import { createHash } from 'node:crypto';
 import type { DataSource } from 'typeorm';
 import { z } from 'zod';
@@ -25,24 +26,32 @@ export class PostgresTextModerationStore implements TextModerationStore {
   async save(digest: string, verdict: TextVerdict): Promise<void> {
     await this.db.query(
       `INSERT INTO content_moderation_cache (digest, verdict, expires_at)
-       VALUES ($1, $2::jsonb, now() + interval '24 hours')
+       VALUES ($1, $2::jsonb, now() + $3 * interval '1 hour')
        ON CONFLICT (digest) DO UPDATE SET verdict = excluded.verdict, expires_at = excluded.expires_at`,
-      [digest, JSON.stringify(verdict)]
+      [digest, JSON.stringify(verdict), policy.cacheHours]
     );
   }
 
-  async consumeBudget(actorId: string): Promise<boolean> {
+  async reserveBudget(actorId: string) {
     const key = `content-moderation:${createHash('sha256').update(actorId).digest('hex')}`;
-    const [row] = await this.db.query<{ count: number }[]>(
+    const [row] = await this.db.query<{ window: string }[]>(
       `INSERT INTO auth_rate_limits (key, count, expires_at)
-       VALUES ($1, 1, now() + interval '10 minutes')
+       VALUES ($1, 1, now() + $2 * interval '1 minute')
        ON CONFLICT (key) DO UPDATE SET
-         count = CASE WHEN auth_rate_limits.expires_at <= now() THEN 1 ELSE LEAST(auth_rate_limits.count + 1, 21) END,
+         count = CASE WHEN auth_rate_limits.expires_at <= now() THEN 1 ELSE auth_rate_limits.count + 1 END,
          expires_at = CASE WHEN auth_rate_limits.expires_at <= now() THEN excluded.expires_at ELSE auth_rate_limits.expires_at END
-       RETURNING count`,
-      [key]
+       WHERE auth_rate_limits.expires_at <= now() OR auth_rate_limits.count < $3
+       RETURNING expires_at::text AS "window"`,
+      [key, policy.windowMinutes, policy.budget]
     );
-    return row.count <= 20;
+    if (!row) return null;
+    // A late failure must never credit a different window.
+    return async () => {
+      await this.db.query(
+        'UPDATE auth_rate_limits SET count = count - 1 WHERE key = $1 AND expires_at = $2::timestamptz AND count > 0',
+        [key, row.window]
+      );
+    };
   }
 
   async deleteExpiredBatch(): Promise<boolean> {

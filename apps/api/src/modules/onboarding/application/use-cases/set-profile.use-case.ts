@@ -22,7 +22,7 @@ export class SetProfileUseCase {
     private readonly onboardingUsers: UserOnboardingProvider,
     private readonly audit: AuditLogger,
     private readonly images: ImageOwnership,
-    private readonly textModeration?: TextModeration
+    private readonly textModeration: TextModeration
   ) {}
 
   async execute(
@@ -40,7 +40,7 @@ export class SetProfileUseCase {
     }
     const { name, mainPhotoUrl } = parsed.data;
 
-    await this.textModeration?.assertAllowed(context.user.id, { name });
+    await this.textModeration.assertAllowed(context.user.id, { name });
     return this.unitOfWork.run(async (tx) => {
       await this.onboardingUsers.lockActiveAccount(context.user.id, tx);
       const state = await ensureOnboardingState(this.stateRepository, context.user.id, tx);

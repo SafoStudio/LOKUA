@@ -2,10 +2,13 @@ import type { Request, Response, NextFunction } from 'express';
 import { ZodError } from 'zod';
 import { AppError, logger } from '../common/index.js';
 import { QueryFailedError } from 'typeorm';
+import { ModerationUnavailable } from '../modules/moderation/application/services/moderation-circuit.js';
 import { TextModerationError } from '../modules/moderation/application/text-moderation-error.js';
 
 export const errorHandler = (err: Error, _req: Request, res: Response, next: NextFunction) => {
   if (res.headersSent) return next(err);
+  if (err instanceof ModerationUnavailable)
+    res.set('Retry-After', String(err.retryAfter)).set('Cache-Control', 'no-store');
   if (err instanceof TextModerationError) {
     return res.status(422).set('Cache-Control', 'no-store').json({
       status: 'error',

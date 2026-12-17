@@ -88,6 +88,7 @@ describe('Database & Transactions Integration Tests', () => {
         profiles: users.profiles
       });
       const onboarding = createOnboardingModule({
+        textModeration: { assertAllowed: async () => {} },
         dataSource,
         onboardingUsers: users.onboarding,
         cities,
@@ -190,6 +191,7 @@ describe('Database & Transactions Integration Tests', () => {
         profiles: users.profiles
       });
       const onboarding = createOnboardingModule({
+        textModeration: { assertAllowed: async () => {} },
         dataSource,
         onboardingUsers: users.onboarding,
         cities,

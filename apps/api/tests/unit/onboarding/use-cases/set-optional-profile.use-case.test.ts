@@ -27,7 +27,8 @@ describe('SetOptionalProfileUseCase', () => {
       unitOfWork,
       stateRepository,
       onboardingUsers,
-      createMockAuditLogger()
+      createMockAuditLogger(),
+      { assertAllowed: vi.fn() }
     );
   });
 

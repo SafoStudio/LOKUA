@@ -1,9 +1,12 @@
 import type { DataSource } from 'typeorm';
 import type { RequestHandler } from 'express';
 import type { AuditLogger } from './application/index.js';
-import { TextModerationService } from './application/services/text-moderation.service.js';
+import {
+  TextModerationService,
+  selectTextModeration
+} from './application/services/text-moderation.service.js';
 import { PostgresTextModerationStore } from './infrastructure/persistence/adapters/text-moderation.store.js';
-import { PostgresAssistantGenerationGate } from '../assistant/infrastructure/persistence/postgres-assistant-generation-gate.js';
+import { PostgresGenerationGate } from '../../common/database/postgres-generation-gate.js';
 import { classifyText } from './infrastructure/ollama-text-classifier.js';
 import type {
   AccessService,
@@ -38,6 +41,7 @@ interface CreateModerationModuleDependencies {
   notifications: NotificationPublisher;
   requireAuth: RequestHandler;
   requireRole: (...roles: UserRole[]) => RequestHandler;
+  textModerationMode: 'enforce' | 'off';
   textModerationUrl?: string;
 }
 
@@ -50,17 +54,22 @@ export function createModerationModule({
   notifications,
   requireAuth,
   requireRole,
+  textModerationMode,
   textModerationUrl
 }: CreateModerationModuleDependencies) {
-  const textStore = textModerationUrl ? new PostgresTextModerationStore(dataSource) : undefined;
-  const textModeration =
+  const textStore =
+    textModerationMode === 'enforce' && textModerationUrl
+      ? new PostgresTextModerationStore(dataSource)
+      : undefined;
+  const classifier =
     textStore && textModerationUrl
       ? new TextModerationService(
           textStore,
-          new PostgresAssistantGenerationGate(dataSource),
+          new PostgresGenerationGate(dataSource, 'moderation'),
           (fields) => classifyText(textModerationUrl, fields)
         )
       : undefined;
+  const textModeration = selectTextModeration(textModerationMode, classifier);
   const audit: AuditLogger = new AuditLoggerAdapter(dataSource.getRepository(AuditLogEntity));
   const unitOfWork = new TypeOrmUnitOfWork(dataSource);
   const moderation = new ModerationUseCase(

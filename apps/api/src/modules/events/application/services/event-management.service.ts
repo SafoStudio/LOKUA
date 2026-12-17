@@ -34,9 +34,9 @@ export class EventManagementService {
     private readonly categories: CategoryProvider,
     private readonly locations: LocationProvider,
     private readonly clock: () => Date,
-    private readonly notifications?: NotificationPublisher,
-    private readonly images?: ImageOwnership,
-    private readonly textModeration?: TextModeration
+    private readonly notifications: NotificationPublisher | undefined,
+    private readonly images: ImageOwnership | undefined,
+    private readonly textModeration: TextModeration
   ) {}
 
   async getDraft(user: AuthUser, id: string): Promise<Event | null> {
@@ -47,7 +47,7 @@ export class EventManagementService {
 
   async create(user: AuthUser, data: CreateEventData): Promise<Event> {
     this.assertNewImages(user.id, data);
-    await this.textModeration?.assertAllowed(user.id, eventModerationFields(data));
+    await this.textModeration.assertAllowed(user.id, eventModerationFields(data));
     return this.unitOfWork.run(async (tx) => {
       const events = this.events.inTransaction(tx);
       const account = await this.lockActiveOrganizer(events, user, tx);
@@ -69,12 +69,10 @@ export class EventManagementService {
       const next = mergeEventPatch(event, patch);
       this.assertNewImages(user.id, patch, event);
       const published = event.status !== 'DRAFT';
-      if (checked !== undefined) {
-        this.assertChecked(
-          checked,
-          eventModerationFields({ ...next, tags: patch.tags ?? (await events.readTags(id)) })
-        );
-      }
+      this.assertChecked(
+        checked,
+        eventModerationFields({ ...next, tags: patch.tags ?? (await events.readTags(id)) })
+      );
       const { location, tags } = await this.validate(
         account,
         { ...next, mediaUrls: patch.mediaUrls },
@@ -126,12 +124,10 @@ export class EventManagementService {
     const checked = await this.checkText(user, id);
     return this.change(user, id, async (events, event, now, tx, account) => {
       if (event.status !== 'DRAFT') throw new AppError('Only drafts can be published', 409);
-      if (checked !== undefined) {
-        this.assertChecked(
-          checked,
-          eventModerationFields({ ...event, tags: await events.readTags(id) })
-        );
-      }
+      this.assertChecked(
+        checked,
+        eventModerationFields({ ...event, tags: await events.readTags(id) })
+      );
       const { location } = await this.validate(account, event, tx);
       await this.ensureLocationAvailable(events, user.id, event.primaryLocationId);
       validatePublicationDates(event, now);
@@ -147,7 +143,7 @@ export class EventManagementService {
   }
 
   async cancel(user: AuthUser, id: string, reason: string): Promise<Event> {
-    await this.textModeration?.assertAllowed(user.id, { cancellationReason: reason });
+    await this.textModeration.assertAllowed(user.id, { cancellationReason: reason });
     return this.change(user, id, async (events, event, now, tx) => {
       if (
         (event.status !== 'PUBLISHED' && event.status !== 'FULL') ||
@@ -249,7 +245,6 @@ export class EventManagementService {
   }
 
   private async checkText(user: AuthUser, id: string, patch: Partial<CreateEventData> = {}) {
-    if (!this.textModeration) return undefined;
     const event = await this.events.findOwned(id, user.id);
     if (!event) throw new AppError('Event not found', 404);
     const next = {

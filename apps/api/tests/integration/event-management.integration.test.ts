@@ -122,7 +122,9 @@ describe('event management and feed with PostgreSQL', () => {
       users.authUsers,
       users.access,
       users.blocks,
-      () => now
+      () => now,
+      undefined,
+      { assertAllowed: async () => {} }
     );
     const kyiv = await cities.findBySlug('kyiv', 'UA');
     const lviv = await cities.findBySlug('lviv', 'UA');
@@ -130,6 +132,7 @@ describe('event management and feed with PostgreSQL', () => {
     kyivId = kyiv.id;
     lvivId = lviv.id;
     locations = createGeolocationModule({
+      textModeration: { assertAllowed: async () => {} },
       dataSource,
       cities,
       countries,
@@ -152,7 +155,10 @@ describe('event management and feed with PostgreSQL', () => {
       createUsersModule({ dataSource }).authUsers,
       categories,
       locations,
-      () => now
+      () => now,
+      undefined,
+      undefined,
+      { assertAllowed: async () => {} }
     );
   });
 
@@ -261,6 +267,7 @@ describe('event management and feed with PostgreSQL', () => {
     const { categories, cities, countries, interests } = dictionaries;
     const users = createUsersModule({ dataSource });
     const geo = createGeolocationModule({
+      textModeration: { assertAllowed: async () => {} },
       dataSource,
       cities,
       countries,
@@ -278,6 +285,7 @@ describe('event management and feed with PostgreSQL', () => {
       accountRecoveryLink: accountRecoveryLinks.createLink.bind(accountRecoveryLinks)
     });
     const moderation = createModerationModule({
+      textModerationMode: 'off',
       dataSource,
       users: users.users,
       authUsers: users.authUsers,
@@ -293,6 +301,7 @@ describe('event management and feed with PostgreSQL', () => {
         }
     });
     const events = createEventsModule({
+      textModeration: moderation.textModeration,
       clock,
       dataSource,
       access: users.access,
@@ -325,7 +334,12 @@ describe('event management and feed with PostgreSQL', () => {
       createProfileSettingsRouter(
         requireAuth,
         users.profiles,
-        new ProfileSettingsService(users.profileSettings, cities, interests)
+        new ProfileSettingsService(
+          users.profileSettings,
+          cities,
+          interests,
+          moderation.textModeration
+        )
       )
     );
     if (images) {
