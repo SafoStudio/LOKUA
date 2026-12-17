@@ -62,6 +62,34 @@ describe('NominatimGeocodingProvider', () => {
     expect(fetch).toHaveBeenCalledOnce();
   });
 
+  it.each([429, 503])('propagates retry delays for HTTP %i', async (status) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(null, {
+          status,
+          headers: { 'Retry-After': '15' }
+        })
+      )
+    );
+    await expect(createProvider().geocode('Kyiv')).rejects.toMatchObject({
+      statusCode: 503,
+      retryAfter: 15
+    });
+  });
+
+  it.each([
+    () => new Response('[]', { headers: { 'Content-Type': 'text/html' } }),
+    () => new Response('[', { headers: { 'Content-Type': 'application/json' } }),
+    () => Response.json([{ ...item, display_name: 'x'.repeat(2049) }]),
+    () => Response.json([{ ...item, place_id: '1'.repeat(256) }]),
+    () => Response.json([{ ...item, extra: 'x'.repeat(65536) }]),
+    () => new Response(null, { status: 500 })
+  ])('rejects malformed or oversized responses (%#)', async (response) => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response()));
+    await expect(createProvider().geocode('Kyiv')).rejects.toMatchObject({ statusCode: 502 });
+  });
+
   it('reports upstream timeouts without exposing request details', async () => {
     vi.stubGlobal(
       'fetch',

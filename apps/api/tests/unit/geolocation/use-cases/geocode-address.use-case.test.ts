@@ -6,6 +6,27 @@ import type {
 } from '../../../../src/modules/geolocation/application/index.js';
 
 describe('GeocodeAddressUseCase', () => {
+  it('isolates cache keys by endpoint and refuses cached data when unconfigured', async () => {
+    const { NominatimGeocodingProvider } =
+      await import('../../../../src/modules/geolocation/infrastructure/index.js');
+    const cache = {
+      findByQueryHash: vi.fn().mockResolvedValue({ expiresAt: new Date(Date.now() + 60_000) }),
+      save: vi.fn(),
+      deleteExpired: vi.fn()
+    };
+    const lookup = (baseUrl?: string) =>
+      new GeocodeAddressUseCase(new NominatimGeocodingProvider({ baseUrl }), cache, {
+        cacheTtlSeconds: 60
+      }).execute({ address: 'Private address' });
+    await lookup('https://a.example.test');
+    await lookup('https://b.example.test');
+    await expect(lookup()).rejects.toMatchObject({ statusCode: 503 });
+    expect(cache.findByQueryHash).toHaveBeenCalledTimes(2);
+    const [first, second] = cache.findByQueryHash.mock.calls;
+    expect(first[0]).not.toEqual(second[0]);
+    expect(first[0]).toMatch(/^[a-f0-9]{64}$/);
+  });
+
   it('shares concurrent normalized requests until the provider and cache write finish', async () => {
     let release!: () => void;
     const gate = new Promise<void>((resolve) => {
@@ -112,7 +133,6 @@ describe('GeocodeAddressUseCase', () => {
       findByQueryHash: vi.fn().mockResolvedValue({
         id: 'cache-1',
         queryHash: 'hash-123',
-        rawQuery: 'вул. Хрещатик, 22',
         formattedAddress: 'вулиця Хрещатик, 22, Київ, Україна',
         city: 'Київ',
         district: 'Печерський',
@@ -180,5 +200,6 @@ describe('GeocodeAddressUseCase', () => {
     expect(result?.city).toBe('Київ');
     expect(mockProvider.geocode).toHaveBeenCalledOnce();
     expect(mockCacheRepo.save).toHaveBeenCalledOnce();
+    expect(vi.mocked(mockCacheRepo.save).mock.calls[0][0]).not.toHaveProperty('rawQuery');
   });
 });

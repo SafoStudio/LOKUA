@@ -65,7 +65,8 @@ export function createGeolocationModule({
 
   const defaultNominatim = new NominatimGeocodingProvider({
     baseUrl: env.NOMINATIM_BASE_URL,
-    acquireSlot: () => reserveGeocodingSlot(dataSource)
+    minIntervalMs: env.NOMINATIM_MIN_INTERVAL_MS,
+    acquireSlot: () => reserveGeocodingSlot(dataSource, env.NOMINATIM_MIN_INTERVAL_MS)
   });
   const geoProvider = geocodingProvider ?? defaultNominatim;
   const reverseGeoProvider = reverseGeocodingProvider ?? defaultNominatim;
