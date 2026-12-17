@@ -7,6 +7,12 @@ import { TextModerationError } from '../modules/moderation/application/text-mode
 
 export const errorHandler = (err: Error, _req: Request, res: Response, next: NextFunction) => {
   if (res.headersSent) return next(err);
+  if (
+    err instanceof QueryFailedError &&
+    err.driverError?.constraint === 'uq_reports_active_target'
+  ) {
+    return res.status(409).json({ status: 'error', message: 'An active report already exists' });
+  }
   if (err instanceof ModerationUnavailable)
     res.set('Retry-After', String(err.retryAfter)).set('Cache-Control', 'no-store');
   if (err instanceof TextModerationError) {

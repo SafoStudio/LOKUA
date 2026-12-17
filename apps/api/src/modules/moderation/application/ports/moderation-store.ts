@@ -15,6 +15,7 @@ export interface ModerationTarget {
   eventStatus: string | null;
   ageRestriction: AgeRestriction | null;
   eventHidden: boolean;
+  parentAuthorId: string | null;
   visible: boolean;
   content: Record<string, unknown>;
 }
@@ -40,12 +41,20 @@ export interface ModerationStorePort {
     tx: TransactionContext
   ): Promise<boolean>;
   create(
-    data: Pick<ModerationReport, 'reporterId' | 'objectType' | 'objectId' | 'reason' | 'text'>,
+    data: Pick<
+      ModerationReport,
+      'reporterId' | 'objectType' | 'objectId' | 'reason' | 'text' | 'targetDigest'
+    >,
     tx: TransactionContext
   ): Promise<ModerationReport>;
   find(id: string, tx?: TransactionContext): Promise<ModerationReport | null>;
   save(report: ModerationReport, tx: TransactionContext): Promise<ModerationReport>;
-  list(limit: number, status?: ReportStatus, cursor?: string): Promise<ModerationReport[]>;
+  list(
+    limit: number,
+    status?: ReportStatus,
+    cursor?: string,
+    tx?: TransactionContext
+  ): Promise<ModerationReport[]>;
   account(
     id: string,
     tx: TransactionContext
@@ -56,6 +65,10 @@ export interface ModerationStorePort {
     blockedUntil: Date | null,
     tx: TransactionContext
   ): Promise<void>;
-  expiredAccounts(now: Date, limit: number, tx: TransactionContext): Promise<{ id: string }[]>;
+  expiredAccounts(
+    now: Date,
+    limit: number,
+    tx: TransactionContext
+  ): Promise<{ id: string; blockedUntil: Date }[]>;
   participates(eventId: string, userId: string, tx: TransactionContext): Promise<boolean>;
 }

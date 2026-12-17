@@ -11,6 +11,7 @@ import {
 import type { ReportObjectType, ReportStatus } from '../../../domain/index.js';
 
 @Entity({ name: 'reports' })
+@Index('uq_reports_active_target', { synchronize: false })
 @Index('idx_reports_object', ['objectType', 'objectId'])
 export class ReportEntity {
   @PrimaryGeneratedColumn('uuid')
@@ -50,6 +51,18 @@ export class ReportEntity {
 
   @Column({ type: 'text', name: 'resolution_notes', nullable: true })
   resolutionNotes!: string | null;
+
+  @Column({ type: 'timestamptz', name: 'assigned_at', nullable: true })
+  assignedAt!: Date | null;
+  @Column({ type: 'timestamptz', name: 'resolved_at', nullable: true })
+  resolvedAt!: Date | null;
+  @Column({ type: 'uuid', name: 'resolved_by', nullable: true })
+  resolvedBy!: string | null;
+  @ManyToOne('UserEntity', { onDelete: 'SET NULL', nullable: true })
+  @JoinColumn({ name: 'resolved_by' })
+  resolver?: unknown;
+  @Column({ type: 'varchar', length: 64, name: 'target_digest', nullable: true })
+  targetDigest!: string | null;
 
   @CreateDateColumn({ type: 'timestamptz', name: 'created_at' })
   createdAt!: Date;

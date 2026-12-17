@@ -12,6 +12,7 @@ export class AuditLoggerAdapter implements AuditLogger {
 
     const entity = repo.create({
       actorId: entry.actorId,
+      actorType: entry.actorId === null ? 'SYSTEM' : 'USER',
       action: entry.action,
       targetType: entry.targetType,
       targetId: entry.targetId,

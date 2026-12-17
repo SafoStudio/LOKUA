@@ -1,6 +1,4 @@
 import { Router } from 'express';
-import type { RequestHandler } from 'express';
-import type { UserRole } from '../../../users/index.js';
 import { z } from 'zod';
 import { validateRequest } from '../../../../middlewares/index.js';
 import type { GetAdminStatisticsUseCase } from '../../application/use-cases/get-admin-statistics.use-case.js';
@@ -8,13 +6,8 @@ import type { GetAdminStatisticsUseCase } from '../../application/use-cases/get-
 const instant = z.iso.datetime({ offset: true }).transform((value) => new Date(value));
 const statisticsQuery = z.object({ from: instant, to: instant });
 
-export function createAdminStatisticsRouter(
-  statistics: GetAdminStatisticsUseCase,
-  requireAuth: RequestHandler,
-  requireRole: (...roles: UserRole[]) => RequestHandler
-) {
+export function createAdminStatisticsRouter(statistics: GetAdminStatisticsUseCase) {
   const router = Router();
-  router.use(requireAuth, requireRole('ADMIN'));
   router.get(
     '/statistics',
     validateRequest({ query: statisticsQuery }, async (_req, res, { query }) => {

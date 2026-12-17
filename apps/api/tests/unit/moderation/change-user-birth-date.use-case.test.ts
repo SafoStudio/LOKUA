@@ -49,6 +49,20 @@ describe('ChangeUserBirthDateUseCase', () => {
     audit = { log: vi.fn() };
   });
 
+  it('forbids an administrator changing their own date of birth', async () => {
+    const service = new ChangeUserBirthDateUseCase(unitOfWork, users, audit);
+    await expect(
+      service.execute({
+        actor: administrator,
+        targetUserId: administrator.id.toUpperCase(),
+        birthDate: new Date('1999-01-01'),
+        reason: 'Correction',
+        ip: null
+      })
+    ).rejects.toMatchObject({ statusCode: 403 });
+    expect(users.setBirthDate).not.toHaveBeenCalled();
+  });
+
   it('throws 404 when user not found', async () => {
     vi.mocked(users.findById).mockImplementation(async (id) =>
       id === administrator.id ? administrator : null

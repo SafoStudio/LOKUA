@@ -1,5 +1,5 @@
 import type { DataSource } from 'typeorm';
-import type { RequestHandler } from 'express';
+import { Router, type RequestHandler } from 'express';
 import type { AuditLogger } from './application/index.js';
 import {
   TextModerationService,
@@ -22,7 +22,10 @@ import { createAdminUsersController } from './presentation/http/admin-users.cont
 import { createAdminUsersRouter } from './presentation/http/admin-users.routes.js';
 import { TypeOrmUnitOfWork } from '../../common/index.js';
 import { startBatchWorker } from '../../common/index.js';
-import { ModerationUseCase } from './application/use-cases/moderation.use-case.js';
+import { ReportsUseCase } from './application/use-cases/reports.use-case.js';
+import { AccountModerationUseCase } from './application/use-cases/account-moderation.use-case.js';
+import { ContentVisibilityUseCase } from './application/use-cases/content-visibility.use-case.js';
+import { ReportWorkflow } from './application/services/report-workflow.service.js';
 import { ModerationStore } from './infrastructure/persistence/adapters/moderation.store.js';
 import { GetAdminStatisticsUseCase } from './application/use-cases/get-admin-statistics.use-case.js';
 import { TypeOrmAdminStatisticsReader } from './infrastructure/persistence/adapters/admin-statistics.reader.js';
@@ -72,32 +75,45 @@ export function createModerationModule({
   const textModeration = selectTextModeration(textModerationMode, classifier);
   const audit: AuditLogger = new AuditLoggerAdapter(dataSource.getRepository(AuditLogEntity));
   const unitOfWork = new TypeOrmUnitOfWork(dataSource);
-  const moderation = new ModerationUseCase(
-    new ModerationStore(dataSource),
-    unitOfWork,
-    audit,
-    access,
-    authUsers,
-    blocks,
-    notifications,
-    () => new Date()
-  );
+  const store = new ModerationStore(dataSource);
+  const clock = () => new Date();
+  const workflow = new ReportWorkflow(store, audit, clock);
+  const moderation = {
+    accounts: new AccountModerationUseCase(
+      store,
+      unitOfWork,
+      audit,
+      authUsers,
+      notifications,
+      clock
+    ),
+    reports: new ReportsUseCase(
+      store,
+      unitOfWork,
+      audit,
+      access,
+      authUsers,
+      blocks,
+      workflow,
+      clock
+    ),
+    content: new ContentVisibilityUseCase(store, unitOfWork, audit, authUsers, workflow)
+  };
 
   const changeUserBirthDate = new ChangeUserBirthDateUseCase(unitOfWork, users, audit);
 
   const adminUsersController = createAdminUsersController({ changeUserBirthDate });
 
-  const adminUsersRouter = createAdminUsersRouter({
-    controller: adminUsersController,
-    requireAuth,
-    requireRole
+  const adminUsersRouter = Router();
+  adminUsersRouter.use(requireAuth, requireRole('ADMIN'), (_req, res, next) => {
+    res.set('Cache-Control', 'private, no-store');
+    next();
   });
-  adminUsersRouter.use(createAdminModerationRouter(moderation, requireAuth, requireRole));
+  adminUsersRouter.use(createAdminUsersRouter(adminUsersController));
+  adminUsersRouter.use(createAdminModerationRouter(moderation));
   adminUsersRouter.use(
     createAdminStatisticsRouter(
-      new GetAdminStatisticsUseCase(new TypeOrmAdminStatisticsReader(dataSource)),
-      requireAuth,
-      requireRole
+      new GetAdminStatisticsUseCase(new TypeOrmAdminStatisticsReader(dataSource))
     )
   );
 
@@ -115,7 +131,11 @@ export function createModerationModule({
     adminUsersRouter,
     reportsRouter: createReportsRouter(requireAuth, moderation),
     startBlockExpiryWorker: () =>
-      startBatchWorker(() => moderation.expireBlocks(), 60_000, 'Account block expiry failed')
+      startBatchWorker(
+        () => moderation.accounts.expireBlocks(),
+        60_000,
+        'Account block expiry failed'
+      )
   };
 }
 
