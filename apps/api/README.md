@@ -213,7 +213,7 @@ if you want the command to recognize those examples; changing a tag or scenario 
 cause a replacement to be added. History intentionally grows over time.
 
 Dates are calculated from the command's current time. Calendar-day and weekend examples use
-`Europe/Kyiv`; relative examples use elapsed hours/days. The initial set has 21 scenarios:
+`Europe/Kyiv`; relative examples use elapsed hours/days. The initial set has 23 scenarios:
 
 | Scenario      | Examples                                                                                                                    |
 | ------------- | --------------------------------------------------------------------------------------------------------------------------- |

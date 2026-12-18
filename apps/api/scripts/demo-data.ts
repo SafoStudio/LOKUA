@@ -180,7 +180,8 @@ async function addScenario(
       organizerId,
       scenario.title,
       categoryId,
-      'Демонстраційна подія для перевірки LOKUA. Адреса та посилання є прикладами.',
+      scenario.description ??
+        `Збираємо невелику компанію за інтересом «${scenario.interest}». Познайомимося на початку зустрічі, тож можна приходити самому чи самій.`,
       scenario.online ? 'ONLINE' : 'OFFLINE',
       locationId,
       scenario.online ? `https://example.com/lokua-demo/${scenario.key}` : null,
@@ -372,7 +373,19 @@ export async function refreshDemoData(db: Database, now = new Date()) {
         'events-organizer',
         organizerId
       ]);
-      if (await hasCurrentExample(db, scenario, organizerId, now)) continue;
+      if (await hasCurrentExample(db, scenario, organizerId, now)) {
+        if (scenario.description) {
+          await db.query(
+            `UPDATE events e SET description = $1
+             WHERE organizer_id = $2 AND first_starts_at > $3
+             AND description = 'Демонстраційна подія для перевірки LOKUA. Адреса та посилання є прикладами.'
+             AND EXISTS (SELECT 1 FROM event_tags et JOIN tags t ON t.id = et.tag_id
+                         WHERE et.event_id = e.id AND t.name = $4)`,
+            [scenario.description, organizerId, now, scenarioTag(scenario)]
+          );
+        }
+        continue;
+      }
       const { start } = demoSchedule(scenario, now);
       if (['PUBLISHED', 'FULL'].includes(statusFor(scenario)) && start && start > now) {
         const count = (
