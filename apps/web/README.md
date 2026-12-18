@@ -40,6 +40,10 @@ Default event covers are served from MinIO through the same-origin `/covers/` ro
 
 The local API runs at http://localhost:3003. Keep both services on `localhost` and configure the API `CLIENT_URL` and `WEBAUTHN_ORIGIN` as `http://localhost:5173`.
 
-Use the [API architecture](../api/docs/README.md) and [OpenAPI contract](../api/docs/openapi/openapi.yaml) when implementing features. Browser API requests use `credentials: 'include'` for the HttpOnly session cookies.
+Member requests use the same-origin `/api/v1/` rewrite to `API_ORIGIN` with HttpOnly session cookies. Configure the Google success redirect to the frontend's `/auth/callback`. The signup email opens `/register` and carries its verification token in the fragment. Registration from an event or the event editor preserves the destination through onboarding.
+
+The member dashboard is at `/account`, profile settings at `/account/profile`, and the event editor at `/events/new`. The moderation panel at `/admin` requires the API's ADMIN role. Passkey enrollment for existing accounts is available in profile settings.
+
+Use the [API architecture](../api/docs/README.md) and [OpenAPI contract](../api/docs/openapi/openapi.yaml) when implementing features.
 
 See the [event draft assistant integration guide](../api/README.md#connect-the-event-form) for the request, response mapping, and save flow.
