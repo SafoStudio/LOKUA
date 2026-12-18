@@ -1,3 +1,5 @@
+export const MAX_OWNED_LOCATIONS = 500;
+
 export const NEARBY_SEARCH_LIMITS = {
   defaultRadiusMeters: 5000,
   minRadiusMeters: 100,

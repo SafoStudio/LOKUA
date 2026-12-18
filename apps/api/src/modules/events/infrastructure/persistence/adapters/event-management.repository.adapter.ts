@@ -1,13 +1,14 @@
 import type { Repository } from 'typeorm';
 import type { EventLocationSnapshot } from '../../../application/ports/event.repository.js';
 import type { TransactionContext } from '../../../../../common/index.js';
+import { foreignPrivateLocation } from '../../../../../common/database/location-access.js';
 import { obfuscateCoordinates } from '../../../../geolocation/index.js';
 import type { Location } from '../../../../geolocation/index.js';
 import type { EventManagementRepository } from '../../../application/ports/event-management.repository.js';
 import { toEntityManager } from '../../../../../common/index.js';
 import type { Event } from '../../../domain/index.js';
 import type { CreateEventData } from '../../../application/index.js';
-import { areaPoint, foreignPrivateLocation, snapshotDistrict } from '../event-location-query.js';
+import { areaPoint, snapshotDistrict } from '../event-location-query.js';
 import { toEvent } from '../event.mapper.js';
 import {
   EventParticipationEntity,
@@ -102,7 +103,7 @@ export class EventManagementRepositoryAdapter implements EventManagementReposito
 
   async hasForeignPrivateLocation(locationId: string, organizerId: string): Promise<boolean> {
     const [result] = await this.repository.query<{ restricted: boolean }[]>(
-      `SELECT (${foreignPrivateLocation('$1', '$2')}) AS restricted`,
+      `SELECT (${foreignPrivateLocation}) AS restricted`,
       [locationId, organizerId]
     );
     return result.restricted;
@@ -209,7 +210,9 @@ export class EventManagementRepositoryAdapter implements EventManagementReposito
         name: location.name,
         address: location.address,
         coordinates,
-        publicCoordinates: obfuscateCoordinates(exact),
+        publicCoordinates: location.createdBy
+          ? location.publicCoordinates
+          : obfuscateCoordinates(exact),
         snapshotAt: new Date()
       })
     );

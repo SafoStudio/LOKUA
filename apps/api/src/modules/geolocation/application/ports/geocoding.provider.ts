@@ -17,5 +17,6 @@ export interface GeocodeOptions {
 
 export interface GeocodingProvider {
   readonly providerName: string;
+  readonly cacheNamespace?: string;
   geocode(address: string, options?: GeocodeOptions): Promise<GeocodingResult | null>;
 }

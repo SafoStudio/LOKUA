@@ -147,7 +147,8 @@ export class GetEventByIdUseCase {
         ? this.reviews.canReview(event, viewer.id, now)
         : false
     ]);
-    const exactLocation = canSeeExact && !foreignPrivateLocation;
+    // Finalized account deletion clears the snapshot address and replaces its point.
+    const exactLocation = canSeeExact && !foreignPrivateLocation && Boolean(snapshot?.address);
     const profiles = await this.profiles.findByUserIds([
       event.organizerId,
       ...participants.map(({ userId }) => userId)

@@ -84,8 +84,8 @@ export class TypeOrmAccountDeletionStore implements AccountDeletionStore {
     await manager.query('DELETE FROM discussion_comment_quotas WHERE author_id = $1', [id]);
     await manager.query('DELETE FROM user_blocks WHERE blocker_id = $1 OR blocked_id = $1', [id]);
     await manager.query('DELETE FROM notifications WHERE recipient_id = $1', [id]);
-    await manager.query('UPDATE locations SET created_by = NULL WHERE created_by = $1', [id]);
     await manager.query("DELETE FROM events WHERE organizer_id = $1 AND status = 'DRAFT'", [id]);
+    await manager.query('SELECT erase_private_locations($1::uuid)', [id]);
     await manager.query(
       "UPDATE events SET cover_url = NULL, media_urls = '[]' WHERE organizer_id = $1",
       [id]

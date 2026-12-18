@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import { ModerationHistory1795784659678 } from '../../../src/db/migrations/1795784659678-ModerationHistory.js';
+import { ProtectGeodata1795784659677 } from '../../../src/db/migrations/1795784659677-ProtectGeodata.js';
 import { ReleaseHiddenReviewPins1795784659676 } from '../../../src/db/migrations/1795784659676-ReleaseHiddenReviewPins.js';
 import { HardenDictionaryIdentity1795784659675 } from '../../../src/db/migrations/1795784659675-HardenDictionaryIdentity.js';
 import { AddTextModerationCache1795784659674 } from '../../../src/db/migrations/1795784659674-AddTextModerationCache.js';
@@ -173,6 +174,7 @@ export function createTestDataSource(url: string = TEST_DATABASE_URL): DataSourc
       AddTextModerationCache1795784659674,
       HardenDictionaryIdentity1795784659675,
       ReleaseHiddenReviewPins1795784659676,
+      ProtectGeodata1795784659677,
       ModerationHistory1795784659678
     ]
   });

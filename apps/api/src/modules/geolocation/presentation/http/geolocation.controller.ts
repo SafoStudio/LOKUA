@@ -9,15 +9,14 @@ import type {
   ReverseGeocodeUseCase
 } from '../../application/index.js';
 
-import type { Location } from '../../index.js';
-import { LocationNotFoundError } from '../../domain/index.js';
+import type { FindExactLocationByIdUseCase } from '../../application/index.js';
 import { toLocationView } from './location.view.js';
 import { toGeocodeView } from './geocode.view.js';
 import type { NearbyQuery, BBoxQuery } from './geolocation.schema.js';
 
 interface GeolocationControllerDependencies {
   createLocation: CreateLocationUseCase;
-  findExactById(id: string, viewerId: string): Promise<Location | null>;
+  findExactById: FindExactLocationByIdUseCase;
   findPublicLocationById: FindPublicLocationByIdUseCase;
   searchNearby: SearchLocationsNearbyUseCase;
   searchInBBox: SearchLocationsInBBoxUseCase;
@@ -37,11 +36,13 @@ export function createGeolocationController({
   return {
     async create(req: Request, res: Response): Promise<void> {
       if (!req.user) throw new AppError('Authentication required', 401);
-      const location = await createLocation.execute({
-        ...req.body,
-        districtId: req.body.districtId ?? null,
-        createdBy: req.user.id
-      });
+      const location = await createLocation.execute(
+        {
+          ...req.body,
+          districtId: req.body.districtId ?? null
+        },
+        req.user
+      );
       res.set('Cache-Control', 'private, no-store');
       res.status(201).json({ data: toLocationView(location) });
     },
@@ -53,8 +54,7 @@ export function createGeolocationController({
 
       if (precision === 'EXACT') {
         if (!req.user) throw new AppError('Authentication required', 401);
-        const location = await findExactById(id, req.user.id);
-        if (!location) throw new LocationNotFoundError(id);
+        const location = await findExactById.execute(id, req.user.id);
         res.status(200).json({ data: toLocationView(location) });
         return;
       }

@@ -1,5 +1,4 @@
 import type { Repository } from 'typeorm';
-import { LessThan } from 'typeorm';
 import type {
   GeocodingCacheRepository,
   CreateGeocodingCacheInput
@@ -22,7 +21,6 @@ export class GeocodingCacheRepositoryAdapter implements GeocodingCacheRepository
     await this.repository.upsert(
       {
         queryHash: input.queryHash,
-        rawQuery: input.rawQuery,
         formattedAddress: input.formattedAddress,
         city: input.city,
         district: input.district ?? null,
@@ -40,17 +38,23 @@ export class GeocodingCacheRepositoryAdapter implements GeocodingCacheRepository
   }
 
   async deleteExpired(): Promise<number> {
-    const result = await this.repository.delete({
-      expiresAt: LessThan(new Date())
-    });
-    return result.affected ?? 0;
+    const [result] = await this.repository.query<{ count: number }[]>(`
+      WITH expired AS (
+        SELECT id FROM geocoding_cache WHERE expires_at <= now()
+        ORDER BY expires_at LIMIT 500 FOR UPDATE SKIP LOCKED
+      ), removed AS (
+        DELETE FROM geocoding_cache USING expired
+        WHERE geocoding_cache.id = expired.id RETURNING 1
+      )
+      SELECT count(*)::int AS count FROM removed
+    `);
+    return result.count;
   }
 
   private toDomain(entity: GeocodingCacheEntity): GeocodingCache {
     return {
       id: entity.id,
       queryHash: entity.queryHash,
-      rawQuery: entity.rawQuery,
       formattedAddress: entity.formattedAddress,
       city: entity.city,
       district: entity.district,

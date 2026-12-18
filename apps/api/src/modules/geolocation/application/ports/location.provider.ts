@@ -11,11 +11,11 @@ export interface CreateLocationProviderInput {
   publicCoordinates: Coordinates;
   provider: string;
   providerPlaceId: string | null;
-  createdBy: string | null;
+  createdBy?: never;
 }
 
 export interface LocationProvider {
   findById(id: string, tx?: TransactionContext): Promise<Location | null>;
   findPublicById(id: string): Promise<PublicLocationView | null>;
-  create(input: CreateLocationProviderInput): Promise<Location>;
+  createCatalog(input: CreateLocationProviderInput): Promise<Location>;
 }

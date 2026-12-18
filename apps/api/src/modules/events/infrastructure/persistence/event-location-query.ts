@@ -12,14 +12,3 @@ export const areaPoint = `COALESCE(
   CAST(district.center AS geometry),
   ST_SetSRID(ST_MakePoint(city.longitude, city.latitude), 4326)
 )`;
-export function foreignPrivateLocation(locationId: string, organizerId: string): string {
-  return `EXISTS (
-    SELECT 1 FROM locations
-    WHERE id = ${locationId} AND is_private AND created_by IS DISTINCT FROM ${organizerId}
-  ) OR EXISTS (
-    SELECT 1 FROM events other_event
-    LEFT JOIN event_location_snapshot other_snapshot ON other_snapshot.event_id = other_event.id
-    WHERE other_event.hide_exact_address AND other_event.organizer_id <> ${organizerId}
-      AND (other_event.primary_location_id = ${locationId} OR other_snapshot.location_id = ${locationId})
-  )`;
-}
