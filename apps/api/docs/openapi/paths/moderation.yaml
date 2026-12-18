@@ -132,9 +132,12 @@
               properties:
                 data:
                   type: object
-                  required: [report, target]
+                  required: [report, target, contentChanged]
                   properties:
                     report: { $ref: '#/components/schemas/ModerationReport' }
+                    contentChanged:
+                      type: [boolean, 'null']
+                      description: Whether the reviewed content differs from submission. Null for missing objects or an unavailable original digest.
                     target:
                       type: [object, 'null']
                       required: [id, ownerId, eventId, content]
@@ -150,7 +153,7 @@
   patch:
     tags: [Admin / Moderation]
     summary: Start or close a report as an administrator
-    description: Start a new report before closing it. RESOLVED means action taken. REJECTED means no violation.
+    description: Start a new report before closing it. Only the assignee may close an assigned report. RESOLVED means action taken. REJECTED means no violation.
     security: *moderationSecurity
     requestBody:
       required: true
@@ -185,12 +188,46 @@
       '404': *moderationNotFound
       '409': *moderationConflict
 
+/api/v1/admin/reports/{id}/takeover:
+  parameters: *moderationId
+  post:
+    tags: [Admin / Moderation]
+    summary: Take ownership of an in-progress report with an audited reason
+    security: *moderationSecurity
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [reason]
+            properties:
+              reason: { type: string, minLength: 1, maxLength: 500 }
+    responses:
+      '200':
+        description: Report assigned to the acting administrator
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [data]
+              properties:
+                data: { $ref: '#/components/schemas/ModerationReport' }
+      '400': *moderationValidation
+      '401': *moderationUnauthorized
+      '403': *moderationForbidden
+      '404': *moderationNotFound
+      '409': *moderationConflict
+
 /api/v1/admin/content/{type}/{id}/visibility:
   patch:
     tags: [Admin / Moderation]
     summary: Hide or restore event content as an administrator
     description: >-
       Supply reportId when hiding content to resolve that report in the same transaction.
+      An unassigned NEW report can be resolved directly. Assigned reports require the assignee.
+      A resolved report can be retried only while its target remains hidden.
       Hiding a review removes its pin. Hiding an event removes the pins of all its reviews.
       Restoring visibility does not restore pins. These changes and the moderation audit
       are committed atomically.
@@ -235,13 +272,14 @@
       '401': *moderationUnauthorized
       '403': *moderationForbidden
       '404': *moderationNotFound
+      '409': *moderationConflict
 
 /api/v1/admin/users/{id}/status:
   parameters: *moderationId
   patch:
     tags: [Admin / Users]
     summary: Block or unblock an account as an administrator
-    description: Changing the account status invalidates the user's existing access and refresh tokens.
+    description: Administrators may act only on other accounts, including peers. Changing the account status invalidates the user's existing access and refresh tokens.
     security: *moderationSecurity
     requestBody:
       required: true

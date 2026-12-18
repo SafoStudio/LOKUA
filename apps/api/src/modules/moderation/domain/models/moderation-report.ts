@@ -10,6 +10,10 @@ export interface ModerationReport {
   status: ReportStatus;
   assignedModeratorId: string | null;
   resolutionNotes: string | null;
+  assignedAt: Date | null;
+  resolvedAt: Date | null;
+  resolvedBy: string | null;
+  targetDigest: string | null;
   createdAt: Date;
   updatedAt: Date;
 }

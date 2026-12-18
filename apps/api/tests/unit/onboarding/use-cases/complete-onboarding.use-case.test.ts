@@ -31,14 +31,16 @@ describe('CompleteOnboardingUseCase', () => {
     });
     audit = createMockAuditLogger();
     unitOfWork = createMockUnitOfWork();
-    useCase = new CompleteOnboardingUseCase(unitOfWork, stateRepository, onboardingUsers, audit);
+    useCase = new CompleteOnboardingUseCase(unitOfWork, stateRepository, onboardingUsers, audit, {
+      assertAllowed: vi.fn()
+    });
   });
 
   it('completes onboarding with all mandatory steps', async () => {
     const state = createMockOnboardingState(
       withCompletedSteps('DATE_OF_BIRTH', 'PROFILE', 'CITY', 'INTERESTS', 'OPTIONAL')
     );
-    vi.mocked(stateRepository.findByUserId).mockResolvedValueOnce(state);
+    vi.mocked(stateRepository.findByUserId).mockResolvedValue(state);
     vi.mocked(stateRepository.updateStep).mockResolvedValueOnce({
       ...state,
       currentStep: 'COMPLETED',
@@ -59,7 +61,7 @@ describe('CompleteOnboardingUseCase', () => {
 
   it('rejects completion when the current birth date is below the minimum age', async () => {
     vi.mocked(onboardingUsers.lockActiveAccount).mockResolvedValueOnce({ birthDate: new Date() });
-    vi.mocked(stateRepository.findByUserId).mockResolvedValueOnce(
+    vi.mocked(stateRepository.findByUserId).mockResolvedValue(
       createMockOnboardingState(withCompletedSteps('DATE_OF_BIRTH', 'PROFILE', 'CITY', 'INTERESTS'))
     );
 
@@ -73,7 +75,7 @@ describe('CompleteOnboardingUseCase', () => {
     const state = createMockOnboardingState(
       withCompletedSteps('DATE_OF_BIRTH', 'PROFILE', 'CITY', 'INTERESTS')
     );
-    vi.mocked(stateRepository.findByUserId).mockResolvedValueOnce(state);
+    vi.mocked(stateRepository.findByUserId).mockResolvedValue(state);
     vi.mocked(stateRepository.updateStep).mockResolvedValueOnce({
       ...state,
       currentStep: 'COMPLETED',
@@ -84,7 +86,7 @@ describe('CompleteOnboardingUseCase', () => {
   });
 
   it('throws 422 with missing steps list', async () => {
-    vi.mocked(stateRepository.findByUserId).mockResolvedValueOnce(
+    vi.mocked(stateRepository.findByUserId).mockResolvedValue(
       createMockOnboardingState(withCompletedSteps('DATE_OF_BIRTH', 'PROFILE'))
     );
     await expect(useCase.execute({ user: createMockAuthUser(), ip: null })).rejects.toThrow(
@@ -99,7 +101,7 @@ describe('CompleteOnboardingUseCase', () => {
   });
 
   it('throws 400 if state not found', async () => {
-    vi.mocked(stateRepository.findByUserId).mockResolvedValueOnce(null);
+    vi.mocked(stateRepository.findByUserId).mockResolvedValue(null);
     await expect(useCase.execute({ user: createMockAuthUser(), ip: null })).rejects.toMatchObject({
       statusCode: 400
     });
@@ -109,7 +111,7 @@ describe('CompleteOnboardingUseCase', () => {
     const state = createMockOnboardingState(
       withCompletedSteps('DATE_OF_BIRTH', 'PROFILE', 'CITY', 'INTERESTS')
     );
-    vi.mocked(stateRepository.findByUserId).mockResolvedValueOnce(state);
+    vi.mocked(stateRepository.findByUserId).mockResolvedValue(state);
     vi.mocked(stateRepository.updateStep).mockResolvedValueOnce(state);
     vi.mocked(audit.log).mockRejectedValueOnce(new Error('audit failure'));
 
@@ -119,7 +121,7 @@ describe('CompleteOnboardingUseCase', () => {
   });
 
   it('rejects a stale authenticated request if the state was already completed', async () => {
-    vi.mocked(stateRepository.findByUserId).mockResolvedValueOnce(
+    vi.mocked(stateRepository.findByUserId).mockResolvedValue(
       createMockOnboardingState({
         ...withCompletedSteps('DATE_OF_BIRTH', 'PROFILE', 'CITY', 'INTERESTS'),
         completedAt: new Date()

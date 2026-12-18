@@ -13,7 +13,7 @@ export class CompleteOnboardingUseCase {
     private readonly stateRepository: OnboardingStateRepository,
     private readonly onboardingUsers: UserOnboardingProvider,
     private readonly audit: AuditLogger,
-    private readonly textModeration?: TextModeration
+    private readonly textModeration: TextModeration
   ) {}
 
   async execute(context: OnboardingContext): Promise<OnboardingState> {
@@ -21,14 +21,11 @@ export class CompleteOnboardingUseCase {
       throw new OnboardingAlreadyCompletedError();
     }
 
-    let checked: string | undefined;
-    if (this.textModeration) {
-      const snapshot = await this.stateRepository.findByUserId(context.user.id);
-      if (!snapshot) throw new AppError('Onboarding not started', 400);
-      const fields = this.profileText(snapshot);
-      await this.textModeration.assertAllowed(context.user.id, fields);
-      checked = JSON.stringify(fields);
-    }
+    const snapshot = await this.stateRepository.findByUserId(context.user.id);
+    if (!snapshot) throw new AppError('Onboarding not started', 400);
+    const fields = this.profileText(snapshot);
+    await this.textModeration.assertAllowed(context.user.id, fields);
+    const checked = JSON.stringify(fields);
     return this.unitOfWork.run(async (tx) => {
       const account = await this.onboardingUsers.lockActiveAccount(context.user.id, tx);
       const state = await this.stateRepository.findByUserId(context.user.id, tx);
@@ -39,7 +36,7 @@ export class CompleteOnboardingUseCase {
       if (state.completedAt !== null) {
         throw new OnboardingAlreadyCompletedError();
       }
-      if (checked !== undefined && checked !== JSON.stringify(this.profileText(state))) {
+      if (checked !== JSON.stringify(this.profileText(state))) {
         throw new AppError('Profile content changed during checking. Retry the request.', 409);
       }
 

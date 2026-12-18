@@ -3,7 +3,8 @@ import type { DataSource } from 'typeorm';
 import type { RequestRateLimitFactory } from '../../middlewares/request-rate-limit.js';
 import type { CategoryProvider } from '../dictionaries/index.js';
 import type { AccessService } from '../users/index.js';
-import { PostgresAssistantGenerationGate } from './infrastructure/persistence/postgres-assistant-generation-gate.js';
+import { PostgresGenerationGate } from '../../common/database/postgres-generation-gate.js';
+import { env } from '../../config/env.js';
 import { generateEventDraft } from './ollama-event-draft.js';
 import { createAssistantRouter } from './presentation/http/assistant.routes.js';
 
@@ -24,7 +25,10 @@ export function createAssistantModule({
   categories,
   rateLimit
 }: CreateAssistantModuleDependencies) {
-  const generationGate = new PostgresAssistantGenerationGate(dataSource);
+  const generationGate = new PostgresGenerationGate(
+    dataSource,
+    env.CONTENT_MODERATION_MODE === 'enforce' ? 'assistant' : 'shared'
+  );
   const router = createAssistantRouter({
     baseUrl,
     requireAuth,

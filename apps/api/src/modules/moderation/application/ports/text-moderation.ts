@@ -26,5 +26,5 @@ export type TextVerdict = readonly TextViolation[];
 export interface TextModerationStore {
   find(digest: string): Promise<TextVerdict | null>;
   save(digest: string, verdict: TextVerdict): Promise<void>;
-  consumeBudget(actorId: string): Promise<boolean>;
+  reserveBudget(actorId: string): Promise<(() => Promise<void>) | null>;
 }

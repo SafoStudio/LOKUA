@@ -12,6 +12,7 @@ describe('Docs & Scalar API Reference', () => {
 
     // Verify all 13 auth endpoints are present
     const paths = Object.keys(doc.paths);
+    expect(paths).toContain('/api/v1/admin/reports/{id}/takeover');
     expect(paths).toContain('/api/v1/auth/register');
     expect(paths).toContain('/api/v1/auth/login');
     expect(paths).toContain('/api/v1/auth/refresh');

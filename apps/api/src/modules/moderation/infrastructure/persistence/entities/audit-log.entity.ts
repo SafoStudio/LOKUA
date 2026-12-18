@@ -16,10 +16,13 @@ export class AuditLogEntity {
   id!: string;
 
   @Index('idx_audit_logs_actor_id')
-  @Column({ type: 'uuid', name: 'actor_id' })
-  actorId!: string;
+  @Column({ type: 'uuid', name: 'actor_id', nullable: true })
+  actorId!: string | null;
 
-  @ManyToOne('UserEntity', { onDelete: 'RESTRICT' })
+  @Column({ type: 'varchar', length: 10, name: 'actor_type', default: 'USER' })
+  actorType!: 'USER' | 'SYSTEM';
+
+  @ManyToOne('UserEntity', { onDelete: 'RESTRICT', nullable: true })
   @JoinColumn({ name: 'actor_id' })
   actor?: unknown;
 

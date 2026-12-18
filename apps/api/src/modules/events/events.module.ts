@@ -55,7 +55,7 @@ export interface CreateEventsModuleDependencies {
   notifications?: NotificationPublisher;
   images?: ImageOwnership;
   rateLimit?: RequestRateLimitFactory;
-  textModeration?: TextModeration;
+  textModeration: TextModeration;
 }
 
 export function createEventsModule({

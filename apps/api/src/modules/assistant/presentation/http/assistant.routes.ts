@@ -8,7 +8,7 @@ import type { RequestRateLimitFactory } from '../../../../middlewares/request-ra
 import type { CategoryProvider } from '../../../dictionaries/index.js';
 import type { AccessService } from '../../../users/index.js';
 import { generateEventDraft } from '../../ollama-event-draft.js';
-import type { AssistantGenerationGate } from '../../infrastructure/persistence/postgres-assistant-generation-gate.js';
+import type { GenerationGate } from '../../../../common/types/generation-gate.js';
 
 const requestBody = z.strictObject({ text: z.string().trim().min(1).max(2000) });
 const maxConcurrentGenerations = 2;
@@ -22,7 +22,7 @@ interface AssistantRouterDependencies {
   baseUrl: string;
   generateDraft?: EventDraftGenerator;
   rateLimit?: RequestRateLimitFactory;
-  generationGate?: AssistantGenerationGate;
+  generationGate?: GenerationGate;
 }
 
 export function createAssistantRouter({

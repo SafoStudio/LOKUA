@@ -41,7 +41,7 @@ export interface EventReviewDependencies {
   profiles: UserProfileProvider;
   clock: () => Date;
   notifications?: NotificationPublisher;
-  textModeration?: TextModeration;
+  textModeration: TextModeration;
 }
 
 export class EventReviewService {
@@ -124,7 +124,7 @@ export class EventReviewService {
   }
 
   async create(user: AuthUser, eventId: string, rating: number, text: string | null) {
-    await this.deps.textModeration?.assertAllowed(user.id, { text });
+    await this.deps.textModeration.assertAllowed(user.id, { text });
     const review = await this.deps.unitOfWork.run(async (tx) => {
       const { event, reviews } = await this.reviewContext(user, eventId, tx);
       if (await reviews.findByAuthor(eventId, user.id)) {
@@ -145,7 +145,7 @@ export class EventReviewService {
     reviewId: string,
     patch: { rating?: number; text?: string | null }
   ) {
-    await this.deps.textModeration?.assertAllowed(user.id, { text: patch.text });
+    await this.deps.textModeration.assertAllowed(user.id, { text: patch.text });
     const review = await this.deps.unitOfWork.run(async (tx) => {
       const { reviews } = await this.reviewContext(user, eventId, tx);
       const current = await reviews.find(eventId, reviewId);
@@ -162,7 +162,7 @@ export class EventReviewService {
   }
 
   async reply(user: AuthUser, eventId: string, reviewId: string, text: string) {
-    await this.deps.textModeration?.assertAllowed(user.id, { organizerReply: text });
+    await this.deps.textModeration.assertAllowed(user.id, { organizerReply: text });
     const review = await this.deps.unitOfWork.run(async (tx) => {
       const { event, reviews, current } = await this.lockOwnedReview(user, eventId, reviewId, tx);
       if (current.organizerReply !== null)

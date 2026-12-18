@@ -20,7 +20,7 @@ export class SetOptionalProfileUseCase {
     private readonly stateRepository: OnboardingStateRepository,
     private readonly onboardingUsers: UserOnboardingProvider,
     private readonly audit: AuditLogger,
-    private readonly textModeration?: TextModeration
+    private readonly textModeration: TextModeration
   ) {}
 
   async execute(
@@ -43,7 +43,7 @@ export class SetOptionalProfileUseCase {
     }
     const patch = parsed.data;
     if (patch.bio === '') patch.bio = null;
-    await this.textModeration?.assertAllowed(context.user.id, patch);
+    await this.textModeration.assertAllowed(context.user.id, patch);
 
     return this.unitOfWork.run(async (tx) => {
       await this.onboardingUsers.lockActiveAccount(context.user.id, tx);

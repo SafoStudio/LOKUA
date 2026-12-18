@@ -27,6 +27,32 @@ describe('Ollama moderation protocol', () => {
     expect(fetch).toHaveBeenCalledTimes(4);
   });
 
+  it.each([
+    () => new Response('{}', { headers: { 'content-type': 'text/html' } }),
+    () => new Response(null, { status: 307, headers: { location: 'https://example.test' } }),
+    () =>
+      Response.json({
+        done: true,
+        done_reason: 'stop',
+        message: { content: ' '.repeat(17000) + '{"violations":[]}' }
+      }),
+    () =>
+      Response.json({
+        done: true,
+        done_reason: 'stop',
+        message: { content: '{"violations":[]}' },
+        padding: 'x'.repeat(131072)
+      }),
+    () => new Response('{', { headers: { 'content-type': 'application/json' } })
+  ])('rejects unsafe provider responses (%#)', async (build) => {
+    const fetch = vi.fn().mockResolvedValue(build());
+    vi.stubGlobal('fetch', fetch);
+    await expect(classifyText('http://ollama.test', { text: 'private' })).rejects.toMatchObject({
+      statusCode: 503
+    });
+    expect(fetch.mock.calls[0][1]).toMatchObject({ redirect: 'error' });
+  });
+
   it('returns only source-backed rule/field pairs and keeps quotes private', async () => {
     vi.stubGlobal(
       'fetch',

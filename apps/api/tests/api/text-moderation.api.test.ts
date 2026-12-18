@@ -8,7 +8,7 @@ describe('Text moderation HTTP errors', () => {
   it('returns field/rule details without source text and prevents the write', async () => {
     const app = express();
     const moderation = new TextModerationService(
-      { find: async () => null, save: async () => {}, consumeBudget: async () => true },
+      { find: async () => null, save: async () => {}, reserveBudget: async () => async () => {} },
       { tryAcquire: async () => async () => {} },
       async () => [{ field: 'description', rule: 'THREATS' }]
     );

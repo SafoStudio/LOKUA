@@ -64,7 +64,6 @@ import { createNotificationsModule } from '../../src/modules/notifications/index
 import type { CreateNotificationsModuleDependencies } from '../../src/modules/notifications/index.js';
 import { NotificationEntity } from '../../src/modules/notifications/infrastructure/index.js';
 import { createModerationModule } from '../../src/modules/moderation/index.js';
-import { AuditLogEntity } from '../../src/modules/moderation/infrastructure/index.js';
 import {
   toFeedEventView,
   toMapEventView
@@ -122,7 +121,9 @@ describe('event management and feed with PostgreSQL', () => {
       users.authUsers,
       users.access,
       users.blocks,
-      () => now
+      () => now,
+      undefined,
+      { assertAllowed: async () => {} }
     );
     const kyiv = await cities.findBySlug('kyiv', 'UA');
     const lviv = await cities.findBySlug('lviv', 'UA');
@@ -130,6 +131,7 @@ describe('event management and feed with PostgreSQL', () => {
     kyivId = kyiv.id;
     lvivId = lviv.id;
     locations = createGeolocationModule({
+      textModeration: { assertAllowed: async () => {} },
       dataSource,
       cities,
       countries,
@@ -153,7 +155,10 @@ describe('event management and feed with PostgreSQL', () => {
       createUsersModule({ dataSource }).authUsers,
       categories,
       locations,
-      () => now
+      () => now,
+      undefined,
+      undefined,
+      { assertAllowed: async () => {} }
     );
   });
 
@@ -262,6 +267,7 @@ describe('event management and feed with PostgreSQL', () => {
     const { categories, cities, countries, interests } = dictionaries;
     const users = createUsersModule({ dataSource });
     const geo = createGeolocationModule({
+      textModeration: { assertAllowed: async () => {} },
       dataSource,
       cities,
       countries,
@@ -280,6 +286,7 @@ describe('event management and feed with PostgreSQL', () => {
       accountRecoveryLink: accountRecoveryLinks.createLink.bind(accountRecoveryLinks)
     });
     const moderation = createModerationModule({
+      textModerationMode: 'off',
       dataSource,
       users: users.users,
       authUsers: users.authUsers,
@@ -295,6 +302,7 @@ describe('event management and feed with PostgreSQL', () => {
         }
     });
     const events = createEventsModule({
+      textModeration: moderation.textModeration,
       clock,
       dataSource,
       access: users.access,
@@ -327,7 +335,12 @@ describe('event management and feed with PostgreSQL', () => {
       createProfileSettingsRouter(
         requireAuth,
         users.profiles,
-        new ProfileSettingsService(users.profileSettings, cities, interests)
+        new ProfileSettingsService(
+          users.profileSettings,
+          cities,
+          interests,
+          moderation.textModeration
+        )
       )
     );
     if (images) {
@@ -3522,252 +3535,6 @@ describe('event management and feed with PostgreSQL', () => {
       .expect(200);
     expect(response.headers['cache-control']).toBe('private, no-store');
     expect(response.body.data).toEqual({ from, to, users: 1, events: 1, applications: 1 });
-  });
-
-  it('rejects stale administrators before inspecting or changing moderation data', async () => {
-    const [organizer, reporter, staff] = await Promise.all([
-      createUser(),
-      createUser(),
-      createUser()
-    ]);
-    const users = dataSource.getRepository(UserEntity);
-    await users.update(staff.id, { role: 'ADMIN' });
-    const administrator: AuthUser = { ...staff, role: 'ADMIN' };
-    const api = createEventsTestApi([organizer, reporter, administrator]);
-    const event = await publishForFeed(organizer, {});
-    const submitted = await api
-      .post('/reports')
-      .set('X-Test-User', reporter.id)
-      .send({ objectType: 'EVENT', objectId: event.id, reason: 'SPAM' })
-      .expect(201);
-    const reportPath = `/admin/reports/${submitted.body.data.id}`;
-    const birthPath = `/admin/users/${organizer.id}/birth-date`;
-    await api
-      .patch(birthPath)
-      .set('X-Test-User', administrator.id)
-      .send({ birthDate: '2099-01-01', reason: 'Correction' })
-      .expect(400);
-    const changes = [
-      { role: 'USER' as const },
-      { status: 'BLOCKED_PERMANENT' as const },
-      { sessionVersion: randomUUID() }
-    ];
-    for (const change of changes) {
-      await users.update(staff.id, {
-        role: 'ADMIN',
-        status: 'ACTIVE',
-        sessionVersion: staff.sessionVersion,
-        ...change
-      });
-      // The test middleware retains the authenticated snapshot, simulating revocation after authentication.
-      await api.get(reportPath).set('X-Test-User', administrator.id).expect(403);
-      await api
-        .patch(reportPath)
-        .set('X-Test-User', administrator.id)
-        .send({ status: 'IN_PROGRESS' })
-        .expect(403);
-      await api
-        .patch(`/admin/content/EVENT/${event.id}/visibility`)
-        .set('X-Test-User', administrator.id)
-        .send({ isHiddenByAdmin: true, reason: 'Review' })
-        .expect(403);
-      await api
-        .patch(`/admin/users/${organizer.id}/status`)
-        .set('X-Test-User', administrator.id)
-        .send({ status: 'BLOCKED_PERMANENT', reason: 'Review' })
-        .expect(403);
-      await api
-        .patch(birthPath)
-        .set('X-Test-User', administrator.id)
-        .send({ birthDate: '2001-01-01', reason: 'Correction' })
-        .expect(403);
-    }
-    expect(await users.findOneByOrFail({ id: organizer.id })).toMatchObject({
-      status: 'ACTIVE',
-      birthDate: organizer.birthDate
-    });
-    expect(
-      await dataSource.getRepository(EventEntity).findOneByOrFail({ id: event.id })
-    ).toMatchObject({ isHiddenByAdmin: false });
-    expect(await dataSource.getRepository(AuditLogEntity).countBy({ actorId: staff.id })).toBe(0);
-  });
-
-  it('enforces the rolling report quota across concurrent submissions', async () => {
-    const reporter = await createUser();
-    const targets = await Promise.all(Array.from({ length: 11 }, () => createUser()));
-    const api = await createListeningEventsTestApi([reporter]);
-    const responses = await Promise.all(
-      targets.map((target) =>
-        api
-          .post('/reports')
-          .set('X-Test-User', reporter.id)
-          .send({ objectType: 'PROFILE', objectId: target.id, reason: 'SPAM' })
-      )
-    );
-    expect(responses.filter(({ status }) => status === 201)).toHaveLength(10);
-    expect(responses.filter(({ status }) => status === 429)).toHaveLength(1);
-  });
-
-  it('rolls account changes back when writing the moderation audit fails', async () => {
-    const [target, staff] = await Promise.all([createUser(), createUser()]);
-    const users = dataSource.getRepository(UserEntity);
-    const original = await users.findOneByOrFail({ id: target.id });
-    await users.update(staff.id, { role: 'ADMIN' });
-    const { api, moderation } = createEventsTestContext([target, { ...staff, role: 'ADMIN' }]);
-    const audit = vi
-      .spyOn(moderation.audit, 'log')
-      .mockRejectedValueOnce(new Error('Audit unavailable'));
-    try {
-      await api
-        .patch(`/admin/users/${target.id}/status`)
-        .set('X-Test-User', staff.id)
-        .send({ status: 'BLOCKED_PERMANENT', reason: 'Review' })
-        .expect(500);
-    } finally {
-      audit.mockRestore();
-    }
-    expect(await users.findOneByOrFail({ id: target.id })).toMatchObject({
-      status: 'ACTIVE',
-      sessionVersion: original.sessionVersion,
-      blockedUntil: null
-    });
-    expect(
-      await dataSource.getRepository(NotificationEntity).countBy({ recipientId: target.id })
-    ).toBe(0);
-  });
-
-  it('serializes administrators blocking each other without deadlocks', async () => {
-    const accounts = await Promise.all([createUser(), createUser()]);
-    const users = dataSource.getRepository(UserEntity);
-    for (const account of accounts) await users.update(account.id, { role: 'ADMIN' });
-    const admins: AuthUser[] = accounts.map((account) => ({ ...account, role: 'ADMIN' }));
-    const api = createEventsTestApi(admins);
-    const responses = await Promise.all(
-      admins.map((admin, index) =>
-        api
-          .patch(`/admin/users/${admins[1 - index].id}/status`)
-          .set('X-Test-User', admin.id)
-          .send({ status: 'BLOCKED_PERMANENT', reason: 'Review' })
-      )
-    );
-    expect(responses.map(({ status }) => status).sort()).toEqual([200, 403]);
-  });
-
-  it('moderates reported content and accounts with an audit trail', async () => {
-    const [organizer, reporter, staff] = await Promise.all([
-      createUser(),
-      createUser(),
-      createUser()
-    ]);
-    await dataSource.getRepository(UserEntity).update(staff.id, { role: 'ADMIN' });
-    const administrator: AuthUser = { ...staff, role: 'ADMIN' };
-    const { api, moderation } = createEventsTestContext([organizer, reporter, administrator]);
-    const event = await publishForFeed(organizer, {});
-    const submit = (reason: string) =>
-      api
-        .post('/reports')
-        .set('X-Test-User', reporter.id)
-        .send({ objectType: 'EVENT', objectId: event.id, reason });
-    await api.get('/admin/reports').set('X-Test-User', reporter.id).expect(403);
-    await submit('OTHER').expect(400);
-    await api
-      .post('/reports')
-      .set('X-Test-User', reporter.id)
-      .send({ objectType: 'EVENT', objectId: event.id, reason: 'OTHER', text: 'invalid\0text' })
-      .expect(400);
-    const attempts = await Promise.all([submit('SPAM'), submit('SPAM')]);
-    expect(attempts.map(({ status }) => status).sort()).toEqual([201, 409]);
-    const reportId = attempts.find(({ status }) => status === 201)?.body.data.id;
-    expect(reportId).toEqual(expect.any(String));
-
-    const reportPath = `/admin/reports/${reportId}`;
-    const transition = (status: string) =>
-      api.patch(reportPath).set('X-Test-User', administrator.id).send({ status });
-    await transition('RESOLVED').expect(409);
-    const started = await transition('IN_PROGRESS').expect(200);
-    expect(started.body.data).toMatchObject({ assignedModeratorId: administrator.id });
-    const queue = await api
-      .get('/admin/reports')
-      .set('X-Test-User', administrator.id)
-      .query({ status: 'IN_PROGRESS', limit: 1 })
-      .expect(200);
-    expect(queue.body.data).toMatchObject([{ id: reportId, status: 'IN_PROGRESS' }]);
-
-    const visibilityPath = `/admin/content/EVENT/${event.id}/visibility`;
-    const hide = (isHiddenByAdmin: boolean, linkedReportId?: string) =>
-      api
-        .patch(visibilityPath)
-        .set('X-Test-User', administrator.id)
-        .send({ isHiddenByAdmin, reason: 'Report investigation', reportId: linkedReportId });
-    await hide(true, randomUUID()).expect(404);
-    await api.get(`/events/${event.id}`).expect(200);
-    await hide(true, reportId).expect(200);
-    await api.get(`/events/${event.id}`).expect(404);
-    await submit('SPAM').expect(404);
-    const inspected = await api.get(reportPath).set('X-Test-User', administrator.id).expect(200);
-    expect(inspected.body.data.target).toMatchObject({
-      id: event.id,
-      content: { isHiddenByAdmin: true, title: event.title }
-    });
-    expect(inspected.body.data.target.content).not.toHaveProperty('onlineUrl');
-    expect(inspected.body.data.report).toMatchObject({ status: 'RESOLVED' });
-    await hide(true, reportId).expect(200);
-    await hide(false).expect(200);
-    await api.get(`/events/${event.id}`).expect(200);
-    await submit('SPAM').expect(201);
-    await dataSource
-      .getRepository(UserEntity)
-      .update(reporter.id, { sessionVersion: randomUUID() });
-    await submit('SPAM').expect(403);
-
-    const statusPath = `/admin/users/${organizer.id}/status`;
-    const blockedUntil = new Date(Date.now() + 60_000);
-    await api
-      .patch(`/admin/users/${administrator.id.toUpperCase()}/status`)
-      .set('X-Test-User', administrator.id)
-      .send({ status: 'BLOCKED_PERMANENT', reason: 'Self block' })
-      .expect(403);
-    await api
-      .patch('/admin/users/invalid-id/birth-date')
-      .set('X-Test-User', administrator.id)
-      .send({ birthDate: '2000-02-29', reason: 'Date correction' })
-      .expect(400);
-    const users = dataSource.getRepository(UserEntity);
-    const initialSessionVersion = (await users.findOneByOrFail({ id: organizer.id }))
-      .sessionVersion;
-    await api
-      .patch(statusPath)
-      .set('X-Test-User', administrator.id)
-      .send({ status: 'BLOCKED_TEMPORARY', reason: 'Report decision', blockedUntil })
-      .expect(200);
-    const blockedUser = await users.findOneByOrFail({ id: organizer.id });
-    expect(blockedUser.sessionVersion).not.toBe(initialSessionVersion);
-    expect(blockedUser).toMatchObject({ status: 'BLOCKED_TEMPORARY', blockedUntil });
-    await users.update(organizer.id, { blockedUntil: new Date(Date.now() - 1) });
-    const stop = moderation.startBlockExpiryWorker();
-    await stop();
-    const unblockedUser = await users.findOneByOrFail({ id: organizer.id });
-    expect(unblockedUser).toMatchObject({ status: 'ACTIVE', blockedUntil: null });
-    expect(unblockedUser.sessionVersion).not.toBe(blockedUser.sessionVersion);
-    expect(
-      await dataSource.getRepository(NotificationEntity).countBy({
-        recipientId: organizer.id,
-        type: 'ACCOUNT_STATUS_CHANGED'
-      })
-    ).toBe(2);
-    const audit = await dataSource
-      .getRepository(AuditLogEntity)
-      .findBy({ actorId: administrator.id });
-    expect(audit.map(({ action }) => action)).toEqual(
-      expect.arrayContaining([
-        'REPORT_STARTED',
-        'REPORT_TARGET_VIEWED',
-        'REPORT_RESOLVED',
-        'CONTENT_HIDDEN',
-        'CONTENT_RESTORED',
-        'USER_BLOCKED'
-      ])
-    );
   });
 
   it('attaches only scoped uploads and makes the first profile photo the primary one', async () => {

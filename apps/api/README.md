@@ -484,13 +484,38 @@ _Graceful shutdown: server.ts handles SIGTERM/SIGINT — closes the HTTP server,
 | `m:show`       | List applied/pending migrations (dev)         |
 | `m:run:prod`   | Apply migrations in production (from `dist/`) |
 
+## Report handling and account moderation
+
+Apply migration `1795784659678-ModerationHistory` before deploying the new API.
+The only new index enforces one open report per reporter and target across all writers.
+Existing duplicate open reports cause migration failure. Review those cases first using
+
+```sql
+SELECT reporter_id, object_type, object_id, count(*)
+FROM reports WHERE status IN ('NEW', 'IN_PROGRESS')
+GROUP BY reporter_id, object_type, object_id HAVING count(*) > 1;
+```
+
+Starting a report assigns it to the administrator. To take over an in-progress case,
+another administrator posts a reason to `/api/v1/admin/reports/{id}/takeover`.
+Only the assignee can close an assigned case. Hiding content can resolve a new report
+in one transaction. After restoration, a closed case cannot authorize another hide.
+Inspection returns `contentChanged` by comparing hashes of the displayed fields.
+A missing target or historical hash yields null. The original content cannot be recovered
+from the hash. Assignment and resolution metadata remain null for unknown historical values.
+
+Administrators may block peers. Self-blocking and self-correction of birth dates are forbidden.
+Both account rows are locked in UUID order and the acting administrator must remain active.
+Automatic unblocks record a SYSTEM audit entry with a null actor ID. Once such entries
+exist the down migration refuses to restore a mandatory human actor. Preserve the journal
+and deploy a forward migration if schema changes are needed.
+
 ## Automated text moderation
 
 Text moderation uses the existing local `qwen3:1.7b-q4_K_M` model. Apply migrations with
 `pnpm --filter api m:run` and restart the API. It is active when `ASSISTANT_OLLAMA_URL`
 is configured and `CONTENT_MODERATION_MODE=enforce` (the default). Set the mode to `off`
-to disable it explicitly. Without an Ollama URL, user-created locations return 503 in enforce mode.
-Other modules leave the feature inactive when the URL is missing. Once active,
+to disable it explicitly. In enforce mode a missing URL returns 503 for writes requiring text checks. Once active,
 an unavailable model, invalid model response or exhausted shared inference capacity
 returns 503 and prevents the write; it does not approve unchecked content.
 
@@ -520,12 +545,16 @@ fields are grouped for checking. Long input is checked in at most
 A write supports at most 8000 normalized text characters (413 above this limit).
 Completed verdicts are cached for 24 hours in PostgreSQL using a policy-versioned content
 hash. Only the hash, field/rule pairs and expiry are stored, without source text or quotes.
-Identical concurrent requests share work within an API instance; the cache and the two
-inference slots are shared across API instances and with the event draft assistant.
-Each account can start 20 uncached checks per ten minutes (429 when exhausted).
-The combined model timeout for all batches is 60 seconds. Expired cache entries are
-removed by the API worker. Bump `textPolicyVersion` whenever moderation rules or the
-classifier change to invalidate old verdicts.
+Concurrent identical checks share inference within an API process. Each caller reserves
+one of 20 uncached checks per account per ten minutes. Failed checks refund the same
+window. A completed rejection uses one check. The two PostgreSQL slots are shared across
+replicas. In enforce mode only moderation can acquire slot 1. Either service can use slot 2.
+After three consecutive inference failures a process pauses for 30 seconds, then allows
+a single probe. Busy and recovering responses include `Retry-After`. Logs record durations,
+outcomes and slot pressure without source text. Model calls have a combined 60 second
+deadline, reject redirects and accept at most 128 KiB of JSON. The API worker removes
+expired entries. Increment `policy.revision` in `src/modules/moderation/text-policy.ts`
+for changes to prompts, rules or normalization. Model and policy parameters enter the cache key.
 
 When content is rejected, the write returns 422, for example:
 
@@ -567,7 +596,7 @@ Use `http://ollama:11434` for an API on the same Compose network.
 
 Add a «Заповнити з опису» action to the event creation screen. Enable it for users eligible to create events (active user account, verified email, completed onboarding, age 16+). The browser calls the LOKUA API. Keep the Ollama URL in the backend configuration.
 
-Send `POST /api/v1/assistant/event-draft` with a single `text` property (1–2000 characters after trimming). The route allows 10 requests per minute per account using the shared database rate-limit store and admits at most two generations across API instances sharing that database. Apply migrations before enabling the assistant: `assistant_generation_slots` is required. Slots expire after 90 seconds if an API process crashes; model requests time out after 60 seconds. Ollama currently executes one generation at a time, so the second admitted request can wait inside Ollama. The model context is fixed at 4096 tokens and generated output at 512 tokens. Category context is capped at 30 entries. For browser sessions, reuse the existing API client with cookies enabled. In local development use `localhost` for both the frontend and the API, and set `CLIENT_URL` to the frontend's exact origin, including its port. For Postman, Bearer authentication is also supported.
+Send `POST /api/v1/assistant/event-draft` with a single `text` property (1–2000 characters after trimming). The route allows 10 requests per minute per account using the shared database rate-limit store and admits one generation across replicas in enforce mode or two when moderation is off. Apply migrations before enabling the assistant: `assistant_generation_slots` is required. Slots expire after 90 seconds if an API process crashes; model requests time out after 60 seconds. Ollama currently executes one generation at a time, so the second admitted request can wait inside Ollama. The model context is fixed at 4096 tokens and generated output at 512 tokens. Category context is capped at 30 entries. For browser sessions, reuse the existing API client with cookies enabled. In local development use `localhost` for both the frontend and the API, and set `CLIENT_URL` to the frontend's exact origin, including its port. For Postman, Bearer authentication is also supported.
 
 The bundled model remains Qwen3 1.7B. Each draft uses one inference request with worked examples: the model first selects a category name and copies original-language evidence phrases, then writes Ukrainian title/description suggestions. The backend converts supported explicit phrases into form values and leaves unknown or contradictory facts null. Explicit format, registration, and capacity phrases can also be recognized directly when the model misses or translates its evidence. Date-like location hints are discarded. If generated prose adds a recognized price, age, format, registration, or capacity fact absent from the source, that prose falls back to the original input, truncated to the field limit; this fallback can retain the source language. Evidence fields remain internal, so the HTTP response shape is unchanged. The result is an editable draft, not a publication: organizers review and submit it through the normal event validation flow.
 

@@ -65,7 +65,10 @@ export class ModerationStore implements ModerationStorePort {
   }
 
   create(
-    data: Pick<ReportEntity, 'reporterId' | 'objectType' | 'objectId' | 'reason' | 'text'>,
+    data: Pick<
+      ReportEntity,
+      'reporterId' | 'objectType' | 'objectId' | 'reason' | 'text' | 'targetDigest'
+    >,
     tx: TransactionContext
   ) {
     const reports = this.reports(tx);
@@ -74,6 +77,9 @@ export class ModerationStore implements ModerationStorePort {
         ...data,
         status: 'NEW',
         assignedModeratorId: null,
+        assignedAt: null,
+        resolvedAt: null,
+        resolvedBy: null,
         resolutionNotes: null
       })
     );
@@ -90,8 +96,8 @@ export class ModerationStore implements ModerationStorePort {
     return this.reports(tx).save(report);
   }
 
-  list(limit: number, status?: ReportStatus, cursor?: string) {
-    const query = this.reports()
+  list(limit: number, status?: ReportStatus, cursor?: string, tx?: TransactionContext) {
+    const query = this.reports(tx)
       .createQueryBuilder('report')
       .orderBy('report.createdAt', 'ASC')
       .addOrderBy('report.id', 'ASC')
@@ -130,8 +136,8 @@ export class ModerationStore implements ModerationStorePort {
   }
 
   expiredAccounts(now: Date, limit: number, tx: TransactionContext) {
-    return toEntityManager(tx).query<{ id: string }[]>(
-      `SELECT id FROM users WHERE status = 'BLOCKED_TEMPORARY' AND blocked_until <= $1
+    return toEntityManager(tx).query<{ id: string; blockedUntil: Date }[]>(
+      `SELECT id, blocked_until AS "blockedUntil" FROM users WHERE status = 'BLOCKED_TEMPORARY' AND blocked_until <= $1
        ORDER BY blocked_until, id LIMIT $2 FOR UPDATE SKIP LOCKED`,
       [now, limit]
     );

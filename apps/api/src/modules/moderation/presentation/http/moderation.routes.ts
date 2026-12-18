@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import type { Request, RequestHandler } from 'express';
-import type { UserRole } from '../../../users/index.js';
+import type { ModerationReport } from '../../domain/index.js';
 import { z } from 'zod';
 import { AppError } from '../../../../common/index.js';
 import { validateRequest } from '../../../../middlewares/index.js';
@@ -51,6 +51,11 @@ const account = z.discriminatedUnion('status', [
   z.strictObject({ status: z.enum(['ACTIVE', 'BLOCKED_PERMANENT']), reason: moderationText })
 ]);
 
+function reportView(report: ModerationReport) {
+  const { targetDigest: _digest, ...data } = report;
+  return data;
+}
+
 function actor(req: Request) {
   if (!req.user) throw new AppError('Authentication required', 401);
   return req.user;
@@ -62,7 +67,7 @@ export function createReportsRouter(requireAuth: RequestHandler, moderation: Mod
     '/',
     requireAuth,
     validateRequest({ body: reportInput }, async (req, res, { body }) => {
-      const report = await moderation.submit(actor(req), body);
+      const report = await moderation.reports.submit(actor(req), body);
       res
         .status(201)
         .json({ data: { id: report.id, status: report.status, createdAt: report.createdAt } });
@@ -71,43 +76,60 @@ export function createReportsRouter(requireAuth: RequestHandler, moderation: Mod
   return router;
 }
 
-export function createAdminModerationRouter(
-  moderation: ModerationUseCase,
-  requireAuth: RequestHandler,
-  requireRole: (...roles: UserRole[]) => RequestHandler
-) {
+export function createAdminModerationRouter(moderation: ModerationUseCase) {
   const router = Router();
-  router.use(requireAuth, requireRole('ADMIN'));
-  router.use((_req, res, next) => {
-    res.set('Cache-Control', 'private, no-store');
-    next();
-  });
   router.get(
     '/reports',
     validateRequest({ query: reportPage }, async (req, res, { query }) => {
-      const { items, nextCursor } = await moderation.list(query.limit, query.status, query.cursor);
-      res.json({ data: items, pagination: { nextCursor, hasMore: nextCursor !== null } });
+      const { items, nextCursor } = await moderation.reports.list(
+        actor(req),
+        query.limit,
+        query.status,
+        query.cursor
+      );
+      res.json({
+        data: items.map(reportView),
+        pagination: { nextCursor, hasMore: nextCursor !== null }
+      });
     })
   );
   router.get(
     '/reports/:id',
     validateRequest({ params: idParams }, async (req, res, { params }) => {
       const { id } = params;
-      const result = await moderation.inspect(actor(req), id, req.ip ?? null);
-      res.json({ data: result });
+      const result = await moderation.reports.inspect(actor(req), id, req.ip ?? null);
+      res.json({ data: { ...result, report: reportView(result.report) } });
     })
+  );
+  router.post(
+    '/reports/:id/takeover',
+    validateRequest(
+      {
+        params: idParams,
+        body: z.strictObject({ reason: moderationText })
+      },
+      async (req, res, { params, body }) => {
+        const report = await moderation.reports.takeOver(
+          actor(req),
+          params.id,
+          body.reason,
+          req.ip ?? null
+        );
+        res.json({ data: reportView(report) });
+      }
+    )
   );
   router.patch(
     '/reports/:id',
     validateRequest({ params: idParams, body: transition }, async (req, res, { params, body }) => {
-      const report = await moderation.transition(
+      const report = await moderation.reports.transition(
         actor(req),
         params.id,
         body.status,
         'notes' in body ? (body.notes ?? null) : null,
         req.ip ?? null
       );
-      res.json({ data: report });
+      res.json({ data: reportView(report) });
     })
   );
   router.patch(
@@ -115,7 +137,7 @@ export function createAdminModerationRouter(
     validateRequest(
       { params: contentParams, body: visibility },
       async (req, res, { params, body }) => {
-        const result = await moderation.visibility(
+        const result = await moderation.content.visibility(
           actor(req),
           params.type,
           params.id,
@@ -131,7 +153,7 @@ export function createAdminModerationRouter(
   router.patch(
     '/users/:id/status',
     validateRequest({ params: idParams, body: account }, async (req, res, { params, body }) => {
-      const result = await moderation.account(
+      const result = await moderation.accounts.account(
         actor(req),
         params.id,
         body.status,

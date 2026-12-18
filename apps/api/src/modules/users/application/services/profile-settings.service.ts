@@ -20,7 +20,7 @@ export class ProfileSettingsService {
     private readonly store: ProfileSettingsStore,
     private readonly cities: CityProvider,
     private readonly interests: InterestProvider,
-    private readonly textModeration?: TextModeration
+    private readonly textModeration: TextModeration
   ) {}
 
   async update(userId: string, patch: ProfileSettingsPatch): Promise<void> {
@@ -38,7 +38,7 @@ export class ProfileSettingsService {
       }
       patch = { ...patch, interestIds: ids };
     }
-    await this.textModeration?.assertAllowed(userId, {
+    await this.textModeration.assertAllowed(userId, {
       name: patch.name,
       bio: patch.bio,
       languages: patch.languages,

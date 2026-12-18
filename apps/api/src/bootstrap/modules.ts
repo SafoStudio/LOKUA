@@ -60,8 +60,8 @@ export function createModules(dataSource: DataSource) {
     notifications: notificationsModule.publisher,
     requireAuth: authModule.requireAuth,
     requireRole: authModule.requireRole,
-    textModerationUrl:
-      env.CONTENT_MODERATION_MODE === 'enforce' ? env.ASSISTANT_OLLAMA_URL : undefined
+    textModerationMode: env.CONTENT_MODERATION_MODE,
+    textModerationUrl: env.ASSISTANT_OLLAMA_URL
   });
   const adminUsersRouter = Router();
   adminUsersRouter.use(

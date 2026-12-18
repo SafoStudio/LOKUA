@@ -67,6 +67,7 @@ describe('onboarding with PostgreSQL', () => {
     app.use(
       '/onboarding',
       createOnboardingModule({
+        textModeration: { assertAllowed: async () => {} },
         dataSource: db,
         onboardingUsers: users.onboarding,
         cities: dictionaries.cities,

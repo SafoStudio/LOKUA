@@ -26,7 +26,7 @@ export interface CreateOnboardingModuleDependencies {
   audit: AuditLogger;
   requireAuth: RequestHandler;
   images: ImageOwnership;
-  textModeration?: TextModeration;
+  textModeration: TextModeration;
 }
 
 export function createOnboardingModule({

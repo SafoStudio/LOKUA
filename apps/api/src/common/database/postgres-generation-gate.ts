@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import type { DataSource } from 'typeorm';
 
-export interface AssistantGenerationGate {
-  tryAcquire(): Promise<(() => Promise<void>) | null>;
-}
+import type { GenerationGate } from '../types/generation-gate.js';
 
-export class PostgresAssistantGenerationGate implements AssistantGenerationGate {
-  constructor(private readonly dataSource: DataSource) {}
+export class PostgresGenerationGate implements GenerationGate {
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly consumer: 'assistant' | 'moderation' | 'shared'
+  ) {}
 
   async tryAcquire(): Promise<(() => Promise<void>) | null> {
     const leaseId = randomUUID();
@@ -17,14 +18,14 @@ export class PostgresAssistantGenerationGate implements AssistantGenerationGate 
        WHERE slot = (
          SELECT slot
          FROM assistant_generation_slots
-         WHERE expires_at IS NULL OR expires_at <= now()
+         WHERE (expires_at IS NULL OR expires_at <= now()) AND ($2 <> 'assistant' OR slot <> 1)
          ORDER BY slot
          FOR UPDATE SKIP LOCKED
          LIMIT 1
        )
        RETURNING slot
        ) SELECT slot FROM acquired`,
-      [leaseId]
+      [leaseId, this.consumer]
     );
     if (!slot) return null;
 

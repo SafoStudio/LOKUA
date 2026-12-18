@@ -28,9 +28,16 @@ describe('SetProfileUseCase', () => {
     onboardingUsers = createMockUserOnboardingProvider();
     audit = createMockAuditLogger();
     unitOfWork = createMockUnitOfWork();
-    useCase = new SetProfileUseCase(unitOfWork, stateRepository, onboardingUsers, audit, {
-      assertOwnedUrl: vi.fn()
-    });
+    useCase = new SetProfileUseCase(
+      unitOfWork,
+      stateRepository,
+      onboardingUsers,
+      audit,
+      {
+        assertOwnedUrl: vi.fn()
+      },
+      { assertAllowed: vi.fn() }
+    );
   });
 
   const validData = { name: 'Test User', mainPhotoUrl: 'https://example.com/photo.jpg' };
@@ -164,7 +171,9 @@ describe('SetProfileUseCase', () => {
         throw new Error('Foreign image');
       })
     };
-    useCase = new SetProfileUseCase(unitOfWork, stateRepository, onboardingUsers, audit, images);
+    useCase = new SetProfileUseCase(unitOfWork, stateRepository, onboardingUsers, audit, images, {
+      assertAllowed: vi.fn()
+    });
     vi.mocked(stateRepository.findByUserId).mockResolvedValueOnce(stateAfterDob());
     await expect(
       useCase.execute({ user: createMockAuthUser(), ip: null }, validData)
@@ -175,7 +184,9 @@ describe('SetProfileUseCase', () => {
 
   it('allows resubmitting the stored photo without requiring a fresh upload proof', async () => {
     const images = { assertOwnedUrl: vi.fn() };
-    useCase = new SetProfileUseCase(unitOfWork, stateRepository, onboardingUsers, audit, images);
+    useCase = new SetProfileUseCase(unitOfWork, stateRepository, onboardingUsers, audit, images, {
+      assertAllowed: vi.fn()
+    });
     vi.mocked(stateRepository.findByUserId).mockResolvedValueOnce({
       ...stateAfterDob(),
       mainPhotoUrl: validData.mainPhotoUrl

@@ -94,6 +94,10 @@ export class TypeOrmAccountDeletionStore implements AccountDeletionStore {
       'UPDATE event_participations SET application_message = NULL, removal_reason = NULL WHERE user_id = $1',
       [id]
     );
+    await manager.query(
+      "UPDATE reports SET target_digest = NULL WHERE object_type = 'PROFILE' AND object_id = $1",
+      [id]
+    );
     await manager.query('UPDATE reports SET text = $2 WHERE reporter_id = $1', [id, deletedName]);
     await manager.query(
       `UPDATE audit_logs SET before_state = NULL, after_state = NULL, ip = NULL, reason = NULL

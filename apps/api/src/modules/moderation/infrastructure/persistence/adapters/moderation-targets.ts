@@ -17,7 +17,8 @@ export async function readModerationTarget(
     const [row] = await manager.query<ModerationTarget[]>(
       `SELECT profile.id, profile.id AS "ownerId", NULL AS "eventId", NULL AS "organizerId",
               NULL AS "eventStatus", NULL AS "ageRestriction", false AS "eventHidden",
-              profile.status NOT IN ('PENDING_DELETION', 'DELETED') AS visible,
+              NULL AS "parentAuthorId",
+              profile.status = 'ACTIVE' AND profile.onboarding_completed AS visible,
               jsonb_build_object(
                 'name', profile.name, 'status', profile.status, 'bio', profile.bio,
                 'socialLinks', profile.social_links, 'photos', COALESCE((
@@ -46,7 +47,7 @@ export async function readModerationTarget(
             owner: 'target.author_id',
             visible: `event.status IN ('PUBLISHED', 'FULL') AND event.first_ends_at > now()
             AND NOT target.is_hidden_by_admin AND NOT target.is_archived
-            AND (target.parent_id IS NULL OR (parent.event_id = event.id AND NOT parent.is_archived AND NOT parent.is_hidden_by_admin))`,
+            AND (target.parent_id IS NULL OR (parent.event_id = event.id AND parent.parent_id IS NULL AND NOT parent.is_archived AND NOT parent.is_hidden_by_admin))`,
             content:
               "jsonb_build_object('text', target.text, 'parentId', target.parent_id, 'isHiddenByAdmin', target.is_hidden_by_admin, 'isArchived', target.is_archived)"
           }
@@ -62,6 +63,7 @@ export async function readModerationTarget(
     `SELECT ${targetId} AS id, ${source.owner} AS "ownerId", event.id AS "eventId",
             event.organizer_id AS "organizerId", event.status AS "eventStatus",
             event.age_restriction AS "ageRestriction", event.is_hidden_by_admin AS "eventHidden",
+            ${type === 'COMMENT' ? 'parent.author_id' : 'NULL'} AS "parentAuthorId",
             (${source.visible}) AS visible, ${source.content} AS content
      FROM events event ${source.join}
      WHERE ${targetId} = $1`,
