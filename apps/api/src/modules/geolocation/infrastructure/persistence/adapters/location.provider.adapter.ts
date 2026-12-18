@@ -29,7 +29,7 @@ export class LocationProviderAdapter implements LocationProvider {
     return location ? toLocationProjection(location, 'PUBLIC') : null;
   }
 
-  create(input: CreateLocationProviderInput): Promise<Location> {
-    return this.createLocation.execute(input);
+  createCatalog(input: CreateLocationProviderInput): Promise<Location> {
+    return this.createLocation.createCatalog(input);
   }
 }

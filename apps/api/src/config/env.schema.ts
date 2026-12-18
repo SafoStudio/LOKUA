@@ -15,6 +15,7 @@ export const envSchema = z
     CLIENT_URL: z.url(),
     DATABASE_URL: z.url(),
     DATABASE_URL_DIRECT: z.url().optional(),
+    NOMINATIM_MIN_INTERVAL_MS: z.coerce.number().int().min(1).max(60_000).default(1000),
     NOMINATIM_BASE_URL: z.url({ protocol: /^https?$/ }).optional(),
     ASSISTANT_OLLAMA_URL: z.url({ protocol: /^https?$/ }).optional(),
     CONTENT_MODERATION_MODE: z.enum(['enforce', 'off']).default('enforce'),

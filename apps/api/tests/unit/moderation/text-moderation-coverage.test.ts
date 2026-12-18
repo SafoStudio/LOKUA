@@ -126,17 +126,20 @@ describe('All user text writes pass through moderation before database mutations
       { findById: async () => ({ isActive: true, countryCode: 'UA' }) } as never,
       { findByCode: async () => ({ code: 'UA' }) } as never,
       { findById: async () => ({ status: 'ACTIVE' }) } as never,
-      moderation
+      moderation,
+      { run: vi.fn() }
     );
     await expect(
-      locations.execute({
-        name: 'Place',
-        address: 'Street',
-        cityId: 'city',
-        districtId: null,
-        createdBy: 'user',
-        exactCoordinates: { latitude: 50, longitude: 30 }
-      })
+      locations.execute(
+        {
+          name: 'Place',
+          address: 'Street',
+          cityId: 'city',
+          districtId: null,
+          exactCoordinates: { latitude: 50, longitude: 30 }
+        },
+        createMockAuthUser()
+      )
     ).rejects.toMatchObject({ statusCode: 422 });
     expect(create).not.toHaveBeenCalled();
   });

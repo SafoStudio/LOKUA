@@ -1,7 +1,10 @@
+import { MAX_OWNED_LOCATIONS } from '../../domain/location-limits.js';
 import type { LocationRepository } from '../index.js';
 import type { Location } from '../../index.js';
 import type { CityProvider, CountryProvider } from '../../../dictionaries/index.js';
-import type { UserProvider } from '../../../users/index.js';
+import type { UnitOfWork } from '../../../../common/index.js';
+import { findCurrentAccountForUpdate } from '../../../users/index.js';
+import type { AuthUser, AuthUserProvider } from '../../../users/index.js';
 import {
   isValidCoordinates,
   obfuscateCoordinates,
@@ -18,10 +21,8 @@ export interface CreateLocationUseCaseInput {
   districtId: string | null;
   countryCode?: string;
   exactCoordinates: { latitude: number; longitude: number };
-  publicCoordinates?: { latitude: number; longitude: number };
   provider?: string;
   providerPlaceId?: string | null;
-  createdBy: string | null;
 }
 
 export class CreateLocationUseCase {
@@ -29,11 +30,44 @@ export class CreateLocationUseCase {
     private readonly locationRepository: LocationRepository,
     private readonly cityProvider: CityProvider,
     private readonly countryProvider: CountryProvider,
-    private readonly userProvider: UserProvider,
-    private readonly textModeration?: TextModeration
+    private readonly users: AuthUserProvider,
+    private readonly textModeration: TextModeration,
+    private readonly unitOfWork: UnitOfWork
   ) {}
 
-  async execute(input: CreateLocationUseCaseInput): Promise<Location> {
+  async execute(input: CreateLocationUseCaseInput, session: AuthUser): Promise<Location> {
+    const { city, data } = await this.validate(input);
+    await this.textModeration.assertAllowed(session.id, { name: data.name, address: data.address });
+    return this.unitOfWork.run(async (tx) => {
+      const owner = await findCurrentAccountForUpdate(this.users, session, tx);
+      if (!owner) throw new LocationValidationError('Location owner is unavailable');
+      if ((await this.locationRepository.countOwned(owner.id, tx)) >= MAX_OWNED_LOCATIONS) {
+        throw new LocationValidationError('Location quota reached');
+      }
+      return this.locationRepository.create(
+        {
+          ...data,
+          createdBy: owner.id,
+          publicCoordinates: { latitude: city.latitude, longitude: city.longitude }
+        },
+        tx
+      );
+    });
+  }
+
+  async createCatalog(
+    input: CreateLocationUseCaseInput & {
+      publicCoordinates?: { latitude: number; longitude: number };
+    }
+  ): Promise<Location> {
+    const { data } = await this.validate(input);
+    const publicCoordinates =
+      input.publicCoordinates ?? obfuscateCoordinates(data.exactCoordinates);
+    if (!isValidCoordinates(publicCoordinates)) throw new InvalidCoordinatesError();
+    return this.locationRepository.create({ ...data, publicCoordinates, createdBy: null });
+  }
+
+  private async validate(input: CreateLocationUseCaseInput) {
     if (!isValidCoordinates(input.exactCoordinates)) {
       throw new InvalidCoordinatesError();
     }
@@ -58,41 +92,18 @@ export class CreateLocationUseCase {
       throw new LocationValidationError('District does not belong to the city');
     }
 
-    if (input.createdBy) {
-      const user = await this.userProvider.findById(input.createdBy);
-      if (user?.status !== 'ACTIVE') {
-        throw new LocationValidationError('Location owner is unavailable');
-      }
-    }
-
-    let publicCoordinates: { latitude: number; longitude: number };
-    if (input.publicCoordinates) {
-      if (!isValidCoordinates(input.publicCoordinates)) {
-        throw new InvalidCoordinatesError(
-          'Invalid public coordinates. Latitude must be in [-90, 90], Longitude in [-180, 180]'
-        );
-      }
-      publicCoordinates = input.publicCoordinates;
-    } else {
-      publicCoordinates = obfuscateCoordinates(input.exactCoordinates);
-    }
-
-    if (input.createdBy)
-      await this.textModeration?.assertAllowed(input.createdBy, {
+    return {
+      city,
+      data: {
         name: input.name,
-        address: input.address
-      });
-    return this.locationRepository.create({
-      name: input.name,
-      address: input.address,
-      cityId: input.cityId,
-      districtId: input.districtId,
-      countryCode,
-      exactCoordinates: input.exactCoordinates,
-      publicCoordinates,
-      provider: input.provider ?? 'manual',
-      providerPlaceId: input.providerPlaceId ?? null,
-      createdBy: input.createdBy
-    });
+        address: input.address,
+        cityId: input.cityId,
+        districtId: input.districtId,
+        countryCode,
+        exactCoordinates: input.exactCoordinates,
+        provider: input.provider ?? 'manual',
+        providerPlaceId: input.providerPlaceId ?? null
+      }
+    };
   }
 }

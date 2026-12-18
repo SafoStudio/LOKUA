@@ -11,9 +11,6 @@ export class GeocodingCacheEntity {
   @Column({ type: 'varchar', length: 64, name: 'query_hash' })
   queryHash!: string;
 
-  @Column({ type: 'text', name: 'raw_query' })
-  rawQuery!: string;
-
   @Column({ type: 'text', name: 'formatted_address' })
   formattedAddress!: string;
 

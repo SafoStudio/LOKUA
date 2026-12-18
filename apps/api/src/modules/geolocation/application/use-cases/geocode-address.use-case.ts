@@ -26,7 +26,9 @@ export class GeocodeAddressUseCase {
     const city = input.city?.trim() || undefined;
     const countryCode = input.countryCode?.trim().toUpperCase() || undefined;
     const normalized = JSON.stringify([
+      'forward-v2',
       this.geocodingProvider.providerName,
+      this.geocodingProvider.cacheNamespace,
       address.toLowerCase(),
       city?.toLowerCase(),
       countryCode
@@ -71,7 +73,6 @@ export class GeocodeAddressUseCase {
 
     await this.cacheRepository.save({
       queryHash,
-      rawQuery: address,
       formattedAddress: result.formattedAddress,
       city: result.city,
       district: result.district,

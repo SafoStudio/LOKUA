@@ -2,7 +2,7 @@ import type { DataSource } from 'typeorm';
 import { Router } from 'express';
 import { env } from '../config/env.js';
 import { createAssistantModule } from '../modules/assistant/index.js';
-import { startBatchWorker } from '../common/index.js';
+import { AppError, startBatchWorker } from '../common/index.js';
 import { createDictionariesModule } from '../modules/dictionaries/index.js';
 import {
   createProfilePhotosRouter,
@@ -84,10 +84,16 @@ export function createModules(dataSource: DataSource) {
     dataSource,
     cities: dictionariesModule.cities,
     countries: dictionariesModule.countries,
-    users: usersModule.users,
+    users: usersModule.authUsers,
     requireAuth: authModule.requireAuth,
     rateLimit: authModule.rateLimit,
-    textModeration: moderationModule.textModeration
+    textModeration: moderationModule.textModeration ?? {
+      async assertAllowed() {
+        if (env.CONTENT_MODERATION_MODE !== 'off') {
+          throw new AppError('Location moderation is unavailable', 503);
+        }
+      }
+    }
   });
 
   const eventsModule = createEventsModule({

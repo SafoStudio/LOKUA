@@ -2,7 +2,6 @@ import type { GeocodingCache } from '../../domain/index.js';
 
 export interface CreateGeocodingCacheInput {
   queryHash: string;
-  rawQuery: string;
   formattedAddress: string;
   city: string;
   district?: string | null;

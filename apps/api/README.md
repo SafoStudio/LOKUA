@@ -74,8 +74,27 @@ Use the public frontend origin. OAuth success redirects and the WebAuthn origin 
 
 Configure the address of a geocoder authorized to process your application's address and coordinate queries.
 When unset, forward and reverse geocoding are unavailable. Location storage and catalog searches are independent of this setting.
-The API coordinates a one-request-per-second upstream limit across replicas. See the
+The API coordinates requests across replicas. `NOMINATIM_MIN_INTERVAL_MS` defaults to 1000
+and accepts 1 to 60000 ms. Set it to the interval authorized for the configured provider. See the
 [OSMF public Nominatim policy](https://operations.osmfoundation.org/policies/nominatim/) for restrictions on the public instance.
+
+Forward results expire after 24 hours. The database stores the result and a hash scoped to
+the provider endpoint. Reverse results stay in process memory for 30 seconds, up to 256 keys.
+Provider logs record status and timing without the query. Busy responses include `Retry-After`.
+
+### Location privacy and migration
+
+Deploy `1795784659677-ProtectGeodata` together with the updated API and deletion worker.
+Stop old workers before migrating. This clears the previous geocoding cache, drops the original
+query column and removes private addresses already detached from their owners. Rolling back
+restores the column but cannot restore deleted data.
+
+Each account can own up to 500 private locations. The server derives their public point
+from the city center. A draft may reference a public venue without removing it from search.
+Once published, an offline event protects its current venue and snapshot while the references
+exist, including after cancellation or completion. Event cards apply their own viewer permissions.
+At final account deletion, unused private venues are deleted. Referenced venues and snapshots
+retain city-level data, with names replaced by the city, addresses cleared and precise points removed.
 
 #### JWT_ACCESS_SECRET / JWT_REFRESH_SECRET _Secrets (≥ 32 chars)_
 
@@ -470,7 +489,8 @@ _Graceful shutdown: server.ts handles SIGTERM/SIGINT — closes the HTTP server,
 Text moderation uses the existing local `qwen3:1.7b-q4_K_M` model. Apply migrations with
 `pnpm --filter api m:run` and restart the API. It is active when `ASSISTANT_OLLAMA_URL`
 is configured and `CONTENT_MODERATION_MODE=enforce` (the default). Set the mode to `off`
-to disable it explicitly. Without an Ollama URL the feature is inactive. Once active,
+to disable it explicitly. Without an Ollama URL, user-created locations return 503 in enforce mode.
+Other modules leave the feature inactive when the URL is missing. Once active,
 an unavailable model, invalid model response or exhausted shared inference capacity
 returns 503 and prevents the write; it does not approve unchecked content.
 

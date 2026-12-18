@@ -3,15 +3,18 @@ import type { RequestHandler } from 'express';
 import type { RequestRateLimitFactory } from '../../middlewares/request-rate-limit.js';
 import type { DataSource } from 'typeorm';
 import type { CityProvider, CountryProvider } from '../dictionaries/index.js';
-import type { UserProvider } from '../users/index.js';
+import type { AuthUserProvider } from '../users/index.js';
 import type { TextModeration } from '../moderation/index.js';
 import { env } from '../../config/env.js';
-import { startBatchWorker } from '../../common/index.js';
+import { startBatchWorker, TypeOrmUnitOfWork } from '../../common/index.js';
 import type { GeocodingProvider } from './application/index.js';
 import type { ReverseGeocodingProvider } from './application/index.js';
 import type { LocationProvider } from './application/index.js';
 import { CreateLocationUseCase } from './application/index.js';
-import { FindPublicLocationByIdUseCase } from './application/index.js';
+import {
+  FindExactLocationByIdUseCase,
+  FindPublicLocationByIdUseCase
+} from './application/index.js';
 import { SearchLocationsNearbyUseCase } from './application/index.js';
 import { SearchLocationsInBBoxUseCase } from './application/index.js';
 import { GeocodeAddressUseCase } from './application/index.js';
@@ -26,19 +29,19 @@ import { createGeolocationController } from './presentation/http/geolocation.con
 import { createGeolocationRouter } from './presentation/http/geolocation.routes.js';
 import { reserveGeocodingSlot } from './infrastructure/persistence/adapters/geocoding-request-slot.js';
 
-const geocodingCacheTtlSeconds = 30 * 24 * 3600;
+const geocodingCacheTtlSeconds = 24 * 3600;
 const cacheCleanupIntervalMs = 60 * 60_000;
 
 export interface CreateGeolocationModuleDependencies {
   dataSource: DataSource;
   cities: CityProvider;
   countries: CountryProvider;
-  users: UserProvider;
+  users: AuthUserProvider;
   requireAuth: RequestHandler;
   geocodingProvider?: GeocodingProvider;
   reverseGeocodingProvider?: ReverseGeocodingProvider;
   rateLimit?: RequestRateLimitFactory;
-  textModeration?: TextModeration;
+  textModeration: TextModeration;
 }
 
 export function createGeolocationModule({
@@ -62,7 +65,8 @@ export function createGeolocationModule({
 
   const defaultNominatim = new NominatimGeocodingProvider({
     baseUrl: env.NOMINATIM_BASE_URL,
-    acquireSlot: () => reserveGeocodingSlot(dataSource)
+    minIntervalMs: env.NOMINATIM_MIN_INTERVAL_MS,
+    acquireSlot: () => reserveGeocodingSlot(dataSource, env.NOMINATIM_MIN_INTERVAL_MS)
   });
   const geoProvider = geocodingProvider ?? defaultNominatim;
   const reverseGeoProvider = reverseGeocodingProvider ?? defaultNominatim;
@@ -72,7 +76,8 @@ export function createGeolocationModule({
     cities,
     countries,
     users,
-    textModeration
+    textModeration,
+    new TypeOrmUnitOfWork(dataSource)
   );
 
   const searchNearby = new SearchLocationsNearbyUseCase(locationRepository, NEARBY_SEARCH_LIMITS);
@@ -85,13 +90,10 @@ export function createGeolocationModule({
 
   const reverseGeocode = new ReverseGeocodeUseCase(reverseGeoProvider);
 
-  const discoverableLocations = {
-    findById: (id: string) => locationRepository.findDiscoverableById(id)
-  };
   const controller = createGeolocationController({
     createLocation,
-    findExactById: (id, viewerId) => locationRepository.findExactById(id, viewerId),
-    findPublicLocationById: new FindPublicLocationByIdUseCase(discoverableLocations),
+    findExactById: new FindExactLocationByIdUseCase(locationRepository),
+    findPublicLocationById: new FindPublicLocationByIdUseCase(locationRepository),
     searchNearby,
     searchInBBox,
     geocodeAddress,
@@ -111,8 +113,7 @@ export function createGeolocationModule({
     startCacheCleanup: () =>
       startBatchWorker(
         async () => {
-          await cacheRepository.deleteExpired();
-          return false;
+          return (await cacheRepository.deleteExpired()) > 0;
         },
         cacheCleanupIntervalMs,
         'Geocoding cache cleanup failed'

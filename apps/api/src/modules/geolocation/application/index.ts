@@ -48,4 +48,5 @@ export {
   type GeocodeAddressUseCaseConfig
 } from './use-cases/geocode-address.use-case.js';
 
+export { FindExactLocationByIdUseCase } from './use-cases/find-exact-location-by-id.use-case.js';
 export { ReverseGeocodeUseCase } from './use-cases/reverse-geocode.use-case.js';
