@@ -62,6 +62,7 @@ export function toPublicEventView(event: Event) {
 export function toFeedEventView(event: FeedEvent) {
   return {
     ...toPublicEventView(event),
+    tags: event.tags ?? [],
     status: event.status,
     hasAvailablePlaces: event.hasAvailablePlaces,
     distanceMeters: event.distanceMeters

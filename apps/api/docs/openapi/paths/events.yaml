@@ -12,6 +12,10 @@
       - CookieAuth: []
       - BearerAuth: []
     parameters:
+      - name: view
+        in: query
+        description: CATALOG paginates cross-city upcoming events by start date. FEATURED ranks the default city feed by publication time and approved participation, with the usual online fallback and no pagination. Both require DATE sorting and omit cityId.
+        schema: { type: string, enum: [CATALOG, FEATURED] }
       - name: limit
         in: query
         schema: { type: integer, minimum: 1, maximum: 50, default: 20 }

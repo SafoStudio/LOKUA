@@ -14,6 +14,7 @@ import type { EventEntity } from '../../index.js';
 import { EventLocationSnapshotEntity } from '../../index.js';
 
 interface FeedRow {
+  feed_tags: string[];
   feed_available: boolean;
   feed_start: string;
   feed_distance?: number;
@@ -39,17 +40,21 @@ export class EventFeedRepositoryAdapter implements EventFeedRepository, Organize
         throw new AppError('Invalid cursor', 400);
       }
     }
-    const requestedSource = query.bounds
-      ? 'MAP'
-      : query.format === 'ONLINE'
-        ? 'ONLINE'
-        : query.format === 'OFFLINE' || query.origin
-          ? 'CITY'
-          : undefined;
+    const requestedSource =
+      query.view === 'CATALOG'
+        ? 'CATALOG'
+        : query.bounds
+          ? 'MAP'
+          : query.format === 'ONLINE'
+            ? 'ONLINE'
+            : query.format === 'OFFLINE' || query.origin
+              ? 'CITY'
+              : undefined;
     if (
       cursor &&
       ((requestedSource !== undefined && cursor.source !== requestedSource) ||
         (cursor.source === 'MAP' && !query.bounds) ||
+        (cursor.source === 'CATALOG' && !query.view) ||
         (cursor.distanceMeters !== undefined) !== Boolean(query.origin))
     ) {
       throw new AppError('Invalid cursor for the requested event view', 400);
@@ -80,6 +85,10 @@ export class EventFeedRepositoryAdapter implements EventFeedRepository, Organize
         ageRestrictions: query.ageRestrictions
       })
       .addSelect(availability, 'feed_available')
+      .addSelect(
+        'ARRAY(SELECT t.name FROM event_tags et JOIN tags t ON t.id = et.tag_id WHERE et.event_id = event.id ORDER BY t.name)',
+        'feed_tags'
+      )
       .addSelect(
         `to_char(event.first_starts_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
         'feed_start'
@@ -143,8 +152,23 @@ export class EventFeedRepositoryAdapter implements EventFeedRepository, Organize
       });
     }
 
-    const run = (source: 'CITY' | 'ONLINE' | 'MAP') => {
+    const run = (source: NonNullable<EventCursor['source']>) => {
       const scoped = builder.clone();
+      if (query.view === 'FEATURED') {
+        // Doubling the number of participants offsets one week of publication age.
+        scoped
+          .addSelect(
+            `EXTRACT(EPOCH FROM COALESCE(event.published_at, event.created_at)) / 604800 +
+            LOG(2::numeric, 1 + (SELECT COUNT(*) FROM event_participations p
+              WHERE p.event_id = event.id AND p.status = 'APPROVED' AND p.user_id <> event.organizer_id))`,
+            'featured_score'
+          )
+          .orderBy('featured_score', 'DESC')
+          .addOrderBy('event.id', 'ASC');
+      }
+      if (source === 'CATALOG') {
+        return scoped.getRawAndEntities<FeedRow>();
+      }
       if (source === 'ONLINE') {
         scoped.andWhere("event.format = 'ONLINE'");
       } else if (query.bounds || query.origin) {
@@ -193,7 +217,14 @@ export class EventFeedRepositoryAdapter implements EventFeedRepository, Organize
 
     let source = requestedSource ?? cursor?.source ?? 'CITY';
     let page = await run(source);
-    if (!cursor && !query.format && !query.bounds && !query.origin && !page.entities.length) {
+    if (
+      query.view !== 'CATALOG' &&
+      !cursor &&
+      !query.format &&
+      !query.bounds &&
+      !query.origin &&
+      !page.entities.length
+    ) {
       source = 'ONLINE';
       page = await run(source);
     }
@@ -202,6 +233,7 @@ export class EventFeedRepositoryAdapter implements EventFeedRepository, Organize
       const row = page.raw[index];
       return {
         ...toEvent(entity),
+        tags: row.feed_tags,
         hasAvailablePlaces: row.feed_available,
         distanceMeters: row.feed_distance,
         districtName: row.feed_district_name,
@@ -215,7 +247,7 @@ export class EventFeedRepositoryAdapter implements EventFeedRepository, Organize
     return {
       items,
       nextCursor:
-        last && page.entities.length > query.limit
+        query.view !== 'FEATURED' && last && page.entities.length > query.limit
           ? encodeEventCursor({
               id: last.id,
               firstStartsAt: page.raw[items.length - 1].feed_start,
