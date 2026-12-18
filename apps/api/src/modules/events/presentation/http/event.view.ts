@@ -62,6 +62,7 @@ export function toPublicEventView(event: Event) {
 export function toFeedEventView(event: FeedEvent) {
   return {
     ...toPublicEventView(event),
+    tags: event.tags ?? [],
     status: event.status,
     hasAvailablePlaces: event.hasAvailablePlaces,
     distanceMeters: event.distanceMeters
@@ -135,6 +136,7 @@ export function toMapEventView(event: FeedEvent) {
     status: event.status,
     hasAvailablePlaces: event.hasAvailablePlaces,
     coordinates: event.mapCoordinates,
+    cityName: event.cityName,
     districtName: event.districtName ?? null
   };
 }

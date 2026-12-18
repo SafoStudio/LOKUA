@@ -5,8 +5,9 @@ export function createAccountEmails(
   clientUrl: string
 ) {
   return {
-    sendSignup: async (to: string, token: string) => {
+    sendSignup: async (to: string, token: string, next?: string) => {
       const url = new URL('/register', clientUrl);
+      if (next) url.searchParams.set('next', next);
       url.hash = new URLSearchParams({ email: to, verificationToken: token }).toString();
       await emailService.sendNotificationEmail({
         to,

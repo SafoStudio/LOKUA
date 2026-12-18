@@ -1,0 +1,147 @@
+'use client';
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+import { useState } from 'react';
+import { Screen } from '@/modules/account/screen';
+import { Gate, CreateLink, useSession } from '@/modules/account/session';
+import { api, useResource, useAction } from '@/shared/api/member';
+import { Button } from '@/shared/ui/controls';
+import { OrganizerActions } from '@/modules/events/ui/organizer-actions';
+import { participationLabels } from '@/modules/events/ui/participation';
+const tabs = {
+  GOING: 'Іду',
+  APPLICATIONS: 'Заявки',
+  ORGANIZING: 'Організовую',
+  DRAFTS: 'Чернетки',
+  PAST: 'Минулі'
+};
+const states: Record<string, string> = {
+  DRAFT: 'Чернетка',
+  PUBLISHED: 'Опубліковано',
+  FULL: 'Місць немає',
+  COMPLETED: 'Завершена',
+  CANCELLED: 'Скасована'
+};
+type Item = {
+  id: string;
+  title: string;
+  status: string;
+  participationStatus: string | null;
+  isOrganizer: boolean;
+};
+function Cabinet() {
+  const { user } = useSession();
+  const initial = useSearchParams().get('tab') || 'GOING';
+  const [tab, setTab] = useState<keyof typeof tabs>(
+    Object.hasOwn(tabs, initial) ? (initial as keyof typeof tabs) : 'GOING'
+  );
+  const [cursor, setCursor] = useState('');
+  const action = useAction();
+  const list = useResource<{ data: Item[]; pagination: { nextCursor: string | null } }>(
+    '/api/v1/events/me?tab=' + tab + (cursor ? '&cursor=' + encodeURIComponent(cursor) : '')
+  );
+  return (
+    <div className="form-stack">
+      <div className="flex flex-wrap items-center gap-4 border-y border-rule py-4">
+        <strong className="mr-auto">{user?.name}</strong>
+        <Link href="/account/profile" className="text-link">
+          Редагувати профіль
+        </Link>
+        {user?.role === 'ADMIN' && (
+          <Link href="/admin" className="text-link">
+            Модерація
+          </Link>
+        )}
+        <Button
+          disabled={action.pending}
+          onClick={() =>
+            action.run(async () => {
+              await api('/api/v1/auth/logout', 'POST');
+              location.replace('/');
+            })
+          }
+        >
+          Вийти
+        </Button>
+      </div>
+      <nav aria-label="Розділи моїх подій" className="flex flex-wrap gap-2">
+        {Object.entries(tabs)
+          .filter(([key]) => !['ORGANIZING', 'DRAFTS'].includes(key) || user?.canOrganize)
+          .map(([key, label]) => (
+            <button
+              key={key}
+              className="action-link aria-pressed:bg-accent aria-pressed:text-paper"
+              aria-pressed={tab === key}
+              onClick={() => {
+                setCursor('');
+                setTab(key as keyof typeof tabs);
+              }}
+            >
+              {label}
+            </button>
+          ))}
+      </nav>
+      {tab === 'ORGANIZING' || tab === 'DRAFTS' ? (
+        <div>
+          <CreateLink />
+        </div>
+      ) : null}
+      {list.error ? (
+        <Button onClick={list.reload}>{list.error} Повторити</Button>
+      ) : !list.data ? (
+        <p>Завантаження…</p>
+      ) : !list.data.data.length ? (
+        <p>
+          Тут поки немає подій.{' '}
+          <Link className="text-link" href="/">
+            Переглянути афішу
+          </Link>
+        </p>
+      ) : (
+        <ul>
+          {list.data.data.map((item) => (
+            <li key={item.id} className="section-rule">
+              <Link
+                className="text-lg font-semibold hover:underline"
+                href={
+                  item.status === 'DRAFT' ? '/events/new?draft=' + item.id : '/events/' + item.id
+                }
+              >
+                {item.title}
+              </Link>
+              <p className="text-muted">
+                {item.isOrganizer
+                  ? states[item.status]
+                  : participationLabels[item.participationStatus || ''] || states[item.status]}
+              </p>
+              {item.isOrganizer && (
+                <OrganizerActions id={item.id} status={item.status} refresh={list.reload} />
+              )}
+              {item.isOrganizer && ['PUBLISHED', 'FULL'].includes(item.status) && (
+                <Link className="text-link" href={'/account/applications?event=' + item.id}>
+                  Заявки на подію
+                </Link>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="flex gap-2">
+        {cursor && <Button onClick={() => setCursor('')}>На початок</Button>}
+        {list.data?.pagination.nextCursor && (
+          <Button onClick={() => setCursor(list.data!.pagination.nextCursor!)}>Наступні</Button>
+        )}
+      </div>
+      {action.error && <p role="alert">{action.error}</p>}
+    </div>
+  );
+}
+export default function Page() {
+  return (
+    <Screen title="Мої події">
+      <Gate next="/account">
+        <Cabinet />
+      </Gate>
+    </Screen>
+  );
+}

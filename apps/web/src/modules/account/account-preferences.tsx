@@ -1,0 +1,86 @@
+'use client';
+import { useState } from 'react';
+import { api, useAction, useResource, type Envelope } from '@/shared/api/member';
+import { endpoints } from '@/shared/api/backend/endpoints';
+import { Input, Button } from '@/shared/ui/controls';
+export function AccountPreferences() {
+  const pref = useResource<Envelope<{ emailEnabled: boolean }>>(
+    endpoints.notifications.notificationsPreferences
+  );
+  const update = useAction();
+  const deletion = useAction();
+  const [sent, setSent] = useState(false);
+  return (
+    <section className="section-rule form-stack">
+      <h2 className="editorial-title text-3xl">Налаштування акаунта</h2>
+      {pref.data ? (
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={pref.data.data.emailEnabled}
+            disabled={update.pending}
+            onChange={(e) => {
+              const emailEnabled = e.target.checked;
+              void update.run(async () => {
+                await api(endpoints.notifications.notificationsPreferences, 'PATCH', {
+                  emailEnabled
+                });
+                pref.reload();
+              });
+            }}
+          />
+          Отримувати сповіщення про події поштою
+        </label>
+      ) : (
+        pref.error && <Button onClick={pref.reload}>Повторити завантаження налаштувань</Button>
+      )}
+      {update.error && <p role="alert">{update.error}</p>}
+      <details>
+        <summary className="cursor-pointer py-2">Видалити акаунт</summary>
+        <div className="form-stack">
+          <p>
+            Майбутні події, які ви організовуєте, буде скасовано. Для відновлення акаунта є 30 днів.
+          </p>
+          <Button
+            disabled={deletion.pending}
+            onClick={() =>
+              deletion.run(async () => {
+                await api(endpoints.accountDeletion.authAccountDeletionCode, 'POST');
+                setSent(true);
+              })
+            }
+          >
+            {sent ? 'Надіслати код повторно' : 'Отримати код підтвердження'}
+          </Button>
+          {sent && (
+            <form
+              className="form-stack"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const code = String(new FormData(e.currentTarget).get('code')).trim();
+                void deletion.run(async () => {
+                  await api(
+                    endpoints.accountDeletion.authAccount,
+                    'DELETE',
+                    { proof: { method: 'email', code } },
+                    false
+                  );
+                  location.replace('/account/restore');
+                });
+              }}
+            >
+              <label>
+                Код із листа
+                <Input name="code" required autoComplete="one-time-code" />
+              </label>
+              <Button type="submit" disabled={deletion.pending}>
+                Підтвердити видалення акаунта
+              </Button>
+            </form>
+          )}
+          {deletion.error && <p role="alert">{deletion.error}</p>}
+        </div>
+      </details>
+    </section>
+  );
+}

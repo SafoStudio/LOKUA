@@ -36,6 +36,7 @@ type Timing =
   | 'week'
   | 'fortnight'
   | 'month'
+  | 'three-weeks'
   | 'ongoing'
   | 'yesterday'
   | 'three-days'
@@ -45,6 +46,7 @@ type Timing =
 export interface DemoScenario {
   key: string;
   title: string;
+  description?: string;
   category: string;
   city: 'kyiv' | 'lviv' | 'odesa';
   timing: Timing;
@@ -61,7 +63,9 @@ export interface DemoScenario {
 export const demoScenarios: DemoScenario[] = [
   {
     key: 'run',
-    title: 'Пробіжка та кава сьогодні',
+    title: 'Ранкове коло й кава після фінішу',
+    description:
+      'Біжимо п’ять кілометрів у розмовному темпі. Після фінішу зайдемо на каву — можна прийти й на свою першу пробіжку.',
     category: 'sport',
     city: 'kyiv',
     timing: 'soon',
@@ -69,7 +73,9 @@ export const demoScenarios: DemoScenario[] = [
   },
   {
     key: 'requests',
-    title: 'Настільні ігри: набір за заявками',
+    title: 'Настільний вечір для нової компанії',
+    description:
+      'Розкладемо «Каркасон» і зіграємо кілька коротких партій. Правила поясню за столом, досвід не потрібен.',
     category: 'board-games',
     city: 'kyiv',
     timing: 'tomorrow',
@@ -78,7 +84,9 @@ export const demoScenarios: DemoScenario[] = [
   },
   {
     key: 'full',
-    title: 'Камерний концерт: місць немає',
+    title: 'Акустичний вечір у малому колі',
+    description:
+      'Збираємо компанію на камерний виступ. Після останньої пісні залишимося обговорити улюблені композиції.',
     category: 'music',
     city: 'kyiv',
     timing: 'weekend',
@@ -89,7 +97,9 @@ export const demoScenarios: DemoScenario[] = [
   },
   {
     key: 'weekend',
-    title: 'Фотопрогулянка вихідного дня',
+    title: 'Фотопрогулянка старим Подолом',
+    description:
+      'Шукаємо світло у двориках і фотографуємо деталі фасадів. Беріть камеру або телефон, наприкінці оберемо по одному кадру.',
     category: 'art',
     city: 'kyiv',
     timing: 'weekend',
@@ -97,7 +107,9 @@ export const demoScenarios: DemoScenario[] = [
   },
   {
     key: 'online',
-    title: 'Frontend Meetup онлайн',
+    title: 'Фронтенд за чашкою кави',
+    description:
+      'Покажемо по одному маленькому проєкту й обговоримо, як його покращити. Початківцям теж раді.',
     category: 'it',
     city: 'kyiv',
     timing: 'week',
@@ -115,11 +127,33 @@ export const demoScenarios: DemoScenario[] = [
   },
   {
     key: 'month',
-    title: 'Волонтерська зустріч наступного місяця',
+    title: 'Збираємо книжки для спільної полиці',
+    description:
+      'Розсортуємо книжки й підпишемо рекомендації майбутнім читачам. Можна принести свою улюблену книжку або просто долучитися до команди.',
     category: 'other',
     city: 'kyiv',
     timing: 'month',
     interest: 'волонтерство'
+  },
+  {
+    key: 'kyiv-sketch',
+    title: 'Міський скетчбук: малюємо за кавою',
+    description:
+      'Сядемо біля вікна й намалюємо кілька швидких замальовок вулиці. Візьміть блокнот та олівець, рештою поділимося.',
+    category: 'art',
+    city: 'kyiv',
+    timing: 'three-weeks',
+    interest: 'скетчинг'
+  },
+  {
+    key: 'kyiv-books',
+    title: 'Книжковий обмін на Подолі',
+    description:
+      'Принесіть одну книжку, яку хочете передати далі. За кавою познайомимося й розкажемо, чому обрали саме її.',
+    category: 'education',
+    city: 'kyiv',
+    timing: 'month',
+    interest: 'книги'
   },
   {
     key: 'hidden',
@@ -272,7 +306,9 @@ export function demoSchedule(scenario: DemoScenario, now: Date) {
           ? 7
           : scenario.timing === 'fortnight'
             ? 14
-            : 30;
+            : scenario.timing === 'three-weeks'
+              ? 21
+              : 30;
     if (scenario.timing === 'weekend') {
       offset = day.getUTCDay() === 0 ? 0 : (6 - day.getUTCDay() + 7) % 7;
       if (day.getTime() + offset * 24 * hour <= now.getTime() + hour) offset += 7;

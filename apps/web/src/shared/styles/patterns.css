@@ -1,0 +1,76 @@
+@utility page-shell {
+  @apply mx-auto w-full max-w-6xl px-5 sm:px-10;
+}
+@utility section-rule {
+  @apply border-t border-rule py-5;
+}
+@utility editorial-title {
+  @apply font-serif font-normal tracking-tight leading-none;
+}
+@utility action-link {
+  @apply inline-flex min-h-11 items-center justify-center gap-2 border border-rule px-4 text-accent hover:border-accent focus-visible:outline-2 focus-visible:outline-accent;
+}
+@utility primary-action {
+  @apply inline-flex min-h-12 cursor-pointer items-center justify-center bg-accent px-5 font-semibold text-paper hover:bg-ink disabled:cursor-default disabled:opacity-50;
+}
+@utility text-link {
+  @apply text-accent underline underline-offset-4;
+}
+@utility form-stack {
+  @apply grid content-start gap-4;
+}
+.form-stack label > :is(input:not([type='checkbox']), textarea, select) {
+  margin-top: 0.35rem;
+}
+.form-stack textarea {
+  width: 100%;
+  min-height: 6rem;
+  border: 1px solid var(--rule);
+  padding: 0.7rem;
+}
+@utility control {
+  @apply min-h-11 rounded-none border border-rule bg-transparent text-ink focus-visible:outline-2 focus-visible:outline-accent;
+}
+
+.shared-select option {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+@supports (appearance: base-select) {
+  .shared-select,
+  .shared-select::picker(select) {
+    appearance: base-select;
+  }
+
+  .shared-select::picker-icon {
+    display: none;
+  }
+
+  .shared-select::picker(select) {
+    margin-block: 4px;
+    padding: 4px;
+    border: 1px solid var(--rule);
+    background: var(--paper);
+    color: var(--ink);
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--ink) 14%, transparent);
+  }
+
+  .shared-select option {
+    min-height: 2.75rem;
+    padding-inline: 0.75rem;
+  }
+
+  .shared-select option:is(:hover, :focus-visible) {
+    background: color-mix(in srgb, var(--accent) 12%, var(--paper));
+  }
+
+  .shared-select option:checked {
+    background: var(--accent);
+    color: var(--paper);
+  }
+
+  .shared-select:open + svg {
+    rotate: 180deg;
+  }
+}

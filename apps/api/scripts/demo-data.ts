@@ -137,11 +137,76 @@ async function hasCurrentExample(
   return result.rows.length > 0;
 }
 
+// Meeting points for fictional demo events. Public positions follow the district/city policy.
+function demoVenue(scenario: DemoScenario): [string, string, number, number] {
+  if (scenario.city === 'lviv') {
+    if (scenario.key === 'lviv-art')
+      return ['Парк Івана Франка', 'Львів, вул. Університетська', 24.0206, 49.8393];
+    return ['Площа Ринок', 'Львів, площа Ринок', 24.0316, 49.8419];
+  }
+  if (scenario.city === 'odesa') {
+    if (scenario.key === 'odesa-yoga')
+      return ['Ланжерон', 'Одеса, набережна Ланжерон', 30.7652, 46.4759];
+    return ['Міський сад', 'Одеса, вул. Дерибасівська', 30.7338, 46.4854];
+  }
+  if (['weekend', 'kyiv-books'].includes(scenario.key))
+    return ['Контрактова площа', 'Київ, Контрактова площа', 30.5176, 50.4648];
+  if (scenario.key === 'run')
+    return ['Оболонська набережна', 'Київ, Оболонська набережна', 30.5214, 50.5008];
+  if (scenario.key === 'full')
+    return ['Маріїнський парк', 'Київ, вул. Михайла Грушевського', 30.5375, 50.4475];
+  return ['Парк Тараса Шевченка', 'Київ, вул. Терещенківська', 30.5122, 50.4415];
+}
+
+async function prepareVenue(db: Database, scenario: DemoScenario, city: City) {
+  const [name, address, longitude, latitude] = demoVenue(scenario);
+  const {
+    rows: [area]
+  } = await db.query<{ district_id: string | null; public_point: string }>(
+    `SELECT district.id AS district_id, COALESCE(district.center,
+      ST_SetSRID(ST_MakePoint(c.longitude,c.latitude),4326)::geography)::text AS public_point
+     FROM cities c LEFT JOIN districts district ON district.id = (
+       SELECT id FROM districts WHERE city_id=c.id AND ST_Covers(boundary::geometry,
+         ST_SetSRID(ST_MakePoint($2,$3),4326)) ORDER BY id LIMIT 1
+     ) WHERE c.id=$1`,
+    [city.id, longitude, latitude]
+  );
+  const venue = { name, address, longitude, latitude, ...area };
+  // Repair only the old seeder's placeholders, keeping event and location IDs intact.
+  await db.query(
+    `WITH repaired AS (
+      UPDATE locations l SET name=$1,address=$2,coordinates=ST_SetSRID(ST_MakePoint($3,$4),4326)::geography,
+        district_id=$5,public_coordinates=$6::geography,updated_at=now()
+      FROM events e WHERE e.primary_location_id=l.id AND l.city_id=$7 AND l.created_by=$8
+        AND e.organizer_id=$8 AND l.address='Демонстраційна адреса, не реальне місце зустрічі'
+        AND l.name LIKE 'Демо: %' AND EXISTS (SELECT 1 FROM event_tags et JOIN tags t ON t.id=et.tag_id
+          WHERE et.event_id=e.id AND t.name=$9)
+      RETURNING l.*,e.id AS event_id
+    ) UPDATE event_location_snapshot s SET name=r.name,address=r.address,coordinates=r.coordinates,
+        public_coordinates=r.public_coordinates,district_id=r.district_id
+      FROM repaired r WHERE s.event_id=r.event_id AND s.location_id=r.id
+        AND s.address='Демонстраційна адреса, не реальне місце зустрічі'`,
+    [
+      name,
+      address,
+      longitude,
+      latitude,
+      area.district_id,
+      area.public_point,
+      city.id,
+      demoId(`user-host-${scenario.city}`),
+      scenarioTag(scenario)
+    ]
+  );
+  return venue;
+}
+
 async function addScenario(
   db: Database,
   scenario: DemoScenario,
   city: City,
   categoryId: string,
+  venue: Awaited<ReturnType<typeof prepareVenue>> | null,
   now: Date
 ) {
   const eventId = randomUUID();
@@ -150,21 +215,23 @@ async function addScenario(
   const status = statusFor(scenario);
   const locationId = scenario.online ? null : randomUUID();
   const createdAt = start && start < now ? new Date(start.getTime() - 7 * 86_400_000) : now;
-  if (locationId) {
+  if (locationId && venue) {
     await db.query(
       `INSERT INTO locations (
-      id,name,address,city_id,country_code,coordinates,public_coordinates,provider,created_by,is_private,created_at,updated_at
+      id,name,address,city_id,country_code,coordinates,public_coordinates,provider,created_by,is_private,created_at,updated_at,district_id
     ) VALUES ($1,$2,$3,$4,'UA',ST_SetSRID(ST_MakePoint($5,$6),4326)::geography,
-      ST_SetSRID(ST_MakePoint($5,$6),4326)::geography,'manual',$7,true,$8,$8)`,
+      $9::geography,'manual',$7,true,$8,$8,$10)`,
       [
         locationId,
-        `Демо: ${scenario.title}`,
-        'Демонстраційна адреса, не реальне місце зустрічі',
+        venue.name,
+        venue.address,
         city.id,
-        Number(city.longitude) + 0.002,
-        Number(city.latitude) + 0.002,
+        venue.longitude,
+        venue.latitude,
         organizerId,
-        createdAt
+        createdAt,
+        venue.public_point,
+        venue.district_id
       ]
     );
   }
@@ -180,7 +247,8 @@ async function addScenario(
       organizerId,
       scenario.title,
       categoryId,
-      'Демонстраційна подія для перевірки LOKUA. Адреса та посилання є прикладами.',
+      scenario.description ??
+        `Збираємо невелику компанію за інтересом «${scenario.interest}». Познайомимося на початку зустрічі, тож можна приходити самому чи самій.`,
       scenario.online ? 'ONLINE' : 'OFFLINE',
       locationId,
       scenario.online ? `https://example.com/lokua-demo/${scenario.key}` : null,
@@ -218,8 +286,8 @@ async function addScenario(
   if (locationId && status !== 'DRAFT') {
     await db.query(
       `INSERT INTO event_location_snapshot (
-      event_id,location_id,city_id,country_code,name,address,coordinates,public_coordinates,snapshot_at
-    ) SELECT $1,id,city_id,country_code,name,address,coordinates,public_coordinates,$3 FROM locations WHERE id = $2`,
+      event_id,location_id,city_id,district_id,country_code,name,address,coordinates,public_coordinates,snapshot_at
+    ) SELECT $1,id,city_id,district_id,country_code,name,address,coordinates,public_coordinates,$3 FROM locations WHERE id = $2`,
       [eventId, locationId, createdAt]
     );
   }
@@ -339,7 +407,7 @@ async function addInteractions(
   }
 }
 
-// Only inserts: old examples and manual changes remain available as history.
+// Existing event history and participation records retain their IDs.
 export async function refreshDemoData(db: Database, now = new Date()) {
   if (!Number.isFinite(now.getTime())) throw new Error('Invalid demo reference date');
   await db.query('BEGIN');
@@ -372,7 +440,22 @@ export async function refreshDemoData(db: Database, now = new Date()) {
         'events-organizer',
         organizerId
       ]);
-      if (await hasCurrentExample(db, scenario, organizerId, now)) continue;
+      const venue = scenario.online
+        ? null
+        : await prepareVenue(db, scenario, cities.get(scenario.city)!);
+      if (await hasCurrentExample(db, scenario, organizerId, now)) {
+        if (scenario.description) {
+          await db.query(
+            `UPDATE events e SET description = $1
+             WHERE organizer_id = $2 AND first_starts_at > $3
+             AND description = 'Демонстраційна подія для перевірки LOKUA. Адреса та посилання є прикладами.'
+             AND EXISTS (SELECT 1 FROM event_tags et JOIN tags t ON t.id = et.tag_id
+                         WHERE et.event_id = e.id AND t.name = $4)`,
+            [scenario.description, organizerId, now, scenarioTag(scenario)]
+          );
+        }
+        continue;
+      }
       const { start } = demoSchedule(scenario, now);
       if (['PUBLISHED', 'FULL'].includes(statusFor(scenario)) && start && start > now) {
         const count = (
@@ -394,6 +477,7 @@ export async function refreshDemoData(db: Database, now = new Date()) {
           scenario,
           cities.get(scenario.city)!,
           categories.get(scenario.category)!,
+          venue,
           now
         )
       });

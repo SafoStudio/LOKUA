@@ -5,6 +5,7 @@ import { validateRequest } from '../../../../middlewares/index.js';
 import type {
   Category,
   CategoryProvider,
+  CityProvider,
   Interest,
   InterestProvider
 } from '../../application/index.js';
@@ -44,9 +45,23 @@ const interestPatch = interestBody
 
 export function createPublicDictionariesRouter(
   categories: CategoryProvider,
-  interests: InterestProvider
+  interests: InterestProvider,
+  cities: Pick<CityProvider, 'listActive'>
 ) {
   const router = Router();
+  router.get('/cities', async (_req, res) => {
+    const active = await cities.listActive();
+    res.json({
+      data: active.map(({ id, name, slug, latitude, longitude, bbox }) => ({
+        id,
+        name,
+        slug,
+        latitude,
+        longitude,
+        bbox
+      }))
+    });
+  });
   router.get('/categories', async (_req, res) => {
     res.json({ data: await categories.listActive() });
   });

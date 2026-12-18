@@ -26,7 +26,7 @@ export class AuthEmailStore implements AuthEmailOutbox {
   constructor(
     private readonly db: DataSource,
     private readonly cipher: AuthEmailCipher,
-    private readonly sendSignup: (to: string, token: string) => Promise<void>,
+    private readonly sendSignup: (to: string, token: string, next?: string) => Promise<void>,
     private readonly sendReset: (payload: {
       to: string;
       name: string;
@@ -35,7 +35,11 @@ export class AuthEmailStore implements AuthEmailOutbox {
   ) {}
 
   async signup(data: Parameters<AuthEmailOutbox['signup']>[0]): Promise<void> {
-    await this.enqueue('SIGNUP', { to: data.email, name: '', token: data.token }, data.expiresAt);
+    await this.enqueue(
+      'SIGNUP',
+      { to: data.email, name: '', token: data.token, next: data.next },
+      data.expiresAt
+    );
   }
 
   async passwordReset(data: Parameters<AuthEmailOutbox['passwordReset']>[0]): Promise<void> {
@@ -180,8 +184,10 @@ export class AuthEmailStore implements AuthEmailOutbox {
           prepared.payload,
           `${prepared.id}:${prepared.kind}:${prepared.proof_id}`
         );
-        if (row.kind === 'SIGNUP') await this.sendSignup(payload.to, payload.token);
-        else await this.sendReset({ to: payload.to, name: payload.name, token: payload.token });
+        if (row.kind === 'SIGNUP') {
+          if (payload.next) await this.sendSignup(payload.to, payload.token, payload.next);
+          else await this.sendSignup(payload.to, payload.token);
+        } else await this.sendReset({ to: payload.to, name: payload.name, token: payload.token });
       }
       await this.db.query(
         `UPDATE auth_email_deliveries SET due_at = NULL, payload = NULL, completed_at = now() WHERE id = $1 AND attempts = $2`,
