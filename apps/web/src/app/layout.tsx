@@ -4,6 +4,8 @@ import { connection } from 'next/server';
 import { SeasonSync } from '@/shared/ui/season-sync';
 import { seasonFor } from '@/shared/styles/season';
 import './globals.css';
+import { MobileNav } from '@/modules/account/mobile-nav';
+import { Session } from '@/modules/account/session';
 
 export const metadata: Metadata = {
   icons: { icon: '/icon.svg' },
@@ -15,9 +17,12 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   await connection();
   return (
     <html lang="uk" data-season={seasonFor(new Date())}>
-      <body className="min-h-dvh bg-paper text-ink antialiased">
+      <body className="flex min-h-dvh flex-col bg-paper text-ink antialiased">
         <SeasonSync />
-        {children}
+        <Session>
+          {children}
+          <MobileNav />
+        </Session>
       </body>
     </html>
   );

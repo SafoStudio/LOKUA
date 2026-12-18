@@ -7,6 +7,27 @@
 @utility editorial-title {
   @apply font-serif font-normal tracking-tight leading-none;
 }
+@utility action-link {
+  @apply inline-flex min-h-11 items-center justify-center gap-2 border border-rule px-4 text-accent hover:border-accent focus-visible:outline-2 focus-visible:outline-accent;
+}
+@utility primary-action {
+  @apply inline-flex min-h-12 cursor-pointer items-center justify-center bg-accent px-5 font-semibold text-paper hover:bg-ink disabled:cursor-default disabled:opacity-50;
+}
+@utility text-link {
+  @apply text-accent underline underline-offset-4;
+}
+@utility form-stack {
+  @apply grid content-start gap-4;
+}
+.form-stack label > :is(input:not([type='checkbox']), textarea, select) {
+  margin-top: 0.35rem;
+}
+.form-stack textarea {
+  width: 100%;
+  min-height: 6rem;
+  border: 1px solid var(--rule);
+  padding: 0.7rem;
+}
 @utility control {
   @apply min-h-11 rounded-none border border-rule bg-transparent text-ink focus-visible:outline-2 focus-visible:outline-accent;
 }

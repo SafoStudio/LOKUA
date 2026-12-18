@@ -7,6 +7,10 @@ const nextConfig: NextConfig = {
     const assets = process.env.PUBLIC_ASSETS_ORIGIN ?? 'http://localhost:9000/lokua-assets';
     return [
       {
+        source: '/api/v1/:path*',
+        destination: (process.env.API_ORIGIN || 'http://localhost:3003') + '/api/v1/:path*'
+      },
+      {
         source: '/api/events/map',
         destination: (process.env.API_ORIGIN || 'http://localhost:3003') + '/api/v1/events/map'
       },
