@@ -33,6 +33,7 @@ import {
   verifyGoogleState
 } from './google.state.js';
 import { toUserProfileView } from './user-profile.view.js';
+import { AccessService } from '../../../users/index.js';
 
 export interface GetMyProfileUseCase {
   execute(userId: string): Promise<UserProfile>;
@@ -189,7 +190,19 @@ export function createAuthController({
     async me(req: Request, res: Response): Promise<void> {
       const profile = await getMyProfile.execute(requireUserId(req));
 
-      res.status(200).json({ user: toUserProfileView(profile, req.user?.emailVerified === true) });
+      const user = req.user!;
+      const access = new AccessService();
+      res
+        .set('Cache-Control', 'private, no-store')
+        .status(200)
+        .json({
+          user: {
+            ...toUserProfileView(profile, user.emailVerified),
+            role: user.role,
+            canOrganize: access.canCreateEvent(user),
+            canOrganizeAdult: access.canCreateEventWithRestriction(user, 'EIGHTEEN_PLUS')
+          }
+        });
     },
 
     async requestPasswordReset(req: Request, res: Response): Promise<void> {

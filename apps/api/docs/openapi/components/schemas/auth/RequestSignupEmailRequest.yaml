@@ -2,6 +2,9 @@ type: object
 additionalProperties: false
 required: [email]
 properties:
+  next:
+    type: string
+    description: Optional internal destination for the registration email. Supports /account, /events/new and /events/{eventId}#participation.
   email:
     type: string
     format: email

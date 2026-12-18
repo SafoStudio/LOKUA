@@ -3,11 +3,17 @@ required:
   - id
   - email
   - emailVerified
+  - role
+  - canOrganize
+  - canOrganizeAdult
   - name
   - interestIds
   - onboardingCompleted
   - createdAt
 properties:
+  role: { type: string, enum: [USER, MODERATOR, ADMIN] }
+  canOrganize: { type: boolean }
+  canOrganizeAdult: { type: boolean }
   id:
     type: string
     format: uuid

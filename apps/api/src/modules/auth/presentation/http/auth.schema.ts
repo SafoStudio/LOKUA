@@ -7,7 +7,14 @@ const passkeyResponseSchema = z.looseObject({
 const signupVerificationToken = z.string().regex(/^[a-zA-Z0-9_-]{43}$/);
 
 export const requestSignupEmailSchema = z.strictObject({
-  email: z.string().trim().toLowerCase().max(255).pipe(z.email())
+  email: z.string().trim().toLowerCase().max(255).pipe(z.email()),
+  next: z
+    .union([
+      z.literal('/events/new'),
+      z.literal('/account'),
+      z.string().regex(/^\/events\/[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}#participation$/i)
+    ])
+    .optional()
 });
 
 export const registerSchema = z.object({
