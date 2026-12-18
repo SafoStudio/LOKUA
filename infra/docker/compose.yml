@@ -99,6 +99,8 @@ services:
   minio-init:
     image: minio/mc:latest
     container_name: lokua-minio-init
+    volumes:
+      - ./event-covers:/event-covers:ro
     depends_on:
       minio:
         condition: service_healthy
@@ -107,6 +109,9 @@ services:
       mc alias set local http://minio:9000 lokua lokua_secret &&
       mc mb --ignore-existing local/lokua-uploads &&
       mc mb --ignore-existing local/lokua-uploads-test &&
+      mc mb --ignore-existing local/lokua-assets &&
+      mc mirror --overwrite /event-covers/ local/lokua-assets/covers/ &&
+      mc anonymous set download local/lokua-assets/covers/ &&
       echo 'MinIO development and test buckets ready.'
       "
 
