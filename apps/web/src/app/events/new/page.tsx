@@ -1,0 +1,429 @@
+'use client';
+import { useState, useRef } from 'react';
+import { useSearchParams, useRouter } from 'next/navigation';
+import { Screen } from '@/modules/account/screen';
+import { Gate, useSession } from '@/modules/account/session';
+import { DictionarySelect } from '@/modules/account/profile-fields';
+import {
+  api,
+  useAction,
+  useResource,
+  upload,
+  ApiError,
+  type Envelope,
+  type Choice
+} from '@/shared/api/member';
+import { Button, Input } from '@/shared/ui/controls';
+import { Select } from '@/shared/ui/select';
+
+type Draft = {
+  id: string;
+  title: string;
+  description: string;
+  categoryId: string;
+  format: string;
+  primaryLocationId: string | null;
+  onlineUrl: string | null;
+  tags: string[];
+  coverUrl: string | null;
+  mediaUrls: string[];
+  capacityLimit: number | null;
+  ageRestriction: string;
+  participationMode: string;
+  itemsToBring: string | null;
+  priceText: string | null;
+  firstStartsAt: string | null;
+  firstEndsAt: string | null;
+  status: string;
+  location?: { address?: string; name?: string; cityId?: string } | null;
+};
+type Place = {
+  formattedAddress: string;
+  coordinates: { latitude: number; longitude: number };
+  provider: string;
+  providerPlaceId?: string | null;
+};
+const sections = ['Основне', 'Коли й де', 'Учасники', 'Перегляд'];
+const zone = 'Europe/Kyiv';
+function kyivTime(value: string | null | undefined) {
+  if (!value) return '';
+  return new Intl.DateTimeFormat('sv-SE', {
+    timeZone: zone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23'
+  })
+    .format(new Date(value))
+    .replace(' ', 'T');
+}
+function instant(local: string) {
+  if (!local) return null;
+  const wall = Date.parse(local + 'Z');
+  for (const hours of [2, 3]) {
+    const date = new Date(wall - hours * 3600000).toISOString();
+    if (kyivTime(date) === local) return date;
+  }
+  throw new ApiError(400, 'Цього часу немає через переведення годинника.');
+}
+function Editor({ draft }: { draft?: Draft }) {
+  const router = useRouter();
+  const { user } = useSession();
+  const action = useAction();
+  const search = useAction();
+  const [step, move] = useState(0);
+  const [format, setFormat] = useState(draft?.format || 'OFFLINE');
+  const [city, setCity] = useState(draft?.location?.cityId || '');
+  const [address, setAddress] = useState(draft?.location?.address || '');
+  const [place, setPlace] = useState<Place | null>(null);
+  const [locationId, setLocationId] = useState(draft?.primaryLocationId || '');
+  const searchVersion = useRef(0);
+  const cities = useResource<Envelope<Choice[]>>('/api/v1/dictionaries/cities');
+  const [draftId, setDraftId] = useState(draft?.id || '');
+  const fileCache = useRef(new Map<File, string>());
+  const form = useRef<HTMLFormElement>(null);
+  const [preview, setPreview] = useState<string[]>([]);
+  const [stepError, setStepError] = useState('');
+  async function photo(file: File) {
+    let url = fileCache.current.get(file);
+    if (!url) {
+      url = await upload(file, 'EVENT');
+      fileCache.current.set(file, url);
+    }
+    return url;
+  }
+  function clearPlace() {
+    searchVersion.current++;
+    setPlace(null);
+    setLocationId('');
+  }
+  async function submit(publish: boolean) {
+    const f = new FormData(form.current!);
+    const read = (key: string) => String(f.get(key) || '').trim();
+    const start = instant(read('start')),
+      end = instant(read('end'));
+    if (Boolean(start) !== Boolean(end) || (start && end && start >= end))
+      throw new ApiError(400, 'Вкажіть початок і завершення. Завершення має бути пізніше.');
+    if (publish && (!start || !end)) throw new ApiError(400, 'Для публікації потрібні дата й час.');
+    let venue = locationId;
+    if (format === 'OFFLINE' && !venue) {
+      if (!place) throw new ApiError(400, 'На кроці «Коли й де» підтвердьте адресу.');
+      venue = (
+        await api<Envelope<{ id: string }>>('/api/v1/geo/locations', 'POST', {
+          name: read('placeName'),
+          address: place.formattedAddress,
+          cityId: city,
+          exactCoordinates: place.coordinates,
+          provider: place.provider,
+          providerPlaceId: place.providerPlaceId
+        })
+      ).data.id;
+      setLocationId(venue);
+    }
+    const cover = f.get('cover') as File;
+    const extra = f
+      .getAll('media')
+      .filter((file): file is File => file instanceof File && file.size > 0);
+    if (extra.length > 5) throw new ApiError(400, 'Можна додати до п’яти фото.');
+    const payload = {
+      title: read('title'),
+      description: read('description'),
+      categoryId: read('categoryId'),
+      tags: read('tags')
+        .split(',')
+        .map((tag) => tag.trim())
+        .filter(Boolean),
+      format,
+      primaryLocationId: format === 'OFFLINE' ? venue : null,
+      onlineUrl: format === 'ONLINE' ? read('onlineUrl') : null,
+      firstStartsAt: start,
+      firstEndsAt: end,
+      timezone: zone,
+      capacityLimit: read('capacity') ? Number(read('capacity')) : null,
+      participationMode: read('participationMode'),
+      ageRestriction: read('ageRestriction'),
+      isFree: !read('price'),
+      priceText: read('price') || null,
+      itemsToBring: read('items') || null,
+      coverUrl: cover?.size ? await photo(cover) : (draft?.coverUrl ?? null),
+      mediaUrls: extra.length ? await Promise.all(extra.map(photo)) : (draft?.mediaUrls ?? [])
+    };
+    const base = '/api/v1/events';
+    const saved = await api<Envelope<{ id: string }>>(
+      draftId ? base + '/' + draftId : base,
+      draftId ? 'PATCH' : 'POST',
+      payload
+    );
+    const id = saved.data.id;
+    setDraftId(id);
+    if (publish) {
+      await api(base + '/' + id + '/publish', 'POST');
+      router.push('/events/' + id);
+    } else router.push('/account?tab=DRAFTS');
+  }
+  return (
+    <form
+      ref={form}
+      className="form-stack"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (step < 3) {
+          setStepError('');
+          if (step === 1 && format === 'OFFLINE' && !locationId && !place) {
+            setStepError('Перевірте адресу місця зустрічі.');
+            return;
+          }
+          if (step === 2) {
+            const fields = new FormData(e.currentTarget);
+            const read = (key: string) => String(fields.get(key) || '');
+            setPreview([
+              read('title'),
+              read('description'),
+              read('start')
+                ? read('start').replace('T', ' ') +
+                  ' — ' +
+                  read('end').replace('T', ' ') +
+                  ' (Київ)'
+                : 'Дата ще не вказана',
+              format === 'OFFLINE' ? place?.formattedAddress || address : 'Онлайн',
+              read('participationMode') === 'REQUEST' ? 'За заявкою' : 'Вільний запис',
+              read('capacity') ? read('capacity') + ' місць' : 'Без ліміту місць',
+              read('price') || 'Безкоштовно'
+            ]);
+          }
+          move(step + 1);
+          return;
+        }
+        const button = (e.nativeEvent as SubmitEvent).submitter;
+        void action.run(() => submit(button?.getAttribute('value') === 'publish'));
+      }}
+    >
+      <ol className="flex flex-wrap gap-3 border-b border-rule pb-3">
+        {sections.map((s, i) => (
+          <li
+            key={s}
+            className={i === step ? 'font-semibold text-accent' : 'text-muted'}
+            aria-current={i === step ? 'step' : undefined}
+          >
+            {i + 1}. {s}
+          </li>
+        ))}
+      </ol>
+      <fieldset
+        hidden={step !== 0}
+        className="form-stack"
+        style={step !== 0 ? { display: 'none' } : undefined}
+      >
+        <label>
+          Назва
+          <Input name="title" defaultValue={draft?.title} required minLength={5} maxLength={100} />
+        </label>
+        <DictionarySelect kind="categories" name="categoryId" initial={draft?.categoryId} />
+        <label>
+          Опис
+          <textarea
+            required
+            name="description"
+            defaultValue={draft?.description}
+            maxLength={3000}
+          />
+        </label>
+        <label>
+          Теги через кому
+          <Input name="tags" defaultValue={draft?.tags?.join(', ')} />
+        </label>
+        <label>
+          Обкладинка
+          <Input name="cover" type="file" accept="image/jpeg,image/png,image/webp" />
+        </label>
+        <label>
+          Додаткові фото · до 5
+          <Input name="media" type="file" multiple accept="image/jpeg,image/png,image/webp" />
+        </label>
+      </fieldset>
+      <fieldset
+        hidden={step !== 1}
+        style={step !== 1 ? { display: 'none' } : undefined}
+        className="form-stack"
+      >
+        <p className="text-muted">Час за Києвом. У чернетці дати можна залишити порожніми.</p>
+        <label>
+          Початок
+          <Input type="datetime-local" name="start" defaultValue={kyivTime(draft?.firstStartsAt)} />
+        </label>
+        <label>
+          Завершення
+          <Input type="datetime-local" name="end" defaultValue={kyivTime(draft?.firstEndsAt)} />
+        </label>
+        <label className="grid">
+          Формат
+          <Select value={format} onChange={(e) => setFormat(e.target.value)}>
+            <option value="OFFLINE">Наживо</option>
+            <option value="ONLINE">Онлайн</option>
+          </Select>
+        </label>
+        {format === 'ONLINE' ? (
+          <label>
+            Посилання на зустріч
+            <Input
+              name="onlineUrl"
+              type="url"
+              required={step === 1}
+              defaultValue={draft?.onlineUrl || ''}
+            />
+          </label>
+        ) : (
+          <>
+            <label className="grid">
+              Місто
+              <Select
+                value={city}
+                required={step === 1 && !locationId}
+                onChange={(e) => {
+                  setCity(e.target.value);
+                  clearPlace();
+                }}
+              >
+                <option value="">Оберіть місто</option>
+                {cities.data?.data.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </Select>
+            </label>
+            <label>
+              Назва місця
+              <Input
+                name="placeName"
+                defaultValue={draft?.location?.name || ''}
+                onChange={() => setLocationId('')}
+                required={step === 1 && !locationId}
+                minLength={2}
+              />
+            </label>
+            <label>
+              Адреса
+              <Input
+                value={address}
+                onChange={(e) => {
+                  setAddress(e.target.value);
+                  clearPlace();
+                }}
+                required={step === 1 && !locationId}
+              />
+            </label>
+            <Button
+              disabled={!city || address.length < 3 || search.pending}
+              onClick={() =>
+                search.run(async () => {
+                  const version = ++searchVersion.current;
+                  const result = await api<Envelope<Place>>('/api/v1/geo/geocode', 'POST', {
+                    address,
+                    city: cities.data?.data.find((c) => c.id === city)?.name,
+                    countryCode: 'UA'
+                  });
+                  if (version === searchVersion.current) {
+                    setPlace(result.data);
+                    setLocationId('');
+                  }
+                })
+              }
+            >
+              Перевірити адресу
+            </Button>
+            <p role="status">
+              {search.error || place?.formattedAddress || (locationId ? 'Адресу збережено' : '')}
+            </p>
+          </>
+        )}
+      </fieldset>
+      <fieldset
+        hidden={step !== 2}
+        style={step !== 2 ? { display: 'none' } : undefined}
+        className="form-stack"
+      >
+        <label className="grid">
+          Режим участі
+          <Select name="participationMode" defaultValue={draft?.participationMode || 'FREE'}>
+            <option value="FREE">Вільний запис</option>
+            <option value="REQUEST">За заявкою</option>
+          </Select>
+        </label>
+        <label>
+          Кількість місць · необов’язково
+          <Input name="capacity" type="number" min={1} defaultValue={draft?.capacityLimit ?? ''} />
+        </label>
+        <label className="grid">
+          Вік
+          <Select name="ageRestriction" defaultValue={draft?.ageRestriction || 'ALL'}>
+            <option value="ALL">Без обмежень</option>
+            <option value="SIXTEEN_PLUS">16+</option>
+            {user?.canOrganizeAdult && <option value="EIGHTEEN_PLUS">18+</option>}
+          </Select>
+        </label>
+        <label>
+          Вартість · порожньо для безкоштовної події
+          <Input name="price" defaultValue={draft?.priceText || ''} maxLength={100} />
+        </label>
+        <label>
+          Що взяти з собою
+          <Input name="items" defaultValue={draft?.itemsToBring || ''} maxLength={500} />
+        </label>
+      </fieldset>
+      {step === 3 && (
+        <section className="section-rule form-stack">
+          <h2 className="editorial-title text-3xl">{preview[0]}</h2>
+          {preview.slice(1).map((line, index) => (
+            <p key={index}>{line}</p>
+          ))}
+        </section>
+      )}
+      {(action.error || stepError) && <p role="alert">{action.error || stepError}</p>}
+      {action.error && draftId && (
+        <a className="text-link" href={'/events/new?draft=' + draftId}>
+          Відкрити збережену чернетку
+        </a>
+      )}
+      <div className="flex flex-wrap gap-2">
+        {step > 0 && (
+          <Button disabled={action.pending} onClick={() => move(step - 1)}>
+            Назад
+          </Button>
+        )}
+        {step === 3 && (
+          <Button type="submit" value="draft" disabled={action.pending}>
+            Зберегти чернетку
+          </Button>
+        )}
+        <button className="primary-action" type="submit" value="publish" disabled={action.pending}>
+          {step === 3 ? 'Опублікувати' : 'Далі'}
+        </button>
+      </div>
+    </form>
+  );
+}
+function Create() {
+  const id = useSearchParams().get('draft');
+  const { user } = useSession();
+  const draft = useResource<Envelope<Draft>>(
+    id && user?.canOrganize ? '/api/v1/events/' + encodeURIComponent(id) : null
+  );
+  if (!user?.canOrganize)
+    return <p>Створення подій доступне користувачам від 16 років із підтвердженою поштою.</p>;
+  if (id && !draft.data) return <p>{draft.error || 'Завантажуємо чернетку…'}</p>;
+  if (draft.data && draft.data.data.status !== 'DRAFT') return <p>Ця подія вже не є чернеткою.</p>;
+  return <Editor draft={draft.data?.data} />;
+}
+export default function Page() {
+  const draft = useSearchParams().get('draft');
+  return (
+    <Screen title="Створити подію">
+      <Gate next={draft ? '/events/new?draft=' + draft : '/events/new'}>
+        <Create />
+      </Gate>
+    </Screen>
+  );
+}

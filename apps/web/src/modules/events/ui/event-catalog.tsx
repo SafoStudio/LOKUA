@@ -3,8 +3,10 @@ import { useState, useTransition } from 'react';
 import dynamic from 'next/dynamic';
 import { Button } from '@/shared/ui/controls';
 import { EventCard } from './event-card';
+import { CreateLink } from '@/modules/account/session';
 import type { FeedPage, MapCity } from '../api/feed';
 import { loadMoreEvents } from '../api/load-more';
+import { api } from '@/shared/api/member';
 
 const EventMap = dynamic(() => import('./event-map'), {
   ssr: false,
@@ -18,7 +20,7 @@ const EventMap = dynamic(() => import('./event-map'), {
   )
 });
 
-export function EventCatalog({ initial, cities }: { initial: FeedPage; cities: MapCity[] }) {
+export function EventCatalog({ initial, cities, member=false }: { initial: FeedPage; cities: MapCity[]; member?:boolean }) {
   const [page, setPage] = useState(initial);
   const [failed, setFailed] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -35,7 +37,7 @@ export function EventCatalog({ initial, cities }: { initial: FeedPage; cities: M
     startTransition(async () => {
       setFailed(false);
       try {
-        const next = await loadMoreEvents(cursor);
+        const next = member? await api<FeedPage>('/api/v1/events?limit=6&cursor='+encodeURIComponent(cursor)) : await loadMoreEvents(cursor);
         setPage((prev) => {
           if (prev.pagination.nextCursor !== cursor) return prev;
           const ids = new Set(prev.data.map((event) => event.id));
@@ -51,8 +53,11 @@ export function EventCatalog({ initial, cities }: { initial: FeedPage; cities: M
   }
   return (
     <>
-      <div className="mb-5 flex items-center justify-between gap-3">
-        <h2 className="editorial-title text-3xl">Усі найближчі події</h2>
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <h2 className="editorial-title mr-auto text-3xl">Усі найближчі події</h2>
+        <div className="order-last w-full empty:hidden sm:order-none sm:w-auto">
+          <CreateLink />
+        </div>
         <div role="group" aria-label="Вигляд каталогу" className="flex shrink-0 border border-rule">
           {['Список', 'Карта'].map((label, index) => (
             <button
@@ -101,7 +106,10 @@ export function EventCatalog({ initial, cities }: { initial: FeedPage; cities: M
               ))}
             </ul>
           ) : (
-            <p>Найближчих подій поки немає.</p>
+            <div className="grid justify-items-start gap-4">
+              <p>Найближчих подій поки немає.</p>
+              <CreateLink empty />
+            </div>
           )}
           {failed && <p role="alert">Не вдалося завантажити наступні події. Спробуйте ще раз.</p>}
           {page.pagination.hasMore && (

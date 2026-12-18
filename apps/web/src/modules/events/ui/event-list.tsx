@@ -1,6 +1,7 @@
 import { Carousel } from '@/shared/ui/carousel';
 import { EventCard } from './event-card';
 import { EventCatalog } from './event-catalog';
+import { FeedForViewer } from './feed-for-viewer';
 import { getMapCities, getPublicEvents } from '../api/feed';
 
 export async function EventList() {
@@ -10,7 +11,7 @@ export async function EventList() {
     getMapCities()
   ]);
   return (
-    <>
+    <FeedForViewer cities={cities.status==='fulfilled'?cities.value.data:[]}>
       {featured.status === 'fulfilled' && featured.value.data.length > 0 && (
         <Carousel label="Свіжі та популярні події">
           {featured.value.data.map((event) => (
@@ -28,6 +29,6 @@ export async function EventList() {
           <p role="status">Не вдалося завантажити події.</p>
         )}
       </section>
-    </>
+    </FeedForViewer>
   );
 }

@@ -21,7 +21,7 @@ export async function loadMarkers(bounds: MapBounds, signal: AbortSignal) {
   // The public API accepts at most five degrees on each axis.
   for (let south = bounds.south; south < bounds.north; south += 4.5) {
     for (let west = bounds.west; west < bounds.east; west += 4.5) {
-      const url = new URL('/api/events/map', window.location.origin);
+      const url = new URL('/api/v1/events/map', window.location.origin);
       url.search = new URLSearchParams({
         minLat: String(south),
         maxLat: String(Math.min(south + 4.5, bounds.north)),
@@ -30,7 +30,7 @@ export async function loadMarkers(bounds: MapBounds, signal: AbortSignal) {
         limit: '200'
       }).toString();
       for (;;) {
-        const page = await readJson(url, pageSchema, { signal, credentials: 'omit' });
+        const page = await readJson(url, pageSchema, { signal, credentials: 'same-origin',cache:'no-store' });
         for (const event of page.data) result.set(event.id, event);
         if (!page.pagination.hasMore || !page.pagination.nextCursor) break;
         url.searchParams.set('cursor', page.pagination.nextCursor);
