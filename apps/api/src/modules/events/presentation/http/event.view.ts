@@ -136,6 +136,7 @@ export function toMapEventView(event: FeedEvent) {
     status: event.status,
     hasAvailablePlaces: event.hasAvailablePlaces,
     coordinates: event.mapCoordinates,
+    cityName: event.cityName,
     districtName: event.districtName ?? null
   };
 }

@@ -60,6 +60,7 @@ export const endpoints = {
     adminStatistics: '/api/v1/admin/statistics'
   },
   adminDictionaries: {
+    dictionariesCities: '/api/v1/dictionaries/cities',
     dictionariesCategories: '/api/v1/dictionaries/categories',
     dictionariesInterests: '/api/v1/dictionaries/interests',
     adminCategories: '/api/v1/admin/categories',

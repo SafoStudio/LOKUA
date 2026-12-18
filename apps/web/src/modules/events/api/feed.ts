@@ -14,6 +14,21 @@ const eventSchema = z.object({
   format: z.enum(['ONLINE', 'OFFLINE']),
   firstStartsAt: z.iso.datetime({ offset: true }).nullable()
 });
+const city = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  slug: z.string(),
+  latitude: z.number(),
+  longitude: z.number(),
+  bbox: z.object({ coordinates: z.array(z.array(z.tuple([z.number(), z.number()]))) }).nullable()
+});
+export type MapCity = z.infer<typeof city>;
+export function getMapCities() {
+  return publicGet(
+    endpoints.adminDictionaries.dictionariesCities,
+    z.object({ data: z.array(city) })
+  );
+}
 const feed = z.object({
   data: z.array(eventSchema),
   pagination: z.object({ hasMore: z.boolean(), nextCursor: z.string().nullable() })

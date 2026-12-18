@@ -1,3 +1,23 @@
 @import 'tailwindcss';
 @import '../shared/styles/tokens.css';
 @import '../shared/styles/patterns.css';
+
+.event-map-pin {
+  filter: drop-shadow(0 2px 3px #0006);
+}
+.event-map-pin img {
+  border: 2px solid white;
+  border-radius: 8px;
+}
+.event-map-pin span {
+  position: absolute;
+  top: -6px;
+  right: -8px;
+  min-width: 20px;
+  padding: 2px 4px;
+  border-radius: 12px;
+  background: var(--ink);
+  color: white;
+  text-align: center;
+  font: 600 12px/16px system-ui, sans-serif;
+}

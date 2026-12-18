@@ -2,6 +2,7 @@ type: object
 required:
   [id, title, categoryId, firstStartsAt, status, hasAvailablePlaces, coordinates, districtName]
 properties:
+  cityName: { type: string }
   id: { type: string, format: uuid }
   title: { type: string }
   categoryId: { type: string, format: uuid }

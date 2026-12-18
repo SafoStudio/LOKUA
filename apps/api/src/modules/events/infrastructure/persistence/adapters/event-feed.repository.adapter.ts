@@ -21,6 +21,7 @@ interface FeedRow {
   feed_latitude?: number;
   feed_longitude?: number;
   feed_district_name?: string | null;
+  feed_city_name?: string;
 }
 
 const feedDistance = `ST_Distance(
@@ -237,6 +238,7 @@ export class EventFeedRepositoryAdapter implements EventFeedRepository, Organize
         hasAvailablePlaces: row.feed_available,
         distanceMeters: row.feed_distance,
         districtName: row.feed_district_name,
+        cityName: row.feed_city_name,
         mapCoordinates:
           row.feed_latitude === undefined || row.feed_longitude === undefined
             ? undefined
@@ -267,6 +269,7 @@ export class EventFeedRepositoryAdapter implements EventFeedRepository, Organize
     builder
       .andWhere(`ST_Intersects(${point}, ${envelope})`, { ...bounds })
       .addSelect('district.name', 'feed_district_name')
+      .addSelect('city.name', 'feed_city_name')
       .addSelect(`ST_Y(${point})`, 'feed_latitude')
       .addSelect(`ST_X(${point})`, 'feed_longitude');
   }

@@ -10,3 +10,46 @@
 @utility control {
   @apply min-h-11 rounded-none border border-rule bg-transparent text-ink focus-visible:outline-2 focus-visible:outline-accent;
 }
+
+.shared-select option {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+@supports (appearance: base-select) {
+  .shared-select,
+  .shared-select::picker(select) {
+    appearance: base-select;
+  }
+
+  .shared-select::picker-icon {
+    display: none;
+  }
+
+  .shared-select::picker(select) {
+    margin-block: 4px;
+    padding: 4px;
+    border: 1px solid var(--rule);
+    background: var(--paper);
+    color: var(--ink);
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--ink) 14%, transparent);
+  }
+
+  .shared-select option {
+    min-height: 2.75rem;
+    padding-inline: 0.75rem;
+  }
+
+  .shared-select option:is(:hover, :focus-visible) {
+    background: color-mix(in srgb, var(--accent) 12%, var(--paper));
+  }
+
+  .shared-select option:checked {
+    background: var(--accent);
+    color: var(--paper);
+  }
+
+  .shared-select:open + svg {
+    rotate: 180deg;
+  }
+}

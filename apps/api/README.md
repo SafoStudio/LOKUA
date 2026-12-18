@@ -224,7 +224,9 @@ Dates are calculated from the command's current time. Calendar-day and weekend e
 | Related data  | Discussion threads, archived comments, reviews, organizer replies, pinned reviews, tags, interests and in-app notifications |
 
 The newly created locations belong to their event organizers. Exact addresses and online links
-remain subject to the normal API access rules. Addresses and meeting links are placeholders.
+remain subject to the normal API access rules. Offline scenarios use representative meeting
+points. Refresh replaces the old reserved scenarios' placeholder venues and their snapshots
+in place. Public map markers use district centers when available and otherwise city centers.
 Photos are not generated or uploaded. Existing legacy seeds are preserved as-is, including any
 old incomplete examples; use the new `demo-*` scenarios for current product checks.
 

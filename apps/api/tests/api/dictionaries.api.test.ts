@@ -66,7 +66,8 @@ function createTestApi() {
         findById: vi.fn(),
         findBySlug: vi.fn()
       },
-      { ...publicInterests, findById: vi.fn(), findActiveByIds: vi.fn() }
+      { ...publicInterests, findById: vi.fn(), findActiveByIds: vi.fn() },
+      { listActive: vi.fn().mockResolvedValue([]) }
     )
   );
   app.use(errorHandler);
@@ -74,6 +75,10 @@ function createTestApi() {
 }
 
 describe('dictionary HTTP API', () => {
+  it('exposes the city directory to anonymous map visitors', async () => {
+    const { api } = createTestApi();
+    await api.get('/dictionaries/cities').expect(200, { data: [] });
+  });
   for (const dictionary of ['categories', 'interests'] as const) {
     for (const method of ['get', 'post', 'patch'] as const) {
       it(`protects standalone ${method.toUpperCase()} /admin/${dictionary}`, async () => {

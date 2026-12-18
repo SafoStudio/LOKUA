@@ -1,3 +1,38 @@
+/api/v1/dictionaries/cities:
+  get:
+    tags: [Dictionaries]
+    summary: List active cities with map centers and bounding boxes
+    responses:
+      '200':
+        description: Active cities ordered by name
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [data]
+              properties:
+                data:
+                  type: array
+                  items:
+                    type: object
+                    required: [id, name, slug, latitude, longitude, bbox]
+                    properties:
+                      id: { type: string, format: uuid }
+                      name: { type: string }
+                      slug: { type: string }
+                      latitude: { type: number }
+                      longitude: { type: number }
+                      bbox:
+                        type: [object, 'null']
+                        properties:
+                          type: { const: Polygon }
+                          coordinates:
+                            type: array
+                            items:
+                              type: array
+                              items:
+                                type: array
+                                items: { type: number }
 /api/v1/dictionaries/categories:
   get:
     tags: [Dictionaries]

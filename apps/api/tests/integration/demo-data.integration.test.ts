@@ -140,7 +140,8 @@ describe('repeatable local demo data', () => {
     const later = new Date('2026-12-11T12:00:00Z');
     const next = await refreshDemoData(client, later);
     expect(next.created.length).toBeGreaterThan(0);
-    expect(next.skipped).toEqual([]);
+    // The manually added upcoming event occupies the Kyiv host's tenth slot.
+    expect(next.skipped).toEqual(['hidden']);
     expect((await refreshDemoData(client, later)).created).toEqual([]);
     expect(
       (
