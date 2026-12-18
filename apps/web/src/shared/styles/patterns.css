@@ -1,0 +1,12 @@
+@utility page-shell {
+  @apply mx-auto w-full max-w-6xl px-5 sm:px-10;
+}
+@utility section-rule {
+  @apply border-t border-rule py-5;
+}
+@utility editorial-title {
+  @apply font-serif font-normal tracking-tight leading-none;
+}
+@utility control {
+  @apply min-h-11 rounded-none border border-rule bg-transparent text-ink focus-visible:outline-2 focus-visible:outline-accent;
+}

@@ -2,3 +2,6 @@ node_modules/
 dist/
 coverage/
 pnpm-lock.yaml
+apps/web/.next/
+apps/web/out/
+apps/web/next-env.d.ts

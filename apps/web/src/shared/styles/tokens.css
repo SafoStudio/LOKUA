@@ -1,0 +1,36 @@
+:root,
+[data-season='winter'] {
+  --paper: #f1f5f7;
+  --ink: #142c39;
+  --muted: #485e6c;
+  --accent: #235c78;
+  --rule: #bccbd1;
+}
+[data-season='spring'] {
+  --paper: #f4f6eb;
+  --ink: #25351f;
+  --muted: #526248;
+  --accent: #426529;
+  --rule: #c4cfb5;
+}
+[data-season='summer'] {
+  --paper: #fff8e9;
+  --ink: #302b20;
+  --muted: #655b46;
+  --accent: #85601c;
+  --rule: #d9ccb0;
+}
+[data-season='autumn'] {
+  --paper: #faf1e9;
+  --ink: #392820;
+  --muted: #695347;
+  --accent: #93482e;
+  --rule: #d7c2b4;
+}
+@theme inline {
+  --color-paper: var(--paper);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-rule: var(--rule);
+}

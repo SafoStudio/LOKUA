@@ -33,7 +33,7 @@ Run this command in the cloned repository root. It installs dependencies, create
 - [API documentation and interactive requests](http://localhost:3003/docs)
 - [Local email inbox](http://localhost:8025)
 
-`apps/web` currently contains a placeholder. Use the API documentation to try the backend.
+To start the Next.js frontend in a separate terminal, run `pnpm web` and open http://localhost:5173. See the [web README](apps/web/README.md) for development commands.
 
 Use Ctrl+C to stop the API. To stop the Docker services and keep their data, run from the repository root:
 

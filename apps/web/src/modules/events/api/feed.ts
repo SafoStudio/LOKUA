@@ -1,0 +1,41 @@
+import { z } from 'zod';
+import { endpoints } from '@/shared/api/backend/endpoints';
+import { publicGet } from '@/shared/api/backend/public-get';
+
+const eventSchema = z.object({
+  id: z.uuid(),
+  title: z.string(),
+  description: z.string(),
+  coverUrl: z.string().nullable(),
+  tags: z.array(z.string()).default([]),
+  status: z.string(),
+  participationMode: z.enum(['FREE', 'REQUEST']),
+  timezone: z.string(),
+  format: z.enum(['ONLINE', 'OFFLINE']),
+  firstStartsAt: z.iso.datetime({ offset: true }).nullable()
+});
+const feed = z.object({
+  data: z.array(eventSchema),
+  pagination: z.object({ hasMore: z.boolean(), nextCursor: z.string().nullable() })
+});
+export type FeedPage = z.infer<typeof feed>;
+export type EventSummary = z.infer<typeof eventSchema>;
+
+export function getPublicEvents(view: 'FEATURED' | 'CATALOG', cursor?: string) {
+  const params = new URLSearchParams({ limit: view === 'FEATURED' ? '5' : '6' });
+  if (view === 'FEATURED') params.set('view', 'FEATURED');
+  if (cursor) params.set('cursor', cursor);
+  return publicGet(endpoints.events.events + '?' + params, feed);
+}
+const detail = eventSchema.extend({
+  organizer: z.object({ name: z.string().nullable() }),
+  approvedParticipantCount: z.number().int(),
+  isFree: z.boolean(),
+  priceText: z.string().nullable()
+});
+export function getPublicEvent(id: string) {
+  return publicGet(
+    endpoints.events.eventsById.replace('{id}', z.uuid().parse(id)),
+    z.object({ data: detail })
+  );
+}
