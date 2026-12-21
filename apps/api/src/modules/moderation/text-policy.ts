@@ -1,6 +1,6 @@
 // Bump the revision when editing the prompt, normalization or local rules.
 export const policy = {
-  revision: 2,
+  revision: 3,
   model: 'qwen3:1.7b-q4_K_M',
   maxCharacters: 8000,
   batchSize: 1000,
