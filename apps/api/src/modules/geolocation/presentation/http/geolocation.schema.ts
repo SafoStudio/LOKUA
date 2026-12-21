@@ -33,6 +33,7 @@ export const createLocationSchema = z.object({
   providerPlaceId: text(1, 255).nullable().optional()
 });
 
+export const catalogQuerySchema = z.object({ q: text(3, 200), cityId: z.uuid() });
 export const getLocationParamsSchema = z.object({
   id: z.uuid()
 });

@@ -131,7 +131,6 @@ describe('event management and feed with PostgreSQL', () => {
     kyivId = kyiv.id;
     lvivId = lviv.id;
     locations = createGeolocationModule({
-      textModeration: { assertAllowed: async () => {} },
       dataSource,
       cities,
       countries,
@@ -267,7 +266,6 @@ describe('event management and feed with PostgreSQL', () => {
     const { categories, cities, countries, interests } = dictionaries;
     const users = createUsersModule({ dataSource });
     const geo = createGeolocationModule({
-      textModeration: { assertAllowed: async () => {} },
       dataSource,
       cities,
       countries,
@@ -730,6 +728,29 @@ describe('event management and feed with PostgreSQL', () => {
       .expect(201);
     const privateId = created.body.data.id as string;
     locationIds.push(privateId);
+    const suggestions = '/geo/locations/suggestions';
+    const search = { cityId: kyivId, q: 'Catalog address' };
+    await api.get(suggestions).query(search).expect(401);
+    const matches = await api
+      .get(suggestions)
+      .set('X-Test-User', outsider.id)
+      .query(search)
+      .expect(200);
+    expect(matches.body.data).toContainEqual({
+      id: catalog.id,
+      name: catalog.name,
+      cityId: kyivId,
+      districtId: null,
+      countryCode: 'UA',
+      coordinates: publicCoordinates,
+      isExact: false
+    });
+    const privateSearch = await api
+      .get(suggestions)
+      .set('X-Test-User', outsider.id)
+      .query({ cityId: kyivId, q: 'Private address' })
+      .expect(200);
+    expect(privateSearch.body.data).not.toContainEqual(expect.objectContaining({ id: privateId }));
     const city = await createDictionariesModule({ dataSource }).cities.findById(kyivId);
     expect(created.body.data.publicCoordinates).toEqual({
       latitude: city!.latitude,

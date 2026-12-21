@@ -91,6 +91,7 @@ export function createGeolocationModule({
   const reverseGeocode = new ReverseGeocodeUseCase(reverseGeoProvider);
 
   const controller = createGeolocationController({
+    searchCatalog: (query, cityId, limit) => locationRepository.search(query, cityId, limit),
     createLocation,
     findExactById: new FindExactLocationByIdUseCase(locationRepository),
     findPublicLocationById: new FindPublicLocationByIdUseCase(locationRepository),
