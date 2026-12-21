@@ -1,31 +1,97 @@
 'use client';
 import { Loader } from '@/shared/ui/loader';
-import { useState, useTransition } from 'react';
+import { Fragment, useState, useTransition } from 'react';
 import dynamic from 'next/dynamic';
 import { Button } from '@/shared/ui/controls';
 import { EventCard } from './event-card';
 import { CreateLink } from '@/modules/account/session';
 import type { FeedPage, MapCity } from '../api/feed';
-import { loadMoreEvents } from '../api/load-more';
+import { FeedFilters } from './feed-filters';
+import { useResource } from '@/shared/api/member';
 import { api } from '@/shared/api/member';
 
 const EventMap = dynamic(() => import('./event-map'), {
   ssr: false,
   loading: () => (
-    <div
-      className="grid h-[64svh] min-h-80 place-items-center border border-rule text-muted"
-    >
+    <div className="grid h-[64svh] min-h-80 place-items-center border border-rule text-muted">
       <Loader label="Завантаження карти…" />
     </div>
   )
 });
 
-export function EventCatalog({ initial, cities, member=false }: { initial: FeedPage; cities: MapCity[]; member?:boolean }) {
+export function EventCatalog({
+  initial,
+  cities,
+  member = false
+}: {
+  initial: FeedPage;
+  cities: MapCity[];
+  member?: boolean;
+}) {
+  const [mapVisible, setMapVisible] = useState(false);
+  const [query, setQuery] = useState('');
+  const filtered = useResource<FeedPage>(query ? '/api/v1/events?limit=6&' + query : null);
+  const profile = useResource<{ data: { cityId: string | null } }>(
+    member ? '/api/v1/users/me/profile' : null
+  );
+  const data = query ? filtered.data : initial;
+  const cityId =
+    new URLSearchParams(query).get('cityId') ||
+    profile.data?.data.cityId ||
+    cities.find((c) => c.slug === 'kyiv')?.id;
+  function mapCity(id: string) {
+    const p = new URLSearchParams(query);
+    p.delete('cityId');
+    p.delete('view');
+    if (id === 'all') {
+      p.set('view', 'CATALOG');
+      for (const key of ['sort', 'latitude', 'longitude']) p.delete(key);
+    } else if (id) p.set('cityId', id);
+    setQuery(p.toString());
+  }
+  const all = new URLSearchParams(query).get('view') === 'CATALOG';
+  return (
+    <Fragment key={query}>
+      <FeedFilters query={query} cities={cities} apply={setQuery} />
+      {filtered.error ? (
+        <Button onClick={filtered.reload}>{filtered.error} Повторити</Button>
+      ) : data ? (
+        <Results
+          initial={data}
+          cities={cities}
+          query={query}
+          cityId={all ? 'all' : cityId}
+          mapCity={mapCity}
+          mapVisible={mapVisible}
+          setMapVisible={setMapVisible}
+        />
+      ) : (
+        <Loader />
+      )}
+    </Fragment>
+  );
+}
+function Results({
+  initial,
+  cities,
+  query,
+  cityId,
+  mapCity,
+  mapVisible,
+  setMapVisible
+}: {
+  initial: FeedPage;
+  cities: MapCity[];
+  query: string;
+  cityId?: string;
+  mapCity: (id: string) => void;
+  mapVisible: boolean;
+  setMapVisible: (open: boolean) => void;
+}) {
   const [page, setPage] = useState(initial);
   const [failed, setFailed] = useState(false);
   const [pending, startTransition] = useTransition();
-  const [mapVisible, setMapVisible] = useState(false);
-  const [mapOpened, setMapOpened] = useState(false);
+  const [mapOpened, setMapOpened] = useState(mapVisible);
   function switchView(map: boolean) {
     if (map === mapVisible) return;
     if (map) setMapOpened(true);
@@ -37,7 +103,9 @@ export function EventCatalog({ initial, cities, member=false }: { initial: FeedP
     startTransition(async () => {
       setFailed(false);
       try {
-        const next = member? await api<FeedPage>('/api/v1/events?limit=6&cursor='+encodeURIComponent(cursor)) : await loadMoreEvents(cursor);
+        const next = await api<FeedPage>(
+          '/api/v1/events?limit=6&' + query + '&cursor=' + encodeURIComponent(cursor)
+        );
         setPage((prev) => {
           if (prev.pagination.nextCursor !== cursor) return prev;
           const ids = new Set(prev.data.map((event) => event.id));
@@ -93,10 +161,24 @@ export function EventCatalog({ initial, cities, member=false }: { initial: FeedP
       <div className="min-h-[calc(100svh-4rem)] [overflow-anchor:none]">
         {mapOpened && (
           <div hidden={!mapVisible}>
-            <EventMap cities={cities} onList={() => switchView(false)} />
+            <EventMap
+              cities={cities}
+              query={query}
+              cityId={cityId}
+              mapCity={mapCity}
+              onList={() => switchView(false)}
+            />
           </div>
         )}
         <div hidden={mapVisible}>
+          {page.data.length > 0 &&
+            page.data.every((e) => e.format === 'ONLINE') &&
+              cityId !== 'all' && !new URLSearchParams(query).has('format') && (
+              <div className="mb-4">
+                  <p>За цими умовами офлайн-подій у місті немає. Перегляньте онлайн-події.</p>
+                <CreateLink empty />
+              </div>
+            )}
           {page.data.length ? (
             <ul className="grid grid-cols-1 gap-x-8 xl:grid-cols-2">
               {page.data.map((event) => (

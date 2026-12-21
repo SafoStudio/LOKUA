@@ -20,15 +20,31 @@ const when = new Intl.DateTimeFormat('uk-UA', {
   timeZone: 'Europe/Kyiv'
 });
 
-export default function EventMap({ cities, onList }: { cities: MapCity[]; onList: () => void }) {
+export default function EventMap({
+  cities,
+  onList,
+  query,
+  cityId,
+  mapCity
+}: {
+  cities: MapCity[];
+  onList: () => void;
+  query: string;
+  cityId?: string;
+  mapCity: (id: string) => void;
+}) {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
-  const defaultCity = cities.find((city) => city.slug === 'kyiv') ?? cities[0];
-  const [destination, setDestination] = useState(defaultCity?.id ?? '');
+  const defaultCity =
+    cities.find((city) => city.id === cityId) ??
+    cities.find((city) => city.slug === 'kyiv') ??
+    cities[0];
+  const [destination, setDestination] = useState(cityId ?? defaultCity?.id ?? '');
   const [locationHint, setLocationHint] = useState('');
   const navigation = useRef(0);
 
   function goToCity(city: MapCity) {
+    if (city.id !== cityId) mapCity(city.id);
     setDestination(city.id);
     const bounds = cityBounds(city);
     if (bounds.isValid()) mapRef.current?.fitBounds(bounds, { padding: [12, 12], maxZoom: 12 });
@@ -76,6 +92,7 @@ export default function EventMap({ cities, onList }: { cities: MapCity[]; onList
       scrollWheelZoom: false,
       maxBounds: initialRegion.pad(0.4)
     }).setView([defaultCity?.latitude ?? 50.4501, defaultCity?.longitude ?? 30.5234], 11);
+    if (cityId === 'all') map.fitBounds(initialRegion);
     mapRef.current = map;
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
@@ -99,7 +116,9 @@ export default function EventMap({ cities, onList }: { cities: MapCity[]; onList
             west: Math.max(initialRegion.getWest(), bounds.getWest()),
             east: Math.min(initialRegion.getEast(), bounds.getEast())
           },
-          current.signal
+          current.signal,
+          query,
+          cityId === 'all' ? undefined : cityId
         );
         if (current.signal.aborted) return;
         const groups = new Map<string, MapEvent[]>();
@@ -166,7 +185,7 @@ export default function EventMap({ cities, onList }: { cities: MapCity[]; onList
       map.off();
       map.remove();
     };
-  }, [defaultCity]);
+  }, [defaultCity, query, cityId]);
   const locateWithPermission = useEffectEvent(locate);
   // Only use location automatically when the user has already granted permission.
   useEffect(() => {
@@ -174,11 +193,16 @@ export default function EventMap({ cities, onList }: { cities: MapCity[]; onList
     void navigator.permissions
       ?.query({ name: 'geolocation' })
       .then((permission) => {
-        if (permission.state === 'granted' && version === navigation.current && mapRef.current)
+        if (
+          !cityId &&
+          permission.state === 'granted' &&
+          version === navigation.current &&
+          mapRef.current
+        )
           locateWithPermission();
       })
       .catch(() => {});
-  }, [cities]);
+  }, [cities, cityId]);
   return (
     <div>
       <div className="flex flex-wrap items-center gap-2 border border-b-0 border-rule p-2">
@@ -195,6 +219,7 @@ export default function EventMap({ cities, onList }: { cities: MapCity[]; onList
               setDestination('');
               mapRef.current?.setView([50.4501, 30.5234], 11);
             } else {
+              mapCity('all');
               setDestination('all');
               mapRef.current?.fitBounds(initialRegion, { padding: [10, 10] });
             }
@@ -205,13 +230,19 @@ export default function EventMap({ cities, onList }: { cities: MapCity[]; onList
               Ділянка карти
             </option>
           )}
-          {!defaultCity && <option key="placeholder" value="">Київ</option>}
+          {!defaultCity && (
+            <option key="placeholder" value="">
+              Київ
+            </option>
+          )}
           {cities.map((city) => (
             <option key={city.id} value={city.id}>
               {city.name}
             </option>
           ))}
-          <option key="all" value="all">Уся Україна</option>
+          <option key="all" value="all">
+            Уся Україна
+          </option>
         </Select>
         <button type="button" className="min-h-11 px-3 text-accent" onClick={locate}>
           ⌖ Моє місто
