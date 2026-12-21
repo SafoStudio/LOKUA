@@ -1,12 +1,15 @@
 'use client';
+import { Loader } from '@/shared/ui/loader';
 import { useSearchParams } from 'next/navigation';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Screen } from '@/modules/account/screen';
 import { Gate, safeReturn, useSession } from '@/modules/account/session';
 import { Interests, PhotoField, DictionarySelect } from '@/modules/account/profile-fields';
 import { Input, Button } from '@/shared/ui/controls';
+import { useNotifications } from '@/shared/ui/notifications';
 import { api, ApiError, useResource, useAction, upload, type Envelope } from '@/shared/api/member';
 const steps = ['DATE_OF_BIRTH', 'PROFILE', 'CITY', 'INTERESTS', 'OPTIONAL'];
+const nameLengthHint = 'Введіть ім’я завдовжки від 2 до 50 символів.';
 const titles = [
   'Дата народження',
   'Як вас упізнати?',
@@ -18,13 +21,18 @@ type State = { currentStep: string; completedAt: string | null; name: string | n
 function Steps({ next }: { next: string }) {
   const { user } = useSession();
   const state = useResource<Envelope<State>>('/api/v1/onboarding/state');
-  const action = useAction();
+  const notify = useNotifications();
+  const action = useAction((message) => notify({ kind: 'error', message }));
+  const nameInput = useRef<HTMLInputElement>(null);
+  const [nameError, setNameError] = useState('');
   const [hasPhoto, setHasPhoto] = useState(false);
+  const uploadedPhoto = useRef<{ file: File; url: string } | null>(null);
   const step = state.data?.data.currentStep;
+  if (!step && !state.error) return <Loader label="Завантажуємо анкету…" />;
   if (!step)
     return (
       <p>
-        {state.error || 'Завантажуємо анкету…'}{' '}
+        {state.error}{' '}
         {state.error && <Button onClick={state.reload}>Повторити</Button>}
       </p>
     );
@@ -43,14 +51,36 @@ function Steps({ next }: { next: string }) {
         e.preventDefault();
         const f = new FormData(e.currentTarget);
         void action.run(async () => {
+          notify(null);
           const base = '/api/v1/onboarding/';
           if (step === 'DATE_OF_BIRTH')
             await api(base + 'date-of-birth', 'POST', { birthDate: f.get('birthDate') });
-          if (step === 'PROFILE')
-            await api(base + 'profile', 'POST', {
-              name: f.get('name'),
-              mainPhotoUrl: await upload(f.get('photo') as File, 'PROFILE')
-            });
+          if (step === 'PROFILE') {
+            const name = String(f.get('name') ?? '').trim();
+            if (name.length < 2) {
+              setNameError(nameLengthHint);
+              nameInput.current?.focus();
+              throw new ApiError(400, nameLengthHint);
+            }
+            const file = f.get('photo') as File;
+            const mainPhotoUrl =
+              uploadedPhoto.current?.file === file
+                ? uploadedPhoto.current.url
+                : await upload(file, 'PROFILE');
+            uploadedPhoto.current = null;
+            try {
+              await api(base + 'profile', 'POST', { name, mainPhotoUrl });
+            } catch (error) {
+              if (error instanceof ApiError && error.code === 'CONTENT_REJECTED') {
+                uploadedPhoto.current = { file, url: mainPhotoUrl };
+                const hint = 'Ім’я не пройшло модерацію. Перевірте написання або спробуйте український варіант.';
+                setNameError(hint);
+                nameInput.current?.focus();
+                throw new ApiError(422, hint);
+              }
+              throw error;
+            }
+          }
           if (step === 'CITY') await api(base + 'city', 'POST', { cityId: f.get('cityId') });
           if (step === 'INTERESTS') {
             if (f.getAll('interestIds').length < 3)
@@ -80,7 +110,30 @@ function Steps({ next }: { next: string }) {
         <>
           <label>
             Ім’я
-            <Input name="name" minLength={2} maxLength={50} defaultValue={user?.name} required />
+            <Input
+              ref={nameInput}
+              name="name"
+              minLength={2}
+              maxLength={50}
+              defaultValue={user?.name}
+              required
+              readOnly={action.pending}
+              aria-invalid={Boolean(nameError)}
+              aria-describedby={nameError ? 'name-error' : undefined}
+              onInvalid={(event) => {
+                event.preventDefault();
+                setNameError(nameLengthHint);
+                notify({ kind: 'error', message: nameLengthHint });
+                event.currentTarget.focus();
+              }}
+              onChange={() => {
+                if (nameError) {
+                  setNameError('');
+                  notify(null);
+                }
+              }}
+            />
+            {nameError && <small id="name-error" className="text-red-800">{nameError}</small>}
           </label>
           <PhotoField required onChoose={setHasPhoto} />
         </>
@@ -96,7 +149,6 @@ function Steps({ next }: { next: string }) {
       <button className="primary-action" disabled={action.pending || (index === 1 && !hasPhoto)}>
         {index < 0 || index === 4 ? 'Завершити' : 'Далі'}
       </button>
-      {action.error && <p role="alert">{action.error}</p>}
     </form>
   );
 }

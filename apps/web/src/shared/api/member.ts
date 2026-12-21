@@ -4,7 +4,8 @@ export const sessionExpired = 'lokua:session-expired';
 export class ApiError extends Error {
   constructor(
     readonly status: number,
-    message: string
+    message: string,
+    readonly code?: string
   ) {
     super(message);
   }
@@ -39,7 +40,8 @@ export async function api<T = void>(
     const result = await response.json().catch(() => ({}));
     throw new ApiError(
       response.status,
-      typeof result.message === 'string' ? result.message : 'Не вдалося виконати дію.'
+      typeof result.message === 'string' ? result.message : 'Не вдалося виконати дію.',
+      typeof result.code === 'string' ? result.code : undefined
     );
   }
   return response.status === 204 ? (undefined as T) : response.json();
@@ -56,10 +58,10 @@ export function message(error: unknown) {
       return 'Адресу не знайдено. Уточніть назву вулиці та номер будинку.';
     if (error.message === 'Minimum registration age is 14')
       return 'Для реєстрації потрібно мати щонайменше 14 років.';
+    if (/[а-яіїє]/i.test(error.message)) return error.message;
     if (error.status === 404) return 'Запис недоступний або його видалено.';
     if (error.status === 429) return 'Забагато спроб. Спробуйте пізніше.';
     if (error.status === 401) return 'Перевірте дані для входу або увійдіть повторно.';
-    if (/[а-яіїє]/i.test(error.message)) return error.message;
     if (error.status === 403) return 'Ця дія недоступна для вашого акаунта.';
     if (error.status === 409) return 'Дані змінилися. Оновіть сторінку та перевірте статус.';
     if (error.status < 500) return 'Перевірте введені дані та спробуйте ще раз.';
@@ -88,7 +90,7 @@ export function useResource<T>(path: string | null) {
   }, [key, path]);
   return { ...(response?.key === key ? response : {}), reload: () => setRevision((v) => v + 1) };
 }
-export function useAction() {
+export function useAction(onError?: (text: string) => void) {
   const running = useRef(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
@@ -100,7 +102,9 @@ export function useAction() {
     try {
       await work();
     } catch (e) {
-      setError(message(e));
+      const text = message(e);
+      setError(text);
+      onError?.(text);
     } finally {
       running.current = false;
       setPending(false);

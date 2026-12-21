@@ -6,6 +6,7 @@ import { seasonFor } from '@/shared/styles/season';
 import './globals.css';
 import { MobileNav } from '@/modules/account/mobile-nav';
 import { Session } from '@/modules/account/session';
+import { NotificationProvider } from '@/shared/ui/notifications';
 
 export const metadata: Metadata = {
   icons: { icon: '/icon.svg' },
@@ -17,12 +18,14 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   await connection();
   return (
     <html lang="uk" data-season={seasonFor(new Date())}>
-      <body className="flex min-h-dvh flex-col bg-paper text-ink antialiased">
+      <body className="flex min-h-dvh flex-col bg-white text-ink antialiased">
         <SeasonSync />
-        <Session>
-          {children}
-          <MobileNav />
-        </Session>
+        <NotificationProvider>
+          <Session>
+            {children}
+            <MobileNav />
+          </Session>
+        </NotificationProvider>
       </body>
     </html>
   );
