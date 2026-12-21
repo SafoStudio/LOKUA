@@ -58,8 +58,8 @@ export function Credentials() {
           <label className="grid">
             Підтвердьте свою особу
             <Select value={method} onChange={(e) => setMethod(e.target.value)}>
-              <option value="passkey">Ключ доступу</option>
-              <option value="password">Чинний пароль</option>
+              <option key="passkey" value="passkey">Ключ доступу</option>
+              <option key="password" value="password">Чинний пароль</option>
             </Select>
           </label>
           {method === 'password' && (

@@ -1,4 +1,5 @@
 'use client';
+import { Loader } from '@/shared/ui/loader';
 import { useState } from 'react';
 import { Gate, useSession } from '@/modules/account/session';
 import { Screen } from '@/modules/account/screen';
@@ -43,7 +44,7 @@ function ReportDetail({ id, changed }: { id: string; changed: () => void }) {
   const action = useAction();
   const [note, setNote] = useState('');
   const data = item.data?.data;
-  if (!data) return <p>{item.error || 'Завантаження…'}</p>;
+  if (!data) return item.error ? <p>{item.error}</p> : <Loader />;
   const r = data.report;
   async function update(path: string, method: string, body: unknown) {
     await api(path, method, body);
@@ -155,7 +156,7 @@ function Queue() {
       </label>
       {list.error ||
         (!list.data
-          ? 'Завантаження…'
+          ? <Loader />
           : !list.data.data.length
             ? 'Скарг із таким статусом немає.'
             : null)}
@@ -200,7 +201,7 @@ function Statistics() {
           )}
         </dl>
       ) : (
-        result.error || 'Завантаження…'
+        result.error || <Loader />
       )}
     </section>
   );
@@ -213,8 +214,8 @@ function Dictionary() {
   return (
     <section className="form-stack">
       <Select aria-label="Довідник" value={kind} onChange={(e) => setKind(e.target.value)}>
-        <option value="categories">Категорії</option>
-        <option value="interests">Інтереси</option>
+        <option key="categories" value="categories">Категорії</option>
+        <option key="interests" value="interests">Інтереси</option>
       </Select>
       <form
         className="form-stack"

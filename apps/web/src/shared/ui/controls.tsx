@@ -15,5 +15,5 @@ export function Input({ className = '', ...props }: ComponentProps<'input'>) {
 }
 
 export function Checkbox({ className = '', ...props }: Omit<ComponentProps<'input'>, 'type'>) {
-  return <input type="checkbox" className={`size-5 accent-accent ${className}`} {...props} />;
+  return <input type="checkbox" className={`shared-checkbox ${className}`} {...props} />;
 }

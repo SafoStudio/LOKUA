@@ -1,4 +1,5 @@
 'use client';
+import { Loader } from '@/shared/ui/loader';
 import { createContext, useContext, useEffect, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -123,7 +124,7 @@ export function Gate({
         </button>
       </p>
     );
-  if (loading || redirect) return <p role="status">Перевіряємо акаунт…</p>;
+  if (loading || redirect) return <Loader label="Перевіряємо акаунт…" />;
   return children;
 }
 export function CreateLink({ empty = false }: { empty?: boolean }) {

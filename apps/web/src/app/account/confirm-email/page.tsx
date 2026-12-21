@@ -1,4 +1,5 @@
 'use client';
+import { Loader } from '@/shared/ui/loader';
 import { useSession } from '@/modules/account/session';
 import { Screen } from '@/modules/account/screen';
 import { api, useAction, ApiError } from '@/shared/api/member';
@@ -9,7 +10,7 @@ export default function Page() {
   return (
     <Screen title="Підтвердити нову пошту" back="/account/profile" backLabel="До профілю">
       {loading ? (
-        'Перевіряємо вхід…'
+        <Loader label="Перевіряємо вхід…" />
       ) : user ? (
         <Button
           disabled={action.pending}

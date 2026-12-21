@@ -1,4 +1,5 @@
 'use client';
+import { Loader } from '@/shared/ui/loader';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
@@ -42,8 +43,9 @@ function Cabinet() {
   );
   return (
     <div className="form-stack">
-      <div className="flex flex-wrap items-center gap-4 border-y border-rule py-4">
+      <div className="section-rule flex flex-wrap items-center gap-4">
         <strong className="mr-auto">{user?.name}</strong>
+        <CreateLink />
         <Link href="/account/profile" className="text-link">
           Редагувати профіль
         </Link>
@@ -81,26 +83,21 @@ function Cabinet() {
             </button>
           ))}
       </nav>
-      {tab === 'ORGANIZING' || tab === 'DRAFTS' ? (
-        <div>
-          <CreateLink />
-        </div>
-      ) : null}
       {list.error ? (
         <Button onClick={list.reload}>{list.error} Повторити</Button>
       ) : !list.data ? (
-        <p>Завантаження…</p>
+        <Loader label="Завантажуємо ваші події…" />
       ) : !list.data.data.length ? (
-        <p>
+        <p className="py-4">
           Тут поки немає подій.{' '}
           <Link className="text-link" href="/">
             Переглянути афішу
           </Link>
         </p>
       ) : (
-        <ul>
+        <ul className="grid">
           {list.data.data.map((item) => (
-            <li key={item.id} className="section-rule">
+            <li key={item.id} className="section-rule min-w-0 wrap-anywhere">
               <Link
                 className="text-lg font-semibold hover:underline"
                 href={

@@ -1,4 +1,5 @@
 'use client';
+import { Loader } from '@/shared/ui/loader';
 import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { Gate } from '@/modules/account/session';
@@ -28,7 +29,7 @@ function List({ id }: { id: string }) {
     <div className="form-stack">
       {resource.error ||
         (!resource.data
-          ? 'Завантаження…'
+          ? <Loader />
           : !resource.data.data.length
             ? 'Нових заявок поки немає.'
             : null)}

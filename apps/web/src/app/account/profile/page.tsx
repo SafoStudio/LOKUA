@@ -1,4 +1,5 @@
 'use client';
+import { Loader } from '@/shared/ui/loader';
 import { EnrollPasskey } from '@/modules/account/enroll-passkey';
 import { Credentials } from '@/modules/account/credentials';
 import { AccountPreferences } from '@/modules/account/account-preferences';
@@ -25,10 +26,11 @@ function Edit() {
   const photos = useAction();
   const [notice, setNotice] = useState('');
   const p = resource.data?.data;
+  if (!p && !resource.error) return <Loader label="Завантажуємо профіль…" />;
   if (!p)
     return (
       <p>
-        {resource.error || 'Завантаження…'}{' '}
+        {resource.error}{' '}
         {resource.error && <Button onClick={resource.reload}>Повторити</Button>}
       </p>
     );
@@ -96,7 +98,7 @@ function Edit() {
       <section className="section-rule form-stack">
         <h2 className="editorial-title text-3xl">Фото профілю</h2>
         {p.photoUrls.map((url, i) => (
-          <div key={url} className="flex items-center gap-3">
+          <div key={url} className="flex flex-wrap items-center gap-3">
             <Image
               unoptimized
               src={url}

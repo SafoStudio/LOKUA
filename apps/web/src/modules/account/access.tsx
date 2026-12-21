@@ -1,4 +1,5 @@
 'use client';
+import { Loader } from '@/shared/ui/loader';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
@@ -15,7 +16,7 @@ import type {
 } from '@simplewebauthn/browser';
 import { api, useAction } from '@/shared/api/member';
 import { endpoints } from '@/shared/api/backend/endpoints';
-import { Input, Button } from '@/shared/ui/controls';
+import { Input, Button, Checkbox } from '@/shared/ui/controls';
 import { ConsentText } from './terms';
 import { Screen } from './screen';
 import { entry, safeReturn, useSession, type Member } from './session';
@@ -120,7 +121,7 @@ function AccessForm({ mode }: { mode: 'login' | 'register' | 'callback' }) {
     return (
       <Screen title="Повертаємося до ваших планів">
         {session.loading ? (
-          'Перевіряємо вхід…'
+          <Loader label="Перевіряємо вхід…" />
         ) : (
           <Link href={entry('/login', next)} className="text-link">
             Продовжити вхід
@@ -196,12 +197,10 @@ function AccessForm({ mode }: { mode: 'login' | 'register' | 'callback' }) {
               <>
                 <p>{email}</p>
                 <label className="flex items-start gap-2">
-                  <input
-                    type="checkbox"
-                    checked={accepted}
-                    onChange={(e) => accept(e.target.checked)}
-                  />
-                  <ConsentText />
+                  <Checkbox checked={accepted} onChange={(e) => accept(e.target.checked)} />
+                  <span>
+                    <ConsentText />
+                  </span>
                 </label>
               </>
             )}
@@ -281,13 +280,11 @@ function AccessForm({ mode }: { mode: 'login' | 'register' | 'callback' }) {
         {!token && (
           <>
             {signingUp && (
-              <label>
-                <input
-                  type="checkbox"
-                  checked={accepted}
-                  onChange={(e) => accept(e.target.checked)}
-                />{' '}
-                <ConsentText />
+              <label className="flex items-start gap-2">
+                <Checkbox checked={accepted} onChange={(e) => accept(e.target.checked)} />
+                <span>
+                  <ConsentText />
+                </span>
               </label>
             )}
             <Button
@@ -315,5 +312,5 @@ function AccessForm({ mode }: { mode: 'login' | 'register' | 'callback' }) {
 
 export const Access = dynamic(() => Promise.resolve(AccessForm), {
   ssr: false,
-  loading: () => <p className="page-shell py-6">Завантажуємо вхід…</p>
+  loading: () => <main className="page-shell py-6"><Loader label="Завантажуємо вхід…" /></main>
 });

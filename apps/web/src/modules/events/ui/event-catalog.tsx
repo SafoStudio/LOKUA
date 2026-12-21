@@ -1,4 +1,5 @@
 'use client';
+import { Loader } from '@/shared/ui/loader';
 import { useState, useTransition } from 'react';
 import dynamic from 'next/dynamic';
 import { Button } from '@/shared/ui/controls';
@@ -12,10 +13,9 @@ const EventMap = dynamic(() => import('./event-map'), {
   ssr: false,
   loading: () => (
     <div
-      role="status"
       className="grid h-[64svh] min-h-80 place-items-center border border-rule text-muted"
     >
-      Завантаження карти…
+      <Loader label="Завантаження карти…" />
     </div>
   )
 });
@@ -114,7 +114,7 @@ export function EventCatalog({ initial, cities, member=false }: { initial: FeedP
           {failed && <p role="alert">Не вдалося завантажити наступні події. Спробуйте ще раз.</p>}
           {page.pagination.hasMore && (
             <Button onClick={more} disabled={pending}>
-              {pending ? 'Завантаження…' : 'Завантажити ще'}
+              {pending ? <Loader /> : 'Завантажити ще'}
             </Button>
           )}
         </div>

@@ -45,10 +45,10 @@ export function AdminAccount() {
             setNotice('');
           }}
         >
-          <option value="birth-date">Виправити дату народження</option>
-          <option value="BLOCKED_TEMPORARY">Тимчасово заблокувати</option>
-          <option value="BLOCKED_PERMANENT">Заблокувати безстроково</option>
-          <option value="ACTIVE">Розблокувати</option>
+          <option key="birth-date" value="birth-date">Виправити дату народження</option>
+          <option key="BLOCKED_TEMPORARY" value="BLOCKED_TEMPORARY">Тимчасово заблокувати</option>
+          <option key="BLOCKED_PERMANENT" value="BLOCKED_PERMANENT">Заблокувати безстроково</option>
+          <option key="ACTIVE" value="ACTIVE">Розблокувати</option>
         </Select>
       </label>
       {operation === 'birth-date' && (

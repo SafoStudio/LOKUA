@@ -1,8 +1,30 @@
 @utility page-shell {
   @apply mx-auto w-full max-w-6xl px-5 sm:px-10;
 }
+html {
+  scrollbar-gutter: stable;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .action-link, .primary-action, .control {
+    transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+  }
+}
+.loader-mark {
+  @apply relative inline-grid size-5 shrink-0 place-items-center text-accent;
+}
+.loader-mark::before {
+  content: '';
+  @apply absolute inset-0 rounded-full border-2 border-rule border-t-accent motion-safe:animate-spin;
+}
+.loader-mark::after {
+  content: '';
+  @apply size-1.5 rotate-45 rounded-[1px] bg-accent;
+}
 @utility section-rule {
   @apply border-t border-rule py-5;
+}
+@utility accent-panel {
+  @apply border-l-2 border-accent bg-accent/5 p-4;
 }
 @utility editorial-title {
   @apply font-serif font-normal tracking-tight leading-none;
@@ -72,5 +94,24 @@
 
   .shared-select:open + svg {
     rotate: 180deg;
+  }
+}
+.shared-checkbox {
+  @apply inline-grid size-5 shrink-0 cursor-pointer appearance-none place-content-center rounded-sm border border-muted bg-paper align-middle checked:border-accent checked:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-default disabled:opacity-50;
+}
+.shared-checkbox:checked::after {
+  content: '';
+  width: 0.4rem;
+  height: 0.7rem;
+  border: solid var(--paper);
+  border-width: 0 2px 2px 0;
+  transform: translateY(-1px) rotate(45deg);
+}
+@media (forced-colors: active) {
+  .shared-checkbox {
+    appearance: auto;
+  }
+  .shared-checkbox:checked::after {
+    content: none;
   }
 }

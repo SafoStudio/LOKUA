@@ -1,4 +1,5 @@
 'use client';
+import { Loader } from '@/shared/ui/loader';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Select } from '@/shared/ui/select';
@@ -200,17 +201,17 @@ export default function EventMap({ cities, onList }: { cities: MapCity[]; onList
           }}
         >
           {destination === 'viewport' && (
-            <option value="viewport" disabled>
+            <option key="viewport" value="viewport" disabled>
               Ділянка карти
             </option>
           )}
-          {!defaultCity && <option value="">Київ</option>}
+          {!defaultCity && <option key="placeholder" value="">Київ</option>}
           {cities.map((city) => (
             <option key={city.id} value={city.id}>
               {city.name}
             </option>
           ))}
-          <option value="all">Уся Україна</option>
+          <option key="all" value="all">Уся Україна</option>
         </Select>
         <button type="button" className="min-h-11 px-3 text-accent" onClick={locate}>
           ⌖ Моє місто
@@ -264,9 +265,9 @@ export default function EventMap({ cities, onList }: { cities: MapCity[]; onList
           </section>
         )}
       </div>
-      <div role="status" className="py-2 text-sm text-muted">
+      <div role={status === 'loading' ? undefined : 'status'} className="py-2 text-sm text-muted">
         {status === 'ready' && 'Позначки показують приблизне місце — район або місто.'}
-        {status === 'loading' && 'Завантаження подій…'}
+        {status === 'loading' && <Loader label="Завантаження подій…" />}
         {status === 'empty' && (
           <>
             У цій області поки немає подій із позначеним місцем.{' '}
