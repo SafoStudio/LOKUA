@@ -1,3 +1,4 @@
+import { ratingSchema, reviewSchema } from './review';
 import { z } from 'zod';
 import { endpoints } from '@/shared/api/backend/endpoints';
 import { publicGet } from '@/shared/api/backend/public-get';
@@ -42,8 +43,23 @@ export function getPublicEvents(view: 'FEATURED' | 'CATALOG', cursor?: string) {
   if (cursor) params.set('cursor', cursor);
   return publicGet(endpoints.events.events + '?' + params, feed);
 }
-const detail = eventSchema.extend({
-  organizer: z.object({ name: z.string().nullable() }),
+export const detail = eventSchema.extend({
+  ...ratingSchema.shape,
+  capacityLimit: z.number().nullable(),
+  itemsToBring: z.string().nullable(),
+  mediaUrls: z.array(z.string()),
+  ageRestriction: z.string(),
+  categoryId: z.uuid(),
+  location: z
+    .object({
+      districtName: z.string().nullable(),
+      cityId: z.string(),
+      address: z.string().nullable()
+    })
+    .nullable(),
+  firstEndsAt: z.string().nullable(),
+  organizer: ratingSchema.extend({ id: z.uuid().nullable(), name: z.string().nullable() }),
+  organizerReviews: z.object({ data: z.array(reviewSchema) }),
   approvedParticipantCount: z.number().int(),
   isFree: z.boolean(),
   priceText: z.string().nullable()
@@ -51,6 +67,7 @@ const detail = eventSchema.extend({
 export function getPublicEvent(id: string) {
   return publicGet(
     endpoints.events.eventsById.replace('{id}', z.uuid().parse(id)),
-    z.object({ data: detail })
+    z.object({ data: detail }),
+    { cache: 'no-store' }
   );
 }

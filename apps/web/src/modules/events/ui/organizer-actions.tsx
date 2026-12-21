@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { api, useAction, type Envelope } from '@/shared/api/member';
@@ -20,6 +21,11 @@ export function OrganizerActions({
     <details className="mt-3">
       <summary className="cursor-pointer py-2 text-accent">Керувати подією</summary>
       <div className="form-stack">
+        {['PUBLISHED', 'FULL'].includes(status) && (
+          <Link className="text-link" href={'/events/new?edit=' + id}>
+            Редагувати подію
+          </Link>
+        )}
         <Button
           disabled={action.pending}
           onClick={() =>

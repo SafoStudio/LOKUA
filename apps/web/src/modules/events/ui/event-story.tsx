@@ -1,12 +1,12 @@
+import Image from 'next/image';
+import { EventExtras } from './event-extras';
 import { EventMeta } from './event-card';
 import { EventCover } from './event-cover';
-import type { EventSummary } from '../api/feed';
-export type Story = EventSummary & {
-  organizer: { name: string | null };
-  isFree: boolean;
-  priceText: string | null;
-  approvedParticipantCount: number;
-};
+import Link from 'next/link';
+import type { detail } from '../api/feed';
+import type { z } from 'zod';
+import { ratingLabel } from '../api/review';
+export type Story = z.infer<typeof detail>;
 export function EventStory({ event }: { event: Story }) {
   return (
     <article className="section-rule detail-rule mt-8">
@@ -26,18 +26,76 @@ export function EventStory({ event }: { event: Story }) {
         {event.organizer.name && (
           <div className="col-span-full xl:col-span-2">
             <dt>Організатор</dt>
-            <dd>{event.organizer.name}</dd>
+            <dd>
+              {event.organizer.id ? (
+                <Link className="text-link" href={'/organizers/' + event.organizer.id}>
+                  {event.organizer.name}
+                </Link>
+              ) : (
+                event.organizer.name
+              )}
+              <span className="block text-sm">
+                {ratingLabel(event.organizer)} · Оцінок: {event.organizer.ratingCount}
+              </span>
+            </dd>
           </div>
         )}
         <div>
           <dt>Учасники</dt>
-          <dd>{event.approvedParticipantCount}</dd>
+          <dd>
+            Іде {event.approvedParticipantCount}
+            {event.capacityLimit !== null && ' із ' + event.capacityLimit}
+          </dd>
         </div>
         <div>
           <dt>Вартість</dt>
           <dd>{event.isFree ? 'Безкоштовно' : event.priceText || 'Платна подія'}</dd>
         </div>
+        <div>
+          <dt>Віковий ценз</dt>
+          <dd>
+            {event.ageRestriction === 'ALL'
+              ? 'Без обмежень'
+              : event.ageRestriction === 'SIXTEEN_PLUS'
+                ? '16+'
+                : '18+'}
+          </dd>
+        </div>
+        {event.firstEndsAt && (
+          <div>
+            <dt>Завершення</dt>
+            <dd>
+              {new Intl.DateTimeFormat('uk-UA', {
+                dateStyle: 'medium',
+                timeStyle: 'short',
+                timeZone: 'Europe/Kyiv'
+              }).format(new Date(event.firstEndsAt))}
+            </dd>
+          </div>
+        )}
+        {event.itemsToBring && (
+          <div>
+            <dt>Що взяти</dt>
+            <dd>{event.itemsToBring}</dd>
+          </div>
+        )}
       </dl>
+      {event.mediaUrls.length > 0 && (
+        <div className="my-4 flex flex-wrap gap-3">
+          {event.mediaUrls.map((url) => (
+            <Image
+              key={url}
+              src={url}
+              unoptimized
+              width={180}
+              height={120}
+              className="object-cover"
+              alt="Фото події"
+            />
+          ))}
+        </div>
+      )}
+      <EventExtras event={event} />
     </article>
   );
 }

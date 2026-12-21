@@ -19,7 +19,15 @@ type Props = { params: Promise<{ id: string }> };
 export async function generateMetadata({ params }: Props) {
   const event = await readEvent((await params).id);
   return event
-    ? { title: event.title, description: event.description }
+    ? {
+        title: event.title,
+        description: event.description,
+        openGraph: {
+          title: event.title,
+          description: event.description,
+          ...(event.coverUrl ? { images: [event.coverUrl] } : {})
+        }
+      }
     : { title: 'Подія', robots: { index: false } };
 }
 export default async function EventPage({ params }: Props) {

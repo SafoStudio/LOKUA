@@ -1,20 +1,15 @@
 'use client';
+import { instant, kyivTime, zone } from '@/modules/events/api/kyiv-time';
 import { Loader } from '@/shared/ui/loader';
 import { useState, useRef, type ChangeEvent } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { Screen } from '@/modules/account/screen';
 import { Gate, useSession } from '@/modules/account/session';
 import { DictionarySelect } from '@/modules/account/profile-fields';
-import {
-  api,
-  useAction,
-  useResource,
-  upload,
-  ApiError,
-  type Envelope,
-  type Choice
-} from '@/shared/api/member';
+import { api, useAction, useResource, upload, ApiError, type Envelope } from '@/shared/api/member';
 import { Button, Input } from '@/shared/ui/controls';
+import { VenuePicker } from '@/modules/events/ui/venue-picker';
+import type { MapCity } from '@/modules/events/api/feed';
 import { Select } from '@/shared/ui/select';
 import {
   EventDraftAssistant,
@@ -40,6 +35,8 @@ type Draft = {
   firstStartsAt: string | null;
   firstEndsAt: string | null;
   status: string;
+  organizer?: { id: string | null };
+  approvedParticipantCount?: number;
   location?: { address?: string; name?: string; cityId?: string } | null;
 };
 type Place = {
@@ -49,30 +46,6 @@ type Place = {
   providerPlaceId?: string | null;
 };
 const sections = ['Основне', 'Коли й де', 'Учасники', 'Перегляд'];
-const zone = 'Europe/Kyiv';
-function kyivTime(value: string | null | undefined) {
-  if (!value) return '';
-  return new Intl.DateTimeFormat('sv-SE', {
-    timeZone: zone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23'
-  })
-    .format(new Date(value))
-    .replace(' ', 'T');
-}
-function instant(local: string) {
-  if (!local) return null;
-  const wall = Date.parse(local + 'Z');
-  for (const hours of [2, 3]) {
-    const date = new Date(wall - hours * 3600000).toISOString();
-    if (kyivTime(date) === local) return date;
-  }
-  throw new ApiError(400, 'Цього часу немає через переведення годинника.');
-}
 function EventPhotoInput({ name, label }: { name: 'cover' | 'media'; label: string }) {
   const [filenames, setFilenames] = useState<string[]>([]);
   const multiple = name === 'media';
@@ -88,11 +61,17 @@ function EventPhotoInput({ name, label }: { name: 'cover' | 'media'; label: stri
           aria-describedby={name + '-selection'}
           accept="image/jpeg,image/png,image/webp"
           multiple={multiple}
-          onChange={(event) => setFilenames(Array.from(event.target.files ?? [], (file) => file.name))}
+          onChange={(event) =>
+            setFilenames(Array.from(event.target.files ?? [], (file) => file.name))
+          }
         />
         <span className="font-medium text-accent">{multiple ? 'Обрати файли' : 'Обрати файл'}</span>
         <span id={name + '-selection'} className="min-w-0 wrap-anywhere text-sm text-muted">
-          {filenames.length ? filenames.join(', ') : multiple ? 'Файли не вибрано' : 'Файл не вибрано'}
+          {filenames.length
+            ? filenames.join(', ')
+            : multiple
+              ? 'Файли не вибрано'
+              : 'Файл не вибрано'}
         </span>
       </span>
     </label>
@@ -119,13 +98,19 @@ function Editor({ draft }: { draft?: Draft }) {
         edit(key, event.target.value)
     };
   }
+  const published = !!draft && draft.status !== 'DRAFT';
+  const restricted = published && (draft.approvedParticipantCount ?? 0) > 0;
   const format = field('format', 'OFFLINE').value;
   const [city, setCity] = useState(draft?.location?.cityId || '');
+  const [placeName, setPlaceName] = useState(draft?.location?.name || '');
   const [address, setAddress] = useState(draft?.location?.address || '');
   const [place, setPlace] = useState<Place | null>(null);
-  const [locationId, setLocationId] = useState(draft?.primaryLocationId || '');
+  const [locationId, setLocationId] = useState(
+    draft?.primaryLocationId || (published && draft.format === 'OFFLINE' ? 'unchanged' : '')
+  );
   const searchVersion = useRef(0);
-  const cities = useResource<Envelope<Choice[]>>('/api/v1/dictionaries/cities');
+  const cities = useResource<Envelope<MapCity[]>>('/api/v1/dictionaries/cities');
+  const selectedCity = cities.data?.data.find((c) => c.id === city);
   const [draftId, setDraftId] = useState(draft?.id || '');
   const fileCache = useRef(new Map<File, string>());
   const form = useRef<HTMLFormElement>(null);
@@ -181,7 +166,9 @@ function Editor({ draft }: { draft?: Draft }) {
         .map((tag) => tag.trim())
         .filter(Boolean),
       format,
-      primaryLocationId: format === 'OFFLINE' ? venue : null,
+      ...(format === 'OFFLINE' && venue === 'unchanged'
+        ? {}
+        : { primaryLocationId: format === 'OFFLINE' ? venue : null }),
       onlineUrl: format === 'ONLINE' ? read('onlineUrl') : null,
       firstStartsAt: start,
       firstEndsAt: end,
@@ -203,6 +190,10 @@ function Editor({ draft }: { draft?: Draft }) {
     );
     const id = saved.data.id;
     setDraftId(id);
+    if (published) {
+      router.push('/events/' + id);
+      return;
+    }
     if (publish) {
       await api(base + '/' + id + '/publish', 'POST');
       router.push('/events/' + id);
@@ -301,9 +292,13 @@ function Editor({ draft }: { draft?: Draft }) {
         </label>
         <label className="grid">
           Формат
-          <Select {...field('format', 'OFFLINE')}>
-            <option key="OFFLINE" value="OFFLINE">Наживо</option>
-            <option key="ONLINE" value="ONLINE">Онлайн</option>
+          <Select disabled={restricted} {...field('format', 'OFFLINE')}>
+            <option key="OFFLINE" value="OFFLINE">
+              Наживо
+            </option>
+            <option key="ONLINE" value="ONLINE">
+              Онлайн
+            </option>
           </Select>
         </label>
         {format === 'ONLINE' ? (
@@ -328,7 +323,9 @@ function Editor({ draft }: { draft?: Draft }) {
                   clearPlace();
                 }}
               >
-                <option key="placeholder" value="">Оберіть місто</option>
+                <option key="placeholder" value="">
+                  Оберіть місто
+                </option>
                 {cities.data?.data.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
@@ -340,8 +337,11 @@ function Editor({ draft }: { draft?: Draft }) {
               Назва місця
               <Input
                 name="placeName"
-                defaultValue={draft?.location?.name || ''}
-                onChange={() => setLocationId('')}
+                value={placeName}
+                onChange={(e) => {
+                  setPlaceName(e.target.value);
+                  setLocationId('');
+                }}
                 required={step === 1 && !locationId}
                 minLength={2}
               />
@@ -376,6 +376,25 @@ function Editor({ draft }: { draft?: Draft }) {
             >
               Перевірити адресу
             </Button>
+            {selectedCity && (
+              <VenuePicker
+                key={city}
+                city={selectedCity}
+                address={place || locationId ? '' : address}
+                choose={(v) => {
+                  clearPlace();
+                  setCity(v.cityId);
+                  setLocationId(v.id);
+                  setPlaceName(v.name);
+                  setAddress(v.address);
+                }}
+                reverse={(p) => {
+                  clearPlace();
+                  setAddress(p.formattedAddress);
+                  setPlace(p);
+                }}
+              />
+            )}
             <p role="status">
               {search.error || place?.formattedAddress || (locationId ? 'Адресу збережено' : '')}
             </p>
@@ -390,20 +409,45 @@ function Editor({ draft }: { draft?: Draft }) {
         <label className="grid">
           Режим участі
           <Select name="participationMode" {...field('participationMode', 'FREE')}>
-            <option key="FREE" value="FREE">Вільний запис</option>
-            <option key="REQUEST" value="REQUEST">За заявкою</option>
+            <option key="FREE" value="FREE">
+              Вільний запис
+            </option>
+            <option key="REQUEST" value="REQUEST">
+              За заявкою
+            </option>
           </Select>
         </label>
         <label>
           Кількість місць · необов’язково
-          <Input name="capacity" type="number" min={1} {...field('capacityLimit')} />
+          <Input
+            name="capacity"
+            type="number"
+            min={Math.max(1, draft?.approvedParticipantCount ?? 0)}
+            {...field('capacityLimit')}
+          />
         </label>
         <label className="grid">
           Вік
           <Select name="ageRestriction" {...field('ageRestriction', 'ALL')}>
-            <option key="ALL" value="ALL">Без обмежень</option>
-            <option key="SIXTEEN_PLUS" value="SIXTEEN_PLUS">16+</option>
-            {user?.canOrganizeAdult && <option key="EIGHTEEN_PLUS" value="EIGHTEEN_PLUS">18+</option>}
+            <option key="ALL" value="ALL">
+              Без обмежень
+            </option>
+            <option
+              disabled={restricted && draft.ageRestriction === 'ALL'}
+              key="SIXTEEN_PLUS"
+              value="SIXTEEN_PLUS"
+            >
+              16+
+            </option>
+            {user?.canOrganizeAdult && (
+              <option
+                disabled={restricted && draft.ageRestriction !== 'EIGHTEEN_PLUS'}
+                key="EIGHTEEN_PLUS"
+                value="EIGHTEEN_PLUS"
+              >
+                18+
+              </option>
+            )}
           </Select>
         </label>
         <label>
@@ -435,35 +479,49 @@ function Editor({ draft }: { draft?: Draft }) {
             Назад
           </Button>
         )}
-        {step === 3 && (
+        {step === 3 && !published && (
           <Button type="submit" value="draft" disabled={action.pending}>
             Зберегти чернетку
           </Button>
         )}
         <button className="primary-action" type="submit" value="publish" disabled={action.pending}>
-          {step === 3 ? 'Опублікувати' : 'Далі'}
+          {step === 3 ? (published ? 'Зберегти зміни' : 'Опублікувати') : 'Далі'}
         </button>
       </div>
     </form>
   );
 }
 function Create() {
-  const id = useSearchParams().get('draft');
+  const params = useSearchParams();
+  const id = params.get('edit') || params.get('draft');
   const { user } = useSession();
   const draft = useResource<Envelope<Draft>>(
     id && user?.canOrganize ? '/api/v1/events/' + encodeURIComponent(id) : null
   );
   if (!user?.canOrganize)
     return <p>Створення подій доступне користувачам від 16 років із підтвердженою поштою.</p>;
-  if (id && !draft.data) return draft.error ? <p>{draft.error}</p> : <Loader label="Завантажуємо чернетку…" />;
-  if (draft.data && draft.data.data.status !== 'DRAFT') return <p>Ця подія вже не є чернеткою.</p>;
+  if (id && !draft.data)
+    return draft.error ? <p>{draft.error}</p> : <Loader label="Завантажуємо чернетку…" />;
+  if (
+    draft.data &&
+    draft.data.data.status !== 'DRAFT' &&
+    (!['PUBLISHED', 'FULL'].includes(draft.data.data.status) ||
+      draft.data.data.organizer?.id !== user.id)
+  )
+    return <p>Редагування недоступне.</p>;
   return <Editor draft={draft.data?.data} />;
 }
 export default function Page() {
-  const draft = useSearchParams().get('draft');
+  const params = useSearchParams();
+  const edit = params.get('edit');
+  const draft = params.get('draft');
   return (
-    <Screen title="Створити подію">
-      <Gate next={draft ? '/events/new?draft=' + draft : '/events/new'}>
+    <Screen title={edit ? 'Редагувати подію' : 'Створити подію'}>
+      <Gate
+        next={
+          edit ? '/events/new?edit=' + edit : draft ? '/events/new?draft=' + draft : '/events/new'
+        }
+      >
         <Create />
       </Gate>
     </Screen>
