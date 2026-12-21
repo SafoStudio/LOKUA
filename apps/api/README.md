@@ -241,6 +241,9 @@ are preserved, including passwords changed manually:
 | `teen16@lokua.test`, `teen14@lokua.test`                                | Age visibility and participation checks; age is set when first created |
 | `admin@lokua.test`, `moderator@lokua.test`                              | Staff accounts; normal role restrictions still apply                   |
 
+Local migrations also create the administrator `admin@lokua.com` with password `12345678`
+in the loopback development databases `lokua` and `lokua_test`.
+
 The command reads `DATABASE_URL_DIRECT` when set, otherwise `DATABASE_URL`, from the API package
 environment. It rejects `NODE_ENV=production`, remote hosts, and database names other than
 `lokua` or `lokua_test`. Normal product data should be created with your own account, rather than
