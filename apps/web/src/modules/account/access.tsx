@@ -34,10 +34,14 @@ function remembered() {
 function remember(path: string) {
   localStorage.setItem(storageKey, JSON.stringify({ path, until: Date.now() + 30 * 60_000 }));
 }
+function destination(user: Member, path: string) {
+  if (user.role === 'ADMIN' && ['/account', '/admin'].includes(path)) return '/admin';
+  return user.onboardingCompleted ? path : entry('/onboarding', path);
+}
 async function resume(path: string) {
   const { user } = await api<{ user: Member }>(auth.authMe);
   localStorage.removeItem(storageKey);
-  location.replace(user.onboardingCompleted ? path : entry('/onboarding', path));
+  location.replace(destination(user, path));
 }
 function AccessForm({ mode }: { mode: 'login' | 'register' | 'callback' }) {
   const params = useSearchParams();
@@ -58,7 +62,7 @@ function AccessForm({ mode }: { mode: 'login' | 'register' | 'callback' }) {
   useEffect(() => {
     if (!session.user || (signingUp && !session.user.emailVerified)) return;
     localStorage.removeItem(storageKey);
-    location.replace(session.user.onboardingCompleted ? next : entry('/onboarding', next));
+    location.replace(destination(session.user, next));
   }, [next, session.user, signingUp]);
   const context = next.startsWith('/events/new')
     ? 'Створити свою подію'
@@ -312,5 +316,9 @@ function AccessForm({ mode }: { mode: 'login' | 'register' | 'callback' }) {
 
 export const Access = dynamic(() => Promise.resolve(AccessForm), {
   ssr: false,
-  loading: () => <main className="page-shell py-6"><Loader label="Завантажуємо вхід…" /></main>
+  loading: () => (
+    <main className="page-shell py-6">
+      <Loader label="Завантажуємо вхід…" />
+    </main>
+  )
 });

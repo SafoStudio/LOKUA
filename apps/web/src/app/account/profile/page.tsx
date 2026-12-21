@@ -1,6 +1,7 @@
 'use client';
 import { Loader } from '@/shared/ui/loader';
 import { EnrollPasskey } from '@/modules/account/enroll-passkey';
+import { BlockSettings } from '@/modules/account/blocks';
 import { Credentials } from '@/modules/account/credentials';
 import { AccountPreferences } from '@/modules/account/account-preferences';
 import Image from 'next/image';
@@ -22,16 +23,17 @@ type Profile = {
 };
 function Edit() {
   const resource = useResource<Envelope<Profile>>('/api/v1/users/me/profile');
+  const gallery = useResource<Envelope<{ photoUrls: string[] }>>('/api/v1/users/me/photos');
   const action = useAction();
   const photos = useAction();
   const [notice, setNotice] = useState('');
-  const p = resource.data?.data;
+  const profile = resource.data?.data;
+  const p = profile && { ...profile, photoUrls: gallery.data?.data.photoUrls ?? profile.photoUrls };
   if (!p && !resource.error) return <Loader label="Завантажуємо профіль…" />;
   if (!p)
     return (
       <p>
-        {resource.error}{' '}
-        {resource.error && <Button onClick={resource.reload}>Повторити</Button>}
+        {resource.error} {resource.error && <Button onClick={resource.reload}>Повторити</Button>}
       </p>
     );
   return (
@@ -115,6 +117,7 @@ function Edit() {
                     await api('/api/v1/users/me/photos', 'PUT', {
                       photoUrls: [url, ...p.photoUrls.filter((v) => v !== url)]
                     });
+                    gallery.reload();
                     resource.reload();
                   })
                 }
@@ -130,6 +133,7 @@ function Edit() {
                     await api('/api/v1/users/me/photos', 'PUT', {
                       photoUrls: p.photoUrls.filter((v) => v !== url)
                     });
+                    gallery.reload();
                     resource.reload();
                   })
                 }
@@ -148,6 +152,7 @@ function Edit() {
               void photos.run(async () => {
                 const url = await upload(f.get('photo') as File, 'PROFILE');
                 await api('/api/v1/users/me/photos', 'PUT', { photoUrls: [...p.photoUrls, url] });
+                gallery.reload();
                 resource.reload();
               });
             }}
@@ -163,6 +168,7 @@ function Edit() {
       <EnrollPasskey />
       <Credentials />
       <AccountPreferences />
+      <BlockSettings />
       <p role="status">{notice}</p>
     </div>
   );
