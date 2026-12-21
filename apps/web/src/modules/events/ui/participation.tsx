@@ -5,8 +5,10 @@ import { useState } from 'react';
 import { useSession, entry } from '@/modules/account/session';
 import { Button } from '@/shared/ui/controls';
 import Image from 'next/image';
+import { ParticipantList } from './participant-list';
+import { OrganizerActions } from './organizer-actions';
+import { EventFeedback } from './reviews';
 import { EventStory, type Story } from './event-story';
-import { Select } from '@/shared/ui/select';
 import { api, useResource, useAction, type Envelope } from '@/shared/api/member';
 export const participationLabels: Record<string, string> = {
   APPROVED: 'Ви йдете',
@@ -54,10 +56,9 @@ export function Participation({
   const value = resource.data?.data;
   if (loading)
     return (
-      <>
-        {preview && <EventStory event={preview} />}
-        <div id="participation"><Loader label="Завантажуємо умови участі…" /></div>
-      </>
+      <div id="participation">
+        <Loader label="Завантажуємо умови участі…" />
+      </div>
     );
   if (error) return <p role="alert">{error}</p>;
   if (!user)
@@ -78,14 +79,14 @@ export function Participation({
             </Link>
           )}
         </section>
+        {preview && <EventFeedback event={preview} />}
       </>
     );
   if (!value && !resource.error) return <Loader label="Перевіряємо доступ…" />;
   if (!value)
     return (
       <p role="status">
-        {resource.error}{' '}
-        {resource.error && <Button onClick={resource.reload}>Повторити</Button>}
+        {resource.error} {resource.error && <Button onClick={resource.reload}>Повторити</Button>}
       </p>
     );
   if (value.status === 'DRAFT')
@@ -97,10 +98,7 @@ export function Participation({
   return (
     <>
       <EventStory event={value} />
-      <section
-        id="participation"
-        className="participation-panel accent-panel form-stack mt-4"
-      >
+      <section id="participation" className="participation-panel accent-panel form-stack mt-4">
         <div className="form-stack max-w-xl xl:gap-2">
           <h2 className="editorial-title text-3xl xl:text-4xl">Участь у події</h2>
           <p className="xl:font-medium xl:tabular-nums">
@@ -193,49 +191,28 @@ export function Participation({
           ) : value.status === 'FULL' ? (
             <p>Місць немає</p>
           ) : null}
-          {value.actions.canReview && (
-            <form
-              className="form-stack"
-              onSubmit={(e) => {
-                e.preventDefault();
-                const f = new FormData(e.currentTarget);
-                void action.run(async () => {
-                  await api(base + '/reviews', 'POST', {
-                    rating: Number(f.get('rating')),
-                    text: String(f.get('text')).trim() || null
-                  });
-                  setNote('Дякуємо за відгук.');
-                  resource.reload();
-                });
-              }}
-            >
-              <label className="grid">
-                Ваша оцінка
-                <Select name="rating" defaultValue="" required>
-                  <option key="placeholder" value="">
-                    Оберіть оцінку
-                  </option>
-                  {[1, 2, 3, 4, 5].map((n) => (
-                    <option key={n} value={n}>
-                      {n} / 5
-                    </option>
-                  ))}
-                </Select>
-              </label>
-              <label>
-                Відгук · необов’язково
-                <textarea name="text" maxLength={1000} />
-              </label>
-              <Button type="submit" disabled={action.pending}>
-                Залишити відгук
-              </Button>
-            </form>
-          )}
           <p role="status" className="empty:hidden">
             {action.error || note}
           </p>
         </div>
       </section>
+      {user.id === value.organizer.id && (
+        <OrganizerActions id={id} status={value.status} refresh={resource.reload} />
+      )}
+      {(value.participationStatus === 'APPROVED' ||
+        user.id === value.organizer.id ||
+        user.role === 'ADMIN') && (
+        <ParticipantList
+          eventId={id}
+          canRemove={
+            user.id === value.organizer.id &&
+            ['PUBLISHED', 'FULL'].includes(value.status) &&
+            Date.parse(value.firstStartsAt || '') > new Date().getTime()
+          }
+          refresh={resource.reload}
+        />
+      )}
+      <EventFeedback event={value} canReview={value.actions.canReview} refresh={resource.reload} />
     </>
   );
 }
