@@ -2,6 +2,42 @@
 @import '../shared/styles/tokens.css';
 @import '../shared/styles/patterns.css';
 
+.event-facts {
+  @apply mt-8 grid grid-cols-2 gap-x-6 gap-y-4 border-t border-rule pt-5 sm:max-xl:grid-cols-1 xl:grid-cols-4;
+}
+.event-facts > div {
+  @apply min-w-0 sm:max-xl:grid sm:max-xl:max-w-lg sm:max-xl:grid-cols-2 sm:max-xl:gap-3;
+}
+.event-facts dt {
+  @apply text-sm text-muted;
+}
+.event-facts dd {
+  @apply min-w-0 wrap-anywhere font-medium;
+}
+
+@media (min-width: 80rem) {
+  .participation-panel {
+    @apply grid grid-cols-[minmax(0,1fr)_minmax(14rem,22rem)] items-center gap-10 px-8 py-7;
+  }
+  .participation-panel :is(button, .primary-action, .action-link) {
+    @apply min-w-36 justify-self-end;
+  }
+}
+
+@media (40rem <= width < 80rem) {
+  .detail-rule, .event-facts, .participation-panel { position: relative; }
+  :is(.detail-rule, .event-facts, .participation-panel)::before {
+    content: '';
+    position: absolute;
+    inset: -1px 0 auto;
+    height: 1px;
+    background: var(--rule);
+    box-shadow: 0 0 0 100vmax var(--rule);
+    clip-path: inset(0 -100vmax);
+    pointer-events: none;
+  }
+}
+
 .event-map-pin {
   filter: drop-shadow(0 2px 3px #0006);
 }

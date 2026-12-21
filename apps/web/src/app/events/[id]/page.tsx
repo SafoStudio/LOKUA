@@ -31,7 +31,7 @@ export default async function EventPage({ params }: Props) {
       !event.firstStartsAt ||
       new Date(event.firstStartsAt) <= new Date());
   return (
-    <main className="page-shell py-8">
+    <main className="page-shell py-6 sm:py-10">
       <Link className="text-link" href="/">
         ← Афіша подій
       </Link>

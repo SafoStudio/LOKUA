@@ -9,26 +9,34 @@ export type Story = EventSummary & {
 };
 export function EventStory({ event }: { event: Story }) {
   return (
-    <article className="section-rule mt-8">
-      <EventMeta event={event} />
-      <h1 className="editorial-title my-6 break-words text-[clamp(2.5rem,7vw,6rem)]">
-        {event.title}
-      </h1>
-      <p className="max-w-prose whitespace-pre-line">{event.description}</p>
-      <div className="mt-6 max-w-2xl">
-        <EventCover event={event} large />
+    <article className="section-rule detail-rule mt-8">
+      <div className="grid gap-6 xl:grid-cols-2 xl:items-start xl:gap-12">
+        <div className="min-w-0">
+          <EventMeta event={event} />
+          <h1 className="editorial-title my-6 wrap-anywhere text-[clamp(2.5rem,6vw,5rem)]">
+            {event.title}
+          </h1>
+          <p className="max-w-prose wrap-anywhere whitespace-pre-line">{event.description}</p>
+        </div>
+        <div className="min-w-0 max-w-2xl">
+          <EventCover event={event} large />
+        </div>
       </div>
-      <dl className="mt-8 grid max-w-lg grid-cols-2 gap-3 border-t border-rule pt-5">
+      <dl className="event-facts">
         {event.organizer.name && (
-          <>
+          <div className="col-span-full xl:col-span-2">
             <dt>Організатор</dt>
             <dd>{event.organizer.name}</dd>
-          </>
+          </div>
         )}
-        <dt>Учасники</dt>
-        <dd>{event.approvedParticipantCount}</dd>
-        <dt>Вартість</dt>
-        <dd>{event.isFree ? 'Безкоштовно' : event.priceText || 'Платна подія'}</dd>
+        <div>
+          <dt>Учасники</dt>
+          <dd>{event.approvedParticipantCount}</dd>
+        </div>
+        <div>
+          <dt>Вартість</dt>
+          <dd>{event.isFree ? 'Безкоштовно' : event.priceText || 'Платна подія'}</dd>
+        </div>
       </dl>
     </article>
   );
