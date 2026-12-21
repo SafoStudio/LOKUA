@@ -106,6 +106,7 @@ export const endpoints = {
   },
   geolocation: {
     geoLocations: '/api/v1/geo/locations',
+    geoLocationsSuggestions: '/api/v1/geo/locations/suggestions',
     geoLocationsNearby: '/api/v1/geo/locations/nearby',
     geoLocationsBbox: '/api/v1/geo/locations/bbox',
     geoLocationsById: '/api/v1/geo/locations/{id}',

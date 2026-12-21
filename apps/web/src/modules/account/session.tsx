@@ -78,10 +78,11 @@ export function Session({ children }: { children: ReactNode }) {
   return <Context.Provider value={state}>{children}</Context.Provider>;
 }
 export function safeReturn(value: string | null) {
-  if(value==='/')return '/';
+  if (value === '/') return '/';
+  if (value === '/account/notifications') return value;
   if (
     value &&
-    /^\/(?:events\/new\?draft=|account\/applications\?event=)[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(
+    /^\/(?:events\/new\?(?:draft|edit)=|account\/applications\?event=)[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(
       value
     )
   )

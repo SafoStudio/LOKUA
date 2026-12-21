@@ -41,6 +41,17 @@ export function AccountPreferences() {
         pref.error && <Button onClick={pref.reload}>Повторити завантаження налаштувань</Button>
       )}
       {update.error && <p role="alert">{update.error}</p>}
+      <Button
+        disabled={update.pending}
+        onClick={() =>
+          update.run(async () => {
+            await api(endpoints.auth.authLogoutAll, 'POST');
+            location.replace('/');
+          })
+        }
+      >
+        Вийти на всіх пристроях
+      </Button>
       <details>
         <summary className="cursor-pointer py-2">Видалити акаунт</summary>
         <div className="form-stack">

@@ -38,6 +38,7 @@ function Cabinet() {
   );
   const [cursor, setCursor] = useState('');
   const action = useAction();
+  const notices = useResource<{ unreadCount: number }>('/api/v1/notifications?limit=1');
   const list = useResource<{ data: Item[]; pagination: { nextCursor: string | null } }>(
     '/api/v1/events/me?tab=' + tab + (cursor ? '&cursor=' + encodeURIComponent(cursor) : '')
   );
@@ -46,6 +47,9 @@ function Cabinet() {
       <div className="section-rule flex flex-wrap items-center gap-4">
         <strong className="mr-auto">{user?.name}</strong>
         <CreateLink />
+        <Link className="text-link" href="/account/notifications">
+          Сповіщення{notices.data?.unreadCount ? ' (' + notices.data.unreadCount + ')' : ''}
+        </Link>
         <Link href="/account/profile" className="text-link">
           Редагувати профіль
         </Link>
