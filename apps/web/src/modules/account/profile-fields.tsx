@@ -1,16 +1,20 @@
 import { useState } from 'react';
 import { useResource, type Envelope, type Choice } from '@/shared/api/member';
 import { Select } from '@/shared/ui/select';
-import { Input } from '@/shared/ui/controls';
+import { Input, Checkbox } from '@/shared/ui/controls';
 export function DictionarySelect({
   kind,
   name,
   initial = '',
+  value,
+  onChange,
   required = true
 }: {
   kind: 'cities' | 'categories';
   name: string;
   initial?: string;
+  value?: string;
+  onChange?: (value: string) => void;
   required?: boolean;
 }) {
   const { data, error, reload } = useResource<Envelope<Choice[]>>('/api/v1/dictionaries/' + kind);
@@ -18,12 +22,14 @@ export function DictionarySelect({
     <label className="grid gap-1">
       {kind === 'cities' ? 'Місто' : 'Категорія'}
       <Select
+        className={kind === 'categories' ? '[--paper:white]' : undefined}
         name={name}
         required={required}
-        defaultValue={data ? initial : ''}
+        {...(value === undefined ? { defaultValue: data ? initial : '' } : { value })}
+        onChange={(event) => onChange?.(event.target.value)}
         key={data ? 'ready' : 'loading'}
       >
-        <option value="">Оберіть зі списку</option>
+        <option key="placeholder" value="">Оберіть зі списку</option>
         {data?.data.map((item) => (
           <option key={item.id} value={item.id}>
             {item.name}
@@ -50,9 +56,7 @@ export function Interests({ initial = [] }: { initial?: string[] }) {
             key={item.id}
             className="inline-flex min-h-11 cursor-pointer items-center gap-2 border border-rule px-3 has-checked:border-accent has-checked:text-accent"
           >
-            <input
-              type="checkbox"
-              className="accent-accent"
+            <Checkbox
               name="interestIds"
               value={item.id}
               checked={selected.includes(item.id)}

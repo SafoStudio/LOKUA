@@ -1,5 +1,6 @@
 'use client';
-import { useState, useRef } from 'react';
+import { Loader } from '@/shared/ui/loader';
+import { useState, useRef, type ChangeEvent } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { Screen } from '@/modules/account/screen';
 import { Gate, useSession } from '@/modules/account/session';
@@ -15,6 +16,10 @@ import {
 } from '@/shared/api/member';
 import { Button, Input } from '@/shared/ui/controls';
 import { Select } from '@/shared/ui/select';
+import {
+  EventDraftAssistant,
+  type EventSuggestion
+} from '@/modules/events/ui/event-draft-assistant';
 
 type Draft = {
   id: string;
@@ -68,13 +73,53 @@ function instant(local: string) {
   }
   throw new ApiError(400, 'Цього часу немає через переведення годинника.');
 }
+function EventPhotoInput({ name, label }: { name: 'cover' | 'media'; label: string }) {
+  const [filenames, setFilenames] = useState<string[]>([]);
+  const multiple = name === 'media';
+  return (
+    <label className="grid min-w-0 gap-1">
+      <span>{label}</span>
+      <span className="relative flex min-h-11 cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 border border-rule px-3 py-2 focus-within:outline-2 focus-within:outline-accent">
+        <input
+          className="sr-only"
+          type="file"
+          name={name}
+          aria-label={label}
+          aria-describedby={name + '-selection'}
+          accept="image/jpeg,image/png,image/webp"
+          multiple={multiple}
+          onChange={(event) => setFilenames(Array.from(event.target.files ?? [], (file) => file.name))}
+        />
+        <span className="font-medium text-accent">{multiple ? 'Обрати файли' : 'Обрати файл'}</span>
+        <span id={name + '-selection'} className="min-w-0 wrap-anywhere text-sm text-muted">
+          {filenames.length ? filenames.join(', ') : multiple ? 'Файли не вибрано' : 'Файл не вибрано'}
+        </span>
+      </span>
+    </label>
+  );
+}
+
 function Editor({ draft }: { draft?: Draft }) {
   const router = useRouter();
   const { user } = useSession();
   const action = useAction();
   const search = useAction();
   const [step, move] = useState(0);
-  const [format, setFormat] = useState(draft?.format || 'OFFLINE');
+  const [suggestion, setSuggestion] = useState<EventSuggestion>();
+  const [edits, setEdits] = useState<Partial<Record<keyof EventSuggestion['fields'], string>>>({});
+  const fields = suggestion?.fields;
+  function edit(key: keyof EventSuggestion['fields'], value: string) {
+    setEdits((previous) => ({ ...previous, [key]: value }));
+  }
+  function field(key: Exclude<keyof EventSuggestion['fields'], 'isFree'>, fallback = '') {
+    const suggested = key === 'priceText' && fields?.isFree ? '' : fields?.[key];
+    return {
+      value: edits[key] ?? String(draft?.[key] ?? suggested ?? fallback),
+      onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
+        edit(key, event.target.value)
+    };
+  }
+  const format = field('format', 'OFFLINE').value;
   const [city, setCity] = useState(draft?.location?.cityId || '');
   const [address, setAddress] = useState(draft?.location?.address || '');
   const [place, setPlace] = useState<Place | null>(null);
@@ -216,32 +261,27 @@ function Editor({ draft }: { draft?: Draft }) {
         className="form-stack"
         style={step !== 0 ? { display: 'none' } : undefined}
       >
+        <EventDraftAssistant onSuggest={setSuggestion} />
         <label>
           Назва
-          <Input name="title" defaultValue={draft?.title} required minLength={5} maxLength={100} />
+          <Input name="title" {...field('title')} required minLength={5} maxLength={100} />
         </label>
-        <DictionarySelect kind="categories" name="categoryId" initial={draft?.categoryId} />
+        <DictionarySelect
+          kind="categories"
+          name="categoryId"
+          value={field('categoryId').value}
+          onChange={(value) => edit('categoryId', value)}
+        />
         <label>
           Опис
-          <textarea
-            required
-            name="description"
-            defaultValue={draft?.description}
-            maxLength={3000}
-          />
+          <textarea required name="description" {...field('description')} maxLength={3000} />
         </label>
         <label>
           Теги через кому
           <Input name="tags" defaultValue={draft?.tags?.join(', ')} />
         </label>
-        <label>
-          Обкладинка
-          <Input name="cover" type="file" accept="image/jpeg,image/png,image/webp" />
-        </label>
-        <label>
-          Додаткові фото · до 5
-          <Input name="media" type="file" multiple accept="image/jpeg,image/png,image/webp" />
-        </label>
+        <EventPhotoInput name="cover" label="Обкладинка" />
+        <EventPhotoInput name="media" label="Додаткові фото · до 5" />
       </fieldset>
       <fieldset
         hidden={step !== 1}
@@ -249,6 +289,8 @@ function Editor({ draft }: { draft?: Draft }) {
         className="form-stack"
       >
         <p className="text-muted">Час за Києвом. У чернетці дати можна залишити порожніми.</p>
+        {suggestion?.hints.when && <p>Час з опису: {suggestion.hints.when}</p>}
+        {suggestion?.hints.where && <p>Місце з опису: {suggestion.hints.where}</p>}
         <label>
           Початок
           <Input type="datetime-local" name="start" defaultValue={kyivTime(draft?.firstStartsAt)} />
@@ -259,9 +301,9 @@ function Editor({ draft }: { draft?: Draft }) {
         </label>
         <label className="grid">
           Формат
-          <Select value={format} onChange={(e) => setFormat(e.target.value)}>
-            <option value="OFFLINE">Наживо</option>
-            <option value="ONLINE">Онлайн</option>
+          <Select {...field('format', 'OFFLINE')}>
+            <option key="OFFLINE" value="OFFLINE">Наживо</option>
+            <option key="ONLINE" value="ONLINE">Онлайн</option>
           </Select>
         </label>
         {format === 'ONLINE' ? (
@@ -286,7 +328,7 @@ function Editor({ draft }: { draft?: Draft }) {
                   clearPlace();
                 }}
               >
-                <option value="">Оберіть місто</option>
+                <option key="placeholder" value="">Оберіть місто</option>
                 {cities.data?.data.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
@@ -347,30 +389,30 @@ function Editor({ draft }: { draft?: Draft }) {
       >
         <label className="grid">
           Режим участі
-          <Select name="participationMode" defaultValue={draft?.participationMode || 'FREE'}>
-            <option value="FREE">Вільний запис</option>
-            <option value="REQUEST">За заявкою</option>
+          <Select name="participationMode" {...field('participationMode', 'FREE')}>
+            <option key="FREE" value="FREE">Вільний запис</option>
+            <option key="REQUEST" value="REQUEST">За заявкою</option>
           </Select>
         </label>
         <label>
           Кількість місць · необов’язково
-          <Input name="capacity" type="number" min={1} defaultValue={draft?.capacityLimit ?? ''} />
+          <Input name="capacity" type="number" min={1} {...field('capacityLimit')} />
         </label>
         <label className="grid">
           Вік
-          <Select name="ageRestriction" defaultValue={draft?.ageRestriction || 'ALL'}>
-            <option value="ALL">Без обмежень</option>
-            <option value="SIXTEEN_PLUS">16+</option>
-            {user?.canOrganizeAdult && <option value="EIGHTEEN_PLUS">18+</option>}
+          <Select name="ageRestriction" {...field('ageRestriction', 'ALL')}>
+            <option key="ALL" value="ALL">Без обмежень</option>
+            <option key="SIXTEEN_PLUS" value="SIXTEEN_PLUS">16+</option>
+            {user?.canOrganizeAdult && <option key="EIGHTEEN_PLUS" value="EIGHTEEN_PLUS">18+</option>}
           </Select>
         </label>
         <label>
           Вартість · порожньо для безкоштовної події
-          <Input name="price" defaultValue={draft?.priceText || ''} maxLength={100} />
+          <Input name="price" {...field('priceText')} maxLength={100} />
         </label>
         <label>
           Що взяти з собою
-          <Input name="items" defaultValue={draft?.itemsToBring || ''} maxLength={500} />
+          <Input name="items" {...field('itemsToBring')} maxLength={500} />
         </label>
       </fieldset>
       {step === 3 && (
@@ -413,7 +455,7 @@ function Create() {
   );
   if (!user?.canOrganize)
     return <p>Створення подій доступне користувачам від 16 років із підтвердженою поштою.</p>;
-  if (id && !draft.data) return <p>{draft.error || 'Завантажуємо чернетку…'}</p>;
+  if (id && !draft.data) return draft.error ? <p>{draft.error}</p> : <Loader label="Завантажуємо чернетку…" />;
   if (draft.data && draft.data.data.status !== 'DRAFT') return <p>Ця подія вже не є чернеткою.</p>;
   return <Editor draft={draft.data?.data} />;
 }
