@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { api, useAction } from '@/shared/api/member';
 import { Input, Button } from '@/shared/ui/controls';
 import { Select } from '@/shared/ui/select';
-export function AdminAccount() {
+export function AdminAccount({ userId }: { userId?: string }) {
   const [operation, setOperation] = useState('birth-date');
   const [notice, setNotice] = useState('');
   const action = useAction();
@@ -34,7 +34,14 @@ export function AdminAccount() {
     >
       <label>
         ID користувача
-        <Input name="id" required maxLength={36} minLength={36} />
+        <Input
+          name="id"
+          defaultValue={userId}
+          readOnly={!!userId}
+          required
+          maxLength={36}
+          minLength={36}
+        />
       </label>
       <label className="grid">
         Дія
@@ -45,10 +52,18 @@ export function AdminAccount() {
             setNotice('');
           }}
         >
-          <option key="birth-date" value="birth-date">Виправити дату народження</option>
-          <option key="BLOCKED_TEMPORARY" value="BLOCKED_TEMPORARY">Тимчасово заблокувати</option>
-          <option key="BLOCKED_PERMANENT" value="BLOCKED_PERMANENT">Заблокувати безстроково</option>
-          <option key="ACTIVE" value="ACTIVE">Розблокувати</option>
+          <option key="birth-date" value="birth-date">
+            Виправити дату народження
+          </option>
+          <option key="BLOCKED_TEMPORARY" value="BLOCKED_TEMPORARY">
+            Тимчасово заблокувати
+          </option>
+          <option key="BLOCKED_PERMANENT" value="BLOCKED_PERMANENT">
+            Заблокувати безстроково
+          </option>
+          <option key="ACTIVE" value="ACTIVE">
+            Розблокувати
+          </option>
         </Select>
       </label>
       {operation === 'birth-date' && (

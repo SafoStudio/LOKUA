@@ -1,9 +1,13 @@
 'use client';
 import { Loader } from '@/shared/ui/loader';
 import { useState } from 'react';
+import Link from 'next/link';
 import { Gate, useSession } from '@/modules/account/session';
 import { Screen } from '@/modules/account/screen';
+import { endpoints } from '@/shared/api/backend/endpoints';
 import { AdminAccount } from '@/modules/account/admin-account';
+import { reportReasons as reasons } from '@/modules/account/report-content';
+import { Discussion } from '@/modules/events/ui/discussion';
 import { api, useAction, useResource, type Envelope, type Choice } from '@/shared/api/member';
 import { Select } from '@/shared/ui/select';
 import { Button, Input } from '@/shared/ui/controls';
@@ -13,14 +17,6 @@ const kinds: Record<string, string> = {
   PROFILE: 'Профіль',
   COMMENT: 'Коментар',
   REVIEW: 'Відгук'
-};
-const reasons: Record<string, string> = {
-  SPAM: 'Спам',
-  ABUSE: 'Образи',
-  UNSAFE_OR_ILLEGAL_EVENT: 'Небезпечна подія',
-  FAKE_PROFILE: 'Фейковий профіль',
-  INAPPROPRIATE_CONTENT: 'Неприйнятний вміст',
-  OTHER: 'Інше'
 };
 type Report = {
   id: string;
@@ -37,7 +33,7 @@ function ReportDetail({ id, changed }: { id: string; changed: () => void }) {
   const item = useResource<
     Envelope<{
       report: Report;
-      target: { content: Record<string, unknown> } | null;
+      target: { eventId: string | null; ownerId: string; content: Record<string, unknown> } | null;
       contentChanged: boolean | null;
     }>
   >(base);
@@ -60,6 +56,12 @@ function ReportDetail({ id, changed }: { id: string; changed: () => void }) {
       {data.contentChanged && <p>Вміст змінився після подання скарги.</p>}
       {data.target ? (
         <blockquote className="border-l-2 border-accent pl-3">
+          {typeof data.target.content.rating === 'number' && (
+            <p>Оцінка: ★ {data.target.content.rating} / 5</p>
+          )}
+          {typeof data.target.content.organizerReply === 'string' && (
+            <p>Відповідь організатора: {data.target.content.organizerReply}</p>
+          )}
           {['title', 'name', 'text', 'bio', 'description'].map(
             (k) =>
               typeof data.target!.content[k] === 'string' && (
@@ -69,6 +71,17 @@ function ReportDetail({ id, changed }: { id: string; changed: () => void }) {
         </blockquote>
       ) : (
         <p>Об’єкт видалено.</p>
+      )}
+      {data.target?.eventId && (
+        <Link className="text-link" href={'/events/' + data.target.eventId}>
+          Відкрити подію
+        </Link>
+      )}
+      {data.target?.ownerId && (
+        <details>
+          <summary className="cursor-pointer py-2">Керувати акаунтом автора</summary>
+          <AdminAccount key={data.target.ownerId} userId={data.target.ownerId} />
+        </details>
       )}
       <label>
         Коментар до рішення
@@ -155,11 +168,11 @@ function Queue() {
         </Select>
       </label>
       {list.error ||
-        (!list.data
-          ? <Loader />
-          : !list.data.data.length
-            ? 'Скарг із таким статусом немає.'
-            : null)}
+        (!list.data ? (
+          <Loader />
+        ) : !list.data.data.length ? (
+          'Скарг із таким статусом немає.'
+        ) : null)}
       {list.data?.data.map((r) => (
         <button key={r.id} className="section-rule text-left" onClick={() => setSelected(r.id)}>
           {kinds[r.objectType]} · {reasons[r.reason]}
@@ -173,20 +186,64 @@ function Queue() {
     </div>
   );
 }
+function ServiceStatus() {
+  const [opened, setOpened] = useState(false);
+  const health = useResource<{ status: string }>(opened ? endpoints.health.health : null);
+  const ready = useResource<{ status: string }>(opened ? endpoints.health.ready : null);
+  return (
+    <details onToggle={(e) => setOpened(e.currentTarget.open)}>
+      <summary className="cursor-pointer py-2">Стан сервісів</summary>
+      {opened && (
+        <div role="status">
+          <p>
+            API ·{' '}
+            {health.data?.status === 'ok'
+              ? 'Працює'
+              : health.error
+                ? 'Недоступний'
+                : 'Перевіряємо…'}
+          </p>
+          <p>
+            База даних ·{' '}
+            {ready.data?.status === 'ok' ? 'Готова' : ready.error ? 'Недоступна' : 'Перевіряємо…'}
+          </p>
+          <Button
+            onClick={() => {
+              health.reload();
+              ready.reload();
+            }}
+          >
+            Оновити
+          </Button>
+        </div>
+      )}
+    </details>
+  );
+}
 function Statistics() {
-  const [range] = useState(() => {
-    const to = new Date();
-    return new URLSearchParams({
-      from: new Date(to.getTime() - 30 * 86400000).toISOString(),
-      to: to.toISOString()
-    }).toString();
+  const [days, setDays] = useState(30);
+  const [until] = useState(() => new Date());
+  const range = new URLSearchParams({
+    from: new Date(until.getTime() - days * 86400000).toISOString(),
+    to: until.toISOString()
   });
   const result = useResource<Envelope<{ users: number; events: number; applications: number }>>(
     '/api/v1/admin/statistics?' + range
   );
   return (
     <section>
-      <h2 className="editorial-title mb-4 text-3xl">Останні 30 днів</h2>
+      <h2 className="editorial-title mb-4 text-3xl">Статистика платформи</h2>
+      <label className="mb-4 grid max-w-xs gap-1">
+        Період
+        <Select value={String(days)} onChange={(e) => setDays(Number(e.target.value))}>
+          {[7, 30, 90].map((n) => (
+            <option key={n} value={n}>
+              Останні {n} днів
+            </option>
+          ))}
+        </Select>
+      </label>
+      <ServiceStatus />
       {result.data ? (
         <dl className="grid grid-cols-3 gap-3">
           {Object.entries({ users: 'Реєстрації', events: 'Події', applications: 'Заявки' }).map(
@@ -214,8 +271,12 @@ function Dictionary() {
   return (
     <section className="form-stack">
       <Select aria-label="Довідник" value={kind} onChange={(e) => setKind(e.target.value)}>
-        <option key="categories" value="categories">Категорії</option>
-        <option key="interests" value="interests">Інтереси</option>
+        <option key="categories" value="categories">
+          Категорії
+        </option>
+        <option key="interests" value="interests">
+          Інтереси
+        </option>
       </Select>
       <form
         className="form-stack"
@@ -266,6 +327,31 @@ function Dictionary() {
     </section>
   );
 }
+function Archive() {
+  const [eventId, setEventId] = useState('');
+  return (
+    <section className="form-stack">
+      <form
+        className="form-stack max-w-lg"
+        onSubmit={(event) => {
+          event.preventDefault();
+          setEventId(String(new FormData(event.currentTarget).get('eventId')).trim());
+        }}
+      >
+        <label>
+          ID завершеної події
+          <Input
+            name="eventId"
+            required
+            pattern="[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}"
+          />
+        </label>
+        <Button type="submit">Відкрити обговорення</Button>
+      </form>
+      {eventId && <Discussion key={eventId} id={eventId} organizerId={null} archive />}
+    </section>
+  );
+}
 function Admin() {
   const { user } = useSession();
   const [view, set] = useState('Скарги');
@@ -273,7 +359,7 @@ function Admin() {
   return (
     <div className="form-stack">
       <nav className="flex flex-wrap gap-2">
-        {['Скарги', 'Статистика', 'Довідники', 'Акаунти'].map((s) => (
+        {['Скарги', 'Статистика', 'Довідники', 'Акаунти', 'Архів обговорень'].map((s) => (
           <button
             key={s}
             className="action-link aria-pressed:bg-accent aria-pressed:text-paper"
@@ -288,6 +374,8 @@ function Admin() {
         <Queue />
       ) : view === 'Статистика' ? (
         <Statistics />
+      ) : view === 'Архів обговорень' ? (
+        <Archive />
       ) : view === 'Акаунти' ? (
         <AdminAccount />
       ) : (
