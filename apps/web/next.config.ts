@@ -5,7 +5,10 @@ const nextConfig: NextConfig = {
   experimental: { agentUpgrade: false },
   async rewrites() {
     const assets = process.env.PUBLIC_ASSETS_ORIGIN ?? 'http://localhost:9000/lokua-assets';
+    const apiOrigin = process.env.API_ORIGIN || 'http://localhost:3003';
     return [
+      { source: '/health', destination: apiOrigin + '/health' },
+      { source: '/ready', destination: apiOrigin + '/ready' },
       {
         source: '/api/v1/:path*',
         destination: (process.env.API_ORIGIN || 'http://localhost:3003') + '/api/v1/:path*'

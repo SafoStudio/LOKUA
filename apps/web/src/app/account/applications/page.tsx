@@ -6,56 +6,37 @@ import { Gate } from '@/modules/account/session';
 import { Screen } from '@/modules/account/screen';
 import { api, useAction, useResource } from '@/shared/api/member';
 import { Button } from '@/shared/ui/controls';
-import Image from 'next/image';
+import { ParticipantCard, type ParticipantProfile } from '@/modules/events/ui/participant-list';
+import type { Choice, Envelope } from '@/shared/api/member';
 function List({ id }: { id: string }) {
   const [cursor, set] = useState('');
   const base = '/api/v1/events/' + encodeURIComponent(id) + '/applications';
   const resource = useResource<{
     data: {
       id: string;
-      user: {
-        name: string | null;
-        bio: string | null;
-        age: number | null;
-        photoUrls: string[];
-        languages: string[] | null;
-      };
+      user: ParticipantProfile;
       applicationMessage: string | null;
     }[];
     pagination: { nextCursor: string | null };
   }>(base + (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''));
+  const cities = useResource<Envelope<Choice[]>>('/api/v1/dictionaries/cities');
+  const interests = useResource<Envelope<Choice[]>>('/api/v1/dictionaries/interests');
   const action = useAction();
   return (
     <div className="form-stack">
       {resource.error ||
-        (!resource.data
-          ? <Loader />
-          : !resource.data.data.length
-            ? 'Нових заявок поки немає.'
-            : null)}
+        (!resource.data ? (
+          <Loader />
+        ) : !resource.data.data.length ? (
+          'Нових заявок поки немає.'
+        ) : null)}
       {resource.data?.data.map((p) => (
         <article className="section-rule" key={p.id}>
-          <h2 className="text-lg font-semibold">
-            {p.user.name || 'Учасник'}
-            {p.user.age !== null ? ' · ' + p.user.age : ''}
-          </h2>
-          <div className="my-2 flex flex-wrap gap-2">
-            {p.user.photoUrls.map((url) => (
-              <Image
-                key={url}
-                src={url}
-                width={72}
-                height={72}
-                unoptimized
-                alt="Фото з анкети"
-                className="size-18 object-cover"
-              />
-            ))}
-          </div>
-          {p.user.bio && <p>{p.user.bio}</p>}
-          {p.user.languages?.length ? (
-            <p className="text-sm text-muted">{p.user.languages.join(', ')}</p>
-          ) : null}
+          <ParticipantCard
+            person={p.user}
+            cities={cities.data?.data ?? []}
+            interests={interests.data?.data ?? []}
+          />
           <p>{p.applicationMessage}</p>
           <div className="mt-3 flex gap-2">
             {['approve', 'reject'].map((operation) => (
@@ -75,6 +56,7 @@ function List({ id }: { id: string }) {
           </div>
         </article>
       ))}
+      {cursor && <Button onClick={() => set('')}>На початок списку</Button>}
       {resource.data?.pagination.nextCursor && (
         <Button onClick={() => set(resource.data!.pagination.nextCursor!)}>Наступні</Button>
       )}

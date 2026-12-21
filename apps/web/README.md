@@ -44,6 +44,14 @@ Member requests use the same-origin `/api/v1/` rewrite to `API_ORIGIN` with Http
 
 The member dashboard is at `/account`, profile settings at `/account/profile`, and the event editor at `/events/new`. The moderation panel at `/admin` requires the API's ADMIN role. Passkey enrollment for existing accounts is available in profile settings.
 
+Event discussions appear below the participation details. Completed events show participant reviews and link to the organizer's ratings, pinned reviews and event history at `/organizers/[id]`. The notification inbox at `/account/notifications` shows unread messages and links to the relevant event or application queue. Administrators can inspect reported content, open the author's account controls and read archived discussions from the moderation panel.
+
 Use the [API architecture](../api/docs/README.md) and [OpenAPI contract](../api/docs/openapi/openapi.yaml) when implementing features.
+
+The event editor uses city-scoped venue suggestions, nearby and bounding-box searches, and forward and reverse geocoding. Selecting a catalog venue loads its exact address through the authenticated location endpoint. The map reuses the list's event filters and fetches its own cursor for each viewport.
+
+The application queue displays the applicant's questionnaire. Approved participants can open the event roster and the organizer's questionnaire. The admin statistics screen can check API liveness and database readiness on demand through the same-origin health routes.
+
+Email verification starts with `POST /api/v1/auth/registration/email`. The legacy verification and resend routes return HTTP 410. Google completes its callback on the API, and image elements load signed media URLs returned by the API.
 
 See the [event draft assistant integration guide](../api/README.md#connect-the-event-form) for the request, response mapping, and save flow.
