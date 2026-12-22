@@ -10,6 +10,7 @@ export interface EventMapBounds {
 }
 
 export interface GetEventsQuery {
+  view?: 'CATALOG' | 'FEATURED';
   origin?: Coordinates;
   bounds?: EventMapBounds;
   limit: number;

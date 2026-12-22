@@ -25,7 +25,8 @@ import { myEventsQuerySchema } from './my-events.schema.js';
 import {
   getEventsQuerySchema,
   getEventsMapQuerySchema,
-  getEventByIdParamsSchema
+  getEventByIdParamsSchema,
+  getEventByReferenceParamsSchema
 } from './get-events.schema.js';
 
 import { cancelEventSchema, updateEventSchema } from './manage-event.schema.js';
@@ -94,7 +95,7 @@ export function createEventsRouter({
   router.get(
     '/:id',
     optionalAuth,
-    validate({ params: getEventByIdParamsSchema }),
+    validate({ params: getEventByReferenceParamsSchema }),
     controller.getById
   );
 

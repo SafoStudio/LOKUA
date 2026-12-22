@@ -53,7 +53,7 @@ export function createDictionariesModule({
     countries,
     interests,
     categories,
-    router: createPublicDictionariesRouter(categories, interests),
+    router: createPublicDictionariesRouter(categories, interests, cities),
     createAdminRouter: (requireAuth, requireAdmin) =>
       createAdminDictionariesRouter(
         createAdminDictionary(categories),

@@ -1,6 +1,7 @@
 type: object
 required:
   - id
+  - slug
   - title
   - categoryId
   - description
@@ -20,6 +21,7 @@ required:
   - createdAt
 properties:
   id: { type: string, format: uuid }
+  slug: { type: string, maxLength: 160, pattern: '^[a-z0-9]+(-[a-z0-9]+)*$' }
   title: { type: string }
   categoryId: { type: string, format: uuid }
   description: { type: string }

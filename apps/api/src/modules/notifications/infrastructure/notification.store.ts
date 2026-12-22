@@ -102,6 +102,10 @@ export class NotificationStore implements NotificationPublisher, NotificationRea
       .addSelect('notification.type', 'type')
       .addSelect('notification.targetType', 'targetType')
       .addSelect('notification.targetId', 'targetId')
+      .addSelect(
+        "(SELECT event.slug FROM events event WHERE notification.target_type = 'EVENT' AND event.id = notification.target_id)",
+        'eventSlug'
+      )
       .addSelect('notification.title', 'title')
       .addSelect('notification.message', 'message')
       .addSelect('notification.isRead', 'isRead')

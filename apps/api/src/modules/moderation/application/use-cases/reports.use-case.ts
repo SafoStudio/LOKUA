@@ -133,6 +133,7 @@ export class ReportsUseCase {
               id: target.id,
               ownerId: target.ownerId,
               eventId: target.eventId,
+              eventSlug: target.eventSlug,
               content: target.content
             }
           : null

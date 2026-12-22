@@ -5,6 +5,7 @@ export interface NotificationRecord {
   type: NotificationType;
   targetType: NotificationTargetType;
   targetId: string;
+  eventSlug: string | null;
   title: string;
   message: string;
   isRead: boolean;

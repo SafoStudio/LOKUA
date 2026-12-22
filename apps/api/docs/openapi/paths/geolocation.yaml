@@ -108,6 +108,29 @@
             schema:
               $ref: '#/components/schemas/ValidationErrorResponse'
 
+/api/v1/geo/locations/suggestions:
+  get:
+    tags: [Geolocation]
+    summary: Suggest up to eight public catalog venues by name or address in a city
+    security: [{ CookieAuth: [] }, { BearerAuth: [] }]
+    parameters:
+      - {
+          name: q,
+          in: query,
+          required: true,
+          schema: { type: string, minLength: 3, maxLength: 200 }
+        }
+      - { name: cityId, in: query, required: true, schema: { type: string, format: uuid } }
+    responses:
+      '200':
+        description: Matching venues with public coordinates
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LocationListResponse' }
+      '400': { description: Invalid search }
+      '401': { description: Authentication required }
+      '429': { description: Too many requests }
+
 /api/v1/geo/locations/bbox:
   get:
     tags: [Geolocation]

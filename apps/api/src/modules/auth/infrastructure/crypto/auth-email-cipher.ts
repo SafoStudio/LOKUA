@@ -1,6 +1,7 @@
 import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes } from 'node:crypto';
 
 export interface AuthEmailPayload {
+  next?: string | undefined;
   to: string;
   name: string;
   token: string;

@@ -1,5 +1,5 @@
 type: object
-required: [id, type, targetType, targetId, title, message, isRead, createdAt]
+required: [id, type, targetType, targetId, eventSlug, title, message, isRead, createdAt]
 properties:
   id: { type: string, format: uuid }
   type:
@@ -23,6 +23,7 @@ properties:
       - ACCOUNT_DELETION_REQUESTED
   targetType: { type: string, enum: [EVENT, COMMENT, REVIEW, USER] }
   targetId: { type: string, format: uuid }
+  eventSlug: { type: [string, 'null'], description: Slug of the target event when applicable. }
   title: { type: string }
   message: { type: string }
   isRead: { type: boolean }

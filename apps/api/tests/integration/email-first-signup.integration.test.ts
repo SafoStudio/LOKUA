@@ -116,9 +116,10 @@ describe('Email-first signup security', () => {
   it('requests proof without creating a user or credentials, stores only a hash and limits TTL', async () => {
     const { api } = setup();
     const send = vi.spyOn(BrevoEmailService.prototype, 'sendNotificationEmail').mockResolvedValue();
+    const next = '/events/festival-muzyki-2025#participation';
     const response = await api
       .post('/api/v1/auth/registration/email')
-      .send({ email: '  OWNER@Example.com  ' })
+      .send({ email: '  OWNER@Example.com  ', next })
       .expect(202);
     expect(response.headers['set-cookie']).toBeUndefined();
     expect(await db.query('SELECT id FROM users')).toEqual([]);
@@ -135,6 +136,7 @@ describe('Email-first signup security', () => {
     const message = send.mock.calls[0][0];
     expect(message.to).toBe(email);
     const url = new URL(message.message.split(' ').at(-1)!);
+    expect(url.searchParams.get('next')).toBe(next);
     const token = new URLSearchParams(url.hash.slice(1)).get('verificationToken')!;
     expect(token).toHaveLength(43);
     expect(response.text).not.toContain(token);

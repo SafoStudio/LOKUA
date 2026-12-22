@@ -3,7 +3,7 @@ import type { MyEventsQuery } from '../../application/ports/my-events.repository
 export interface EventCursor {
   firstStartsAt: string;
   id: string;
-  source?: 'CITY' | 'ONLINE' | 'MAP';
+  source?: 'CITY' | 'ONLINE' | 'MAP' | 'CATALOG';
   distanceMeters?: number;
 }
 
@@ -52,6 +52,7 @@ export function decodeEventCursor(value: string): EventCursor {
     ('source' in parsed &&
       parsed.source !== 'CITY' &&
       parsed.source !== 'ONLINE' &&
+      parsed.source !== 'CATALOG' &&
       parsed.source !== 'MAP') ||
     ('distanceMeters' in parsed &&
       (typeof parsed.distanceMeters !== 'number' ||
@@ -67,7 +68,8 @@ export function decodeEventCursor(value: string): EventCursor {
     id: parsed.id,
     firstStartsAt: parsed.firstStartsAt,
     source:
-      'source' in parsed && (parsed.source === 'ONLINE' || parsed.source === 'MAP')
+      'source' in parsed &&
+      (parsed.source === 'ONLINE' || parsed.source === 'MAP' || parsed.source === 'CATALOG')
         ? parsed.source
         : 'CITY',
     distanceMeters:

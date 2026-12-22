@@ -213,7 +213,7 @@ if you want the command to recognize those examples; changing a tag or scenario 
 cause a replacement to be added. History intentionally grows over time.
 
 Dates are calculated from the command's current time. Calendar-day and weekend examples use
-`Europe/Kyiv`; relative examples use elapsed hours/days. The initial set has 21 scenarios:
+`Europe/Kyiv`; relative examples use elapsed hours/days. The initial set has 23 scenarios:
 
 | Scenario      | Examples                                                                                                                    |
 | ------------- | --------------------------------------------------------------------------------------------------------------------------- |
@@ -224,7 +224,9 @@ Dates are calculated from the command's current time. Calendar-day and weekend e
 | Related data  | Discussion threads, archived comments, reviews, organizer replies, pinned reviews, tags, interests and in-app notifications |
 
 The newly created locations belong to their event organizers. Exact addresses and online links
-remain subject to the normal API access rules. Addresses and meeting links are placeholders.
+remain subject to the normal API access rules. Offline scenarios use representative meeting
+points. Refresh replaces the old reserved scenarios' placeholder venues and their snapshots
+in place. Public map markers use district centers when available and otherwise city centers.
 Photos are not generated or uploaded. Existing legacy seeds are preserved as-is, including any
 old incomplete examples; use the new `demo-*` scenarios for current product checks.
 
@@ -238,6 +240,9 @@ are preserved, including passwords changed manually:
 | `anna@lokua.test`, `bohdan@lokua.test`                                  | Other participants and application states                              |
 | `teen16@lokua.test`, `teen14@lokua.test`                                | Age visibility and participation checks; age is set when first created |
 | `admin@lokua.test`, `moderator@lokua.test`                              | Staff accounts; normal role restrictions still apply                   |
+
+Local migrations also create the administrator `admin@lokua.com` with password `12345678`
+in the loopback development databases `lokua` and `lokua_test`.
 
 The command reads `DATABASE_URL_DIRECT` when set, otherwise `DATABASE_URL`, from the API package
 environment. It rejects `NODE_ENV=production`, remote hosts, and database names other than

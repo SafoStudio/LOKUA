@@ -15,7 +15,7 @@ export async function readModerationTarget(
 ): Promise<ModerationTarget | undefined> {
   if (type === 'PROFILE') {
     const [row] = await manager.query<ModerationTarget[]>(
-      `SELECT profile.id, profile.id AS "ownerId", NULL AS "eventId", NULL AS "organizerId",
+      `SELECT profile.id, profile.id AS "ownerId", NULL AS "eventId", NULL AS "eventSlug", NULL AS "organizerId",
               NULL AS "eventStatus", NULL AS "ageRestriction", false AS "eventHidden",
               NULL AS "parentAuthorId",
               profile.status = 'ACTIVE' AND profile.onboarding_completed AS visible,
@@ -60,7 +60,7 @@ export async function readModerationTarget(
           };
   const targetId = type === 'EVENT' ? 'event.id' : 'target.id';
   const [row] = await manager.query<ModerationTarget[]>(
-    `SELECT ${targetId} AS id, ${source.owner} AS "ownerId", event.id AS "eventId",
+    `SELECT ${targetId} AS id, ${source.owner} AS "ownerId", event.id AS "eventId", event.slug AS "eventSlug",
             event.organizer_id AS "organizerId", event.status AS "eventStatus",
             event.age_restriction AS "ageRestriction", event.is_hidden_by_admin AS "eventHidden",
             ${type === 'COMMENT' ? 'parent.author_id' : 'NULL'} AS "parentAuthorId",

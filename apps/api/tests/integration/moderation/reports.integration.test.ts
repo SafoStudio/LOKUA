@@ -45,7 +45,7 @@ describe('Moderation with PostgreSQL', () => {
       dataSource,
       cities,
       countries,
-      users: users.users,
+      users: users.authUsers,
       requireAuth: (_req, _res, next) => next(),
       textModeration
     }).locations;

@@ -30,6 +30,7 @@ const feedFilters = z.object({
 export const getEventsQuerySchema = feedFilters
   .extend({
     sort: z.enum(['DATE', 'DISTANCE']).default('DATE'),
+    view: z.enum(['CATALOG', 'FEATURED']).optional(),
     latitude: latitude.optional(),
     longitude: longitude.optional()
   })
@@ -39,6 +40,12 @@ export const getEventsQuerySchema = feedFilters
         ? query.latitude !== undefined && query.longitude !== undefined && query.format !== 'ONLINE'
         : query.latitude === undefined && query.longitude === undefined,
     { message: 'Distance sorting requires latitude and longitude and supports only offline events' }
+  )
+  .refine(
+    (q) => !q.view || (!q.cityId && q.sort === 'DATE' && !(q.view === 'FEATURED' && q.cursor)),
+    {
+      message: 'Catalog views span cities; featured results do not support a cursor'
+    }
   )
   .transform(({ sort, latitude, longitude, ...filters }) => ({
     ...filters,
@@ -71,4 +78,14 @@ export const getEventsMapQuerySchema = feedFilters
 
 export const getEventByIdParamsSchema = z.object({
   id: z.uuid()
+});
+
+export const getEventByReferenceParamsSchema = z.object({
+  id: z.union([
+    z.uuid(),
+    z
+      .string()
+      .max(160)
+      .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+  ])
 });

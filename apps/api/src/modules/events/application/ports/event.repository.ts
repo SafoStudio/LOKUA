@@ -16,6 +16,7 @@ export interface FeedEvent extends Event {
   hasAvailablePlaces: boolean;
   distanceMeters?: number;
   mapCoordinates?: Coordinates;
+  cityName?: string;
   districtName?: string | null;
 }
 

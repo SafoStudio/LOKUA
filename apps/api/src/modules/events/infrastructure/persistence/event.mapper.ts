@@ -6,6 +6,7 @@ export function toEvent(entity: EventEntity): Event {
     id: entity.id,
     organizerId: entity.organizerId,
     title: entity.title,
+    slug: entity.slug,
     categoryId: entity.categoryId,
     description: entity.description,
     coverUrl: entity.coverUrl,

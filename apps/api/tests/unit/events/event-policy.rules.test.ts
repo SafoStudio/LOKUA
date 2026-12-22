@@ -18,6 +18,7 @@ const event: Event = {
   id: 'event',
   organizerId: 'organizer',
   title: 'Event',
+  slug: 'event',
   categoryId: 'category',
   description: 'Description',
   coverUrl: null,

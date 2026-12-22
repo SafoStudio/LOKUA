@@ -10,6 +10,7 @@ export interface EventParticipationRepository extends Pick<
 > {
   inTransaction(tx: TransactionContext): EventParticipationRepository;
   findEvent(id: string): Promise<Event | null>;
+  findEventBySlug(slug: string): Promise<Event | null>;
   findParticipationById(eventId: string, id: string): Promise<EventParticipation | null>;
   listParticipations(query: {
     eventId: string;

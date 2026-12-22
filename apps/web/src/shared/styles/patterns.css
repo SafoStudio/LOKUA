@@ -1,0 +1,295 @@
+@utility page-shell {
+  @apply mx-auto w-full max-w-6xl px-5 sm:px-10;
+}
+html {
+  scrollbar-gutter: stable;
+}
+@media (width < 40rem) {
+  html {
+    scroll-padding-bottom: calc(4rem + env(safe-area-inset-bottom));
+  }
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.skip-link {
+  @apply fixed top-3 left-3 z-[110] -translate-y-[200%] border border-control-rule bg-paper px-4 py-3 text-ink focus:translate-y-0;
+}
+body {
+  overflow-wrap: break-word;
+  word-break: normal;
+  hyphens: none;
+  background-image:
+    linear-gradient(to bottom, var(--season-wash), transparent 16rem),
+    linear-gradient(to top, var(--season-wash), transparent 12rem);
+}
+.season-ornament {
+  display: block;
+  flex: none;
+  width: clamp(3.25rem, 19vw, 9rem);
+  height: 2.75rem;
+  background: var(--season-ornament) center / contain no-repeat;
+}
+.season-finish {
+  @apply flex items-center justify-center gap-4 pt-8 pb-2;
+}
+.season-finish::before,
+.season-finish::after {
+  content: '';
+  width: min(18%, 6rem);
+  height: 1px;
+  background: linear-gradient(to right, transparent, var(--rule));
+}
+.season-finish::after {
+  transform: scaleX(-1);
+}
+.season-finish .season-ornament {
+  width: clamp(7rem, 42vw, 10.5rem);
+  height: 3.5rem;
+  background-image: var(--season-finish-ornament);
+}
+@media (forced-colors: active) {
+  .season-ornament,
+  .season-finish {
+    display: none;
+  }
+}
+.brand-wordmark {
+  color: #626262;
+}
+.brand-key {
+  color: #000;
+}
+:root {
+  --disclosure-duration: 240ms;
+  --disclosure-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.disclosure-trigger {
+  @apply flex min-h-8 w-full cursor-pointer items-center gap-2 text-left;
+}
+.disclosure-trigger::before {
+  content: '';
+  width: 0.45em;
+  height: 0.45em;
+  flex: none;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+}
+.disclosure-trigger[aria-expanded='true']::before {
+  transform: rotate(45deg);
+}
+.collapse-panel,
+.reveal-panel {
+  display: grid;
+  min-width: 0;
+  grid-template-rows: 1fr;
+}
+.collapse-panel[data-open='false'] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+}
+.collapse-content {
+  display: flow-root;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  overflow: clip;
+  overflow-clip-margin: 4px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .action-link, .primary-action, .control {
+    transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
+  }
+  .disclosure-trigger::before {
+    transition: transform var(--disclosure-duration) var(--disclosure-ease);
+  }
+  .collapse-panel {
+    transition:
+      grid-template-rows var(--disclosure-duration) var(--disclosure-ease),
+      opacity var(--disclosure-duration) ease,
+      visibility var(--disclosure-duration);
+  }
+  .reveal-panel {
+    animation: reveal-panel var(--disclosure-duration) var(--disclosure-ease) both;
+  }
+}
+@keyframes reveal-panel {
+  from {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+  to {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+}
+.loader-mark {
+  @apply relative inline-grid size-5 shrink-0 place-items-center text-accent;
+}
+.loader-mark::before {
+  content: '';
+  @apply absolute inset-0 rounded-full border-2 border-rule border-t-accent motion-safe:animate-spin;
+}
+.loader-mark::after {
+  content: '';
+  @apply size-1.5 rotate-45 rounded-[1px] bg-accent;
+}
+@utility section-rule {
+  @apply border-t border-rule py-5;
+}
+@utility accent-panel {
+  @apply border-l-2 border-accent bg-accent/5 p-4;
+}
+@utility editorial-title {
+  @apply font-serif font-normal tracking-[-0.015em] leading-[1.08];
+}
+@utility action-link {
+  @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-sm border border-control-rule px-4 py-2 text-center text-accent focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-default disabled:opacity-50;
+  overflow-wrap: anywhere;
+  background-color: var(--button-tint);
+  box-shadow: inset 0 1px 0 var(--paper), 0 1px 0 color-mix(in srgb, var(--ink) 12%, transparent);
+
+  &:hover:not(:disabled):not([aria-pressed='true']) {
+    background-color: color-mix(in srgb, var(--button-tint) 90%, var(--accent));
+    border-color: var(--accent);
+  }
+
+  &[aria-pressed='true'] {
+    background-color: var(--accent);
+    border-color: var(--accent);
+    color: var(--paper);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--paper) 16%, transparent);
+  }
+
+  &:active:not(:disabled) {
+    box-shadow: inset 0 1px 2px color-mix(in srgb, var(--ink) 15%, transparent);
+  }
+}
+@utility primary-action {
+  @apply relative inline-flex min-h-12 cursor-pointer items-center justify-center rounded-sm border border-accent bg-accent px-7 py-2 text-center leading-snug font-semibold text-paper disabled:cursor-default disabled:opacity-50;
+  overflow-wrap: anywhere;
+  background-image: linear-gradient(to bottom, var(--button-top), var(--accent));
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--paper) 14%, transparent), 0 2px 0 color-mix(in srgb, var(--ink) 20%, transparent);
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset-inline-end: 0.5rem;
+    top: 50%;
+    width: 0.875rem;
+    height: 0.875rem;
+    transform: translateY(-50%);
+    background-color: var(--button-detail);
+    mask: var(--button-mark) center / contain no-repeat;
+    pointer-events: none;
+  }
+
+  &:hover:not(:disabled) {
+    background-color: var(--ink);
+    background-image: none;
+    border-color: var(--ink);
+  }
+
+  &:active:not(:disabled) {
+    box-shadow: inset 0 1px 3px color-mix(in srgb, var(--ink) 40%, transparent);
+  }
+}
+@media (forced-colors: active) {
+  .primary-action, .action-link {
+    background: ButtonFace;
+    color: ButtonText;
+    border-color: ButtonText;
+    box-shadow: none;
+  }
+  .primary-action::after {
+    display: none;
+  }
+  .action-link[aria-pressed='true'] {
+    background: Highlight;
+    color: HighlightText;
+    border-color: Highlight;
+  }
+}
+@utility text-link {
+  @apply text-accent underline underline-offset-4;
+}
+@utility form-stack {
+  @apply grid content-start gap-4;
+}
+.form-stack label > :is(input:not([type='checkbox']), textarea, select) {
+  margin-top: 0.35rem;
+}
+.form-stack textarea {
+  width: 100%;
+  min-height: 6rem;
+  border: 1px solid color-mix(in srgb, var(--muted) 70%, var(--rule));
+  padding: 0.7rem;
+}
+@utility control {
+  @apply min-h-11 rounded-none border border-control-rule bg-transparent text-ink focus-visible:outline-2 focus-visible:outline-accent;
+}
+
+.shared-select option {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+@supports (appearance: base-select) {
+  .shared-select,
+  .shared-select::picker(select) {
+    appearance: base-select;
+  }
+
+  .shared-select::picker-icon {
+    display: none;
+  }
+
+  .shared-select::picker(select) {
+    margin-block: 4px;
+    padding: 4px;
+    border: 1px solid var(--rule);
+    background: var(--paper);
+    color: var(--ink);
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--ink) 14%, transparent);
+  }
+
+  .shared-select option {
+    min-height: 2.75rem;
+    padding-inline: 0.75rem;
+  }
+
+  .shared-select option:is(:hover, :focus-visible) {
+    background: color-mix(in srgb, var(--accent) 12%, var(--paper));
+  }
+
+  .shared-select option:checked {
+    background: var(--accent);
+    color: var(--paper);
+  }
+
+  .shared-select:open + svg {
+    rotate: 180deg;
+  }
+}
+.shared-checkbox {
+  @apply inline-grid size-5 shrink-0 cursor-pointer appearance-none place-content-center rounded-sm border border-muted bg-paper align-middle checked:border-accent checked:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-default disabled:opacity-50;
+}
+.shared-checkbox:checked::after {
+  content: '';
+  width: 0.4rem;
+  height: 0.7rem;
+  border: solid var(--paper);
+  border-width: 0 2px 2px 0;
+  transform: translateY(-1px) rotate(45deg);
+}
+@media (forced-colors: active) {
+  .shared-checkbox {
+    appearance: auto;
+  }
+  .shared-checkbox:checked::after {
+    content: none;
+  }
+}

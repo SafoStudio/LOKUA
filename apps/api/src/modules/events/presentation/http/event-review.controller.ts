@@ -10,6 +10,7 @@ export function createEventReviewController(reviews: EventReviewService) {
     return {
       data: history.items.map((event) => ({
         id: event.id,
+        slug: event.slug,
         title: event.title,
         categoryId: event.categoryId,
         coverUrl: event.coverUrl,

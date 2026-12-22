@@ -6,6 +6,9 @@ properties:
   eventTitle:
     type: string
     description: Title of the reviewed event, included in review lists.
+  eventSlug:
+    type: string
+    description: Slug of the reviewed event, included in review lists.
   author:
     type: object
     required: [id, name, avatarUrl]

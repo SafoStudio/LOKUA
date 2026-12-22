@@ -11,6 +11,7 @@ export interface ModerationTarget {
   id: string;
   ownerId: string;
   eventId: string | null;
+  eventSlug: string | null;
   organizerId: string | null;
   eventStatus: string | null;
   ageRestriction: AgeRestriction | null;

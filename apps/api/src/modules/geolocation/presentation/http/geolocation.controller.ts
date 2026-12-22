@@ -10,11 +10,14 @@ import type {
 } from '../../application/index.js';
 
 import type { FindExactLocationByIdUseCase } from '../../application/index.js';
+import type { LocationRepository } from '../../application/index.js';
+import { toLocationProjection } from '../../domain/index.js';
 import { toLocationView } from './location.view.js';
 import { toGeocodeView } from './geocode.view.js';
 import type { NearbyQuery, BBoxQuery } from './geolocation.schema.js';
 
 interface GeolocationControllerDependencies {
+  searchCatalog: LocationRepository['search'];
   createLocation: CreateLocationUseCase;
   findExactById: FindExactLocationByIdUseCase;
   findPublicLocationById: FindPublicLocationByIdUseCase;
@@ -26,6 +29,7 @@ interface GeolocationControllerDependencies {
 
 export function createGeolocationController({
   createLocation,
+  searchCatalog,
   findExactById,
   findPublicLocationById,
   searchNearby,
@@ -63,6 +67,12 @@ export function createGeolocationController({
       res.status(200).json({ data: location });
     },
 
+    async suggestions(res: Response, query: string, cityId: string) {
+      const rows = await searchCatalog(query, cityId, 8);
+      res
+        .set('Cache-Control', 'private, no-store')
+        .json({ data: rows.map((row) => toLocationProjection(row, 'PUBLIC')) });
+    },
     async nearby(_req: Request, res: Response, query: NearbyQuery): Promise<void> {
       const { latitude, longitude, radiusMeters, limit } = query;
 

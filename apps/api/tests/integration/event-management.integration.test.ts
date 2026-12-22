@@ -131,7 +131,6 @@ describe('event management and feed with PostgreSQL', () => {
     kyivId = kyiv.id;
     lvivId = lviv.id;
     locations = createGeolocationModule({
-      textModeration: { assertAllowed: async () => {} },
       dataSource,
       cities,
       countries,
@@ -267,7 +266,6 @@ describe('event management and feed with PostgreSQL', () => {
     const { categories, cities, countries, interests } = dictionaries;
     const users = createUsersModule({ dataSource });
     const geo = createGeolocationModule({
-      textModeration: { assertAllowed: async () => {} },
       dataSource,
       cities,
       countries,
@@ -730,6 +728,29 @@ describe('event management and feed with PostgreSQL', () => {
       .expect(201);
     const privateId = created.body.data.id as string;
     locationIds.push(privateId);
+    const suggestions = '/geo/locations/suggestions';
+    const search = { cityId: kyivId, q: 'Catalog address' };
+    await api.get(suggestions).query(search).expect(401);
+    const matches = await api
+      .get(suggestions)
+      .set('X-Test-User', outsider.id)
+      .query(search)
+      .expect(200);
+    expect(matches.body.data).toContainEqual({
+      id: catalog.id,
+      name: catalog.name,
+      cityId: kyivId,
+      districtId: null,
+      countryCode: 'UA',
+      coordinates: publicCoordinates,
+      isExact: false
+    });
+    const privateSearch = await api
+      .get(suggestions)
+      .set('X-Test-User', outsider.id)
+      .query({ cityId: kyivId, q: 'Private address' })
+      .expect(200);
+    expect(privateSearch.body.data).not.toContainEqual(expect.objectContaining({ id: privateId }));
     const city = await createDictionariesModule({ dataSource }).cities.findById(kyivId);
     expect(created.body.data.publicCoordinates).toEqual({
       latitude: city!.latitude,
@@ -1343,6 +1364,116 @@ describe('event management and feed with PostgreSQL', () => {
     return manageEvent.publish(owner, draft.id);
   }
 
+  it('allocates unique stable slugs and reads events by slug or legacy UUID', async () => {
+    const [firstOwner, secondOwner] = await Promise.all([createUser(), createUser()]);
+    const marker = randomUUID().slice(0, 8);
+    const title = `Фестиваль музыки 2025 ${marker}`;
+    const base = `festival-muzyki-2025-${marker}`;
+    const [first, second] = await Promise.all([
+      manageEvent.create(firstOwner, eventData({ title })),
+      manageEvent.create(secondOwner, eventData({ title }))
+    ]);
+    expect([first.slug, second.slug].sort()).toEqual([base, base + '-2']);
+
+    const { api } = createEventsTestContext(
+      [firstOwner, secondOwner],
+      undefined,
+      undefined,
+      () => now
+    );
+    await api.get('/events/' + first.slug).expect(404);
+    const draft = await api
+      .get('/events/' + first.slug)
+      .set('X-Test-User', firstOwner.id)
+      .expect(200);
+    expect(draft.body.data).toMatchObject({ id: first.id, slug: first.slug, status: 'DRAFT' });
+    const updated = await manageEvent.update(firstOwner, first.id, {
+      title: `Нова назва ${marker}`
+    });
+    expect(updated.slug).toBe(first.slug);
+    await manageEvent.publish(firstOwner, first.id);
+    await manageEvent.publish(secondOwner, second.id);
+
+    const bySlug = await api.get('/events/' + first.slug).expect(200);
+    const byId = await api.get('/events/' + first.id).expect(200);
+    expect(bySlug.body).toEqual(byId.body);
+    expect(bySlug.body.data).toMatchObject({
+      id: first.id,
+      slug: first.slug,
+      title: updated.title
+    });
+    const feed = await api.get('/events').query({ view: 'CATALOG', search: marker }).expect(200);
+    expect(feed.body.data.map(({ slug }: { slug: string }) => slug).sort()).toEqual([
+      base,
+      base + '-2'
+    ]);
+    await api.get('/events/missing-' + marker).expect(404);
+    await api.get('/events/invalid_slug').expect(400);
+  });
+
+  it('searches titles, descriptions and tags with literal case-insensitive text', async () => {
+    const owner = await createUser();
+    const marker = `кава-${randomUUID().slice(0, 8)}`;
+    const titleMatch = await publishForFeed(owner, {
+      title: `Майстерня ${marker}%_`,
+      description: 'Творче малювання'
+    });
+    const descriptionMatch = await publishForFeed(owner, { description: `Зустріч: ${marker}` });
+    const tagMatch = await publishForFeed(owner, { tags: [marker] });
+    await publishForFeed(owner, { title: 'Інша подія' });
+
+    const { api } = createEventsTestContext([owner], undefined, undefined, () => now);
+    const filters = {
+      view: 'CATALOG',
+      format: 'ONLINE',
+      categoryId,
+      freeOnly: 'true',
+      availableOnly: 'true',
+      participationMode: 'FREE',
+      from: '2026-11-26T00:00:00+02:00',
+      to: '2026-11-27T00:00:00+02:00'
+    };
+    const matches = await api
+      .get('/events')
+      .query({ ...filters, search: marker.toUpperCase() })
+      .expect(200);
+    expect(matches.body.data.map(({ id }: { id: string }) => id).sort()).toEqual(
+      [titleMatch.id, descriptionMatch.id, tagMatch.id].sort()
+    );
+
+    const literal = await api
+      .get('/events')
+      .query({ ...filters, search: `${marker}%_` })
+      .expect(200);
+    expect(literal.body.data.map(({ id }: { id: string }) => id)).toEqual([titleMatch.id]);
+
+    const multipleTerms = await api
+      .get('/events')
+      .query({ ...filters, search: `${marker} зустріч` })
+      .expect(200);
+    expect(multipleTerms.body.data.map(({ id }: { id: string }) => id)).toEqual([
+      descriptionMatch.id
+    ]);
+
+    const acrossFields = await api
+      .get('/events')
+      .query({ ...filters, search: `малювання ${marker}` })
+      .expect(200);
+    expect(acrossFields.body.data.map(({ id }: { id: string }) => id)).toEqual([titleMatch.id]);
+
+    const typo = await api
+      .get('/events')
+      .query({ ...filters, search: `майстеня ${marker}` })
+      .expect(200);
+    expect(typo.body.data.map(({ id }: { id: string }) => id)).toEqual([titleMatch.id]);
+
+    const outsideRange = await api
+      .get('/events')
+      .query({ ...filters, search: marker, from: '2026-11-26T15:00:00+02:00' })
+      .expect(200);
+    expect(outsideRange.body.data).toEqual([]);
+  });
+
   it('filters before pagination and keeps the online fallback stable across equal dates', async () => {
     const owner = await createUser();
     const blockedByViewer = await createUser();
@@ -1456,6 +1587,8 @@ describe('event management and feed with PostgreSQL', () => {
     const query = { limit: 10, search: tag, period: 'WEEKEND' as const };
     const kyiv = await getEvents.execute(query, null);
     expect(kyiv.items.map((event) => event.id)).toEqual([local.id]);
+    const catalog = await getEvents.execute({ ...query, view: 'CATALOG' }, null);
+    expect(catalog.items.map((event) => event.id).sort()).toEqual([local.id, online.id].sort());
     expect(toFeedEventView(kyiv.items[0])).not.toHaveProperty('primaryLocationId');
     expect(toFeedEventView(kyiv.items[0])).not.toHaveProperty('address');
 

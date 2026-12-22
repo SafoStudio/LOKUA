@@ -7,6 +7,7 @@ import { toReviewPageView } from './event-review.view.js';
 export function toEventView(event: Event) {
   return {
     id: event.id,
+    slug: event.slug,
     organizerId: event.organizerId,
     tags: event.tags ?? [],
     title: event.title,
@@ -39,6 +40,7 @@ export function toEventView(event: Event) {
 export function toPublicEventView(event: Event) {
   return {
     id: event.id,
+    slug: event.slug,
     title: event.title,
     categoryId: event.categoryId,
     description: event.description,
@@ -62,6 +64,7 @@ export function toPublicEventView(event: Event) {
 export function toFeedEventView(event: FeedEvent) {
   return {
     ...toPublicEventView(event),
+    tags: event.tags ?? [],
     status: event.status,
     hasAvailablePlaces: event.hasAvailablePlaces,
     distanceMeters: event.distanceMeters
@@ -129,12 +132,14 @@ export function toEventDetailView(result: Awaited<ReturnType<GetEventByIdUseCase
 export function toMapEventView(event: FeedEvent) {
   return {
     id: event.id,
+    slug: event.slug,
     title: event.title,
     categoryId: event.categoryId,
     firstStartsAt: event.firstStartsAt,
     status: event.status,
     hasAvailablePlaces: event.hasAvailablePlaces,
     coordinates: event.mapCoordinates,
+    cityName: event.cityName,
     districtName: event.districtName ?? null
   };
 }

@@ -140,11 +140,12 @@
                       description: Whether the reviewed content differs from submission. Null for missing objects or an unavailable original digest.
                     target:
                       type: [object, 'null']
-                      required: [id, ownerId, eventId, content]
+                      required: [id, ownerId, eventId, eventSlug, content]
                       properties:
                         id: { type: string, format: uuid }
                         ownerId: { type: string, format: uuid }
                         eventId: { type: [string, 'null'], format: uuid }
+                        eventSlug: { type: [string, 'null'] }
                         content: { type: object }
       '400': *moderationValidation
       '401': *moderationUnauthorized

@@ -6,6 +6,7 @@ import { createRequestRateLimit } from '../../../../middlewares/request-rate-lim
 import type { RequestRateLimitFactory } from '../../../../middlewares/request-rate-limit.js';
 import type { GeolocationController } from './geolocation.controller.js';
 import {
+  catalogQuerySchema,
   createLocationSchema,
   getLocationParamsSchema,
   getLocationQuerySchema,
@@ -52,6 +53,14 @@ export function createGeolocationRouter(
     )
   );
 
+  router.get(
+    '/locations/suggestions',
+    requireAuth,
+    publicLimit,
+    validateRequest({ query: catalogQuerySchema }, (_req, res, { query }) =>
+      controller.suggestions(res, query.q, query.cityId)
+    )
+  );
   router.get(
     '/locations/:id',
     validate({ params: getLocationParamsSchema, query: getLocationQuerySchema }),
