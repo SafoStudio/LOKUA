@@ -79,3 +79,13 @@ export const getEventsMapQuerySchema = feedFilters
 export const getEventByIdParamsSchema = z.object({
   id: z.uuid()
 });
+
+export const getEventByReferenceParamsSchema = z.object({
+  id: z.union([
+    z.uuid(),
+    z
+      .string()
+      .max(160)
+      .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+  ])
+});

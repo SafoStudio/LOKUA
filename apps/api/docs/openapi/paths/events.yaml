@@ -49,7 +49,7 @@
         schema: { type: boolean, default: false }
       - name: search
         in: query
-        description: Case-insensitive substring of the title, description, or a tag.
+        description: All whitespace-separated search terms must match the title, description, or a tag, case-insensitively. Words containing at least five letters also support similar-word matches.
         schema: { type: string, minLength: 1, maxLength: 200 }
       - &feedByInterests
         name: byInterests
@@ -248,7 +248,11 @@
       - name: id
         in: path
         required: true
-        schema: { type: string, format: uuid }
+        description: Unique event slug or legacy UUID.
+        schema:
+          anyOf:
+            - { type: string, format: uuid }
+            - { type: string, maxLength: 160, pattern: '^[a-z0-9]+(-[a-z0-9]+)*$' }
     responses:
       '200':
         description: Event visible to the caller
@@ -473,6 +477,7 @@
         schema: { type: boolean, default: false }
       - name: search
         in: query
+        description: All whitespace-separated search terms must match the title, description, or a tag, case-insensitively. Words containing at least five letters also support similar-word matches.
         schema: { type: string, minLength: 1, maxLength: 200 }
       - *feedByInterests
       - name: format

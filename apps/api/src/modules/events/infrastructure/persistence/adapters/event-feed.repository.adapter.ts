@@ -134,17 +134,26 @@ export class EventFeedRepositoryAdapter implements EventFeedRepository, Organize
     if (query.to) builder.andWhere('event.first_starts_at < :to', { to: query.to });
     if (query.period) this.applyFeedPeriod(builder, query);
     if (query.search) {
-      const searchPattern = `%${query.search.replace(/[\\%_]/g, (character) => `\\${character}`)}%`;
-      builder.andWhere(
-        `(
-          event.title ILIKE :searchPattern OR
-          event.description ILIKE :searchPattern OR EXISTS (
-            SELECT 1 FROM event_tags link JOIN tags tag ON tag.id = link.tag_id
-            WHERE link.event_id = event.id AND tag.name ILIKE :searchPattern
-          )
-        )`,
-        { searchPattern }
-      );
+      const terms = [...new Set(query.search.trim().split(/\s+/u))];
+      for (const [index, term] of terms.entries()) {
+        const patternKey = `searchPattern${index}`;
+        const termKey = `searchTerm${index}`;
+        const searchPattern = `%${term.replace(/[\\%_]/g, (character) => `\\${character}`)}%`;
+        // Longer words can also match a similar word using the existing trigram indexes.
+        const fuzzy = /^\p{L}{5,}$/u.test(term);
+        const matches = (column: string) =>
+          `(${column} ILIKE :${patternKey}${fuzzy ? ` OR ${column} %> :${termKey}` : ''})`;
+        builder.andWhere(
+          `(
+            ${matches('event.title')} OR
+            ${matches('event.description')} OR EXISTS (
+              SELECT 1 FROM event_tags link JOIN tags tag ON tag.id = link.tag_id
+              WHERE link.event_id = event.id AND ${matches('tag.name')}
+            )
+          )`,
+          { [patternKey]: searchPattern, ...(fuzzy ? { [termKey]: term.toLowerCase() } : {}) }
+        );
+      }
     }
     if (cursor && !query.origin) {
       builder.andWhere('(event.first_starts_at, event.id) > (:cursorStart, :cursorId)', {

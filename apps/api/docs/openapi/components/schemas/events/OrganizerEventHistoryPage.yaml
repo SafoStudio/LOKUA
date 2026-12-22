@@ -6,9 +6,10 @@ properties:
     items:
       type: object
       required:
-        [id, title, categoryId, coverUrl, format, ageRestriction, firstStartsAt, firstEndsAt]
+        [id, slug, title, categoryId, coverUrl, format, ageRestriction, firstStartsAt, firstEndsAt]
       properties:
         id: { type: string, format: uuid }
+        slug: { type: string, maxLength: 160 }
         title: { type: string }
         categoryId: { type: string, format: uuid }
         coverUrl: { type: [string, 'null'], format: uri }

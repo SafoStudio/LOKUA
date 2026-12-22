@@ -8,6 +8,7 @@ import { endpoints } from '@/shared/api/backend/endpoints';
 import { AdminAccount } from '@/modules/account/admin-account';
 import { reportReasons as reasons } from '@/modules/account/report-content';
 import { Discussion } from '@/modules/events/ui/discussion';
+import { eventPath } from '@/modules/events/api/event-link';
 import { api, useAction, useResource, type Envelope, type Choice } from '@/shared/api/member';
 import { Select } from '@/shared/ui/select';
 import { Button, Input } from '@/shared/ui/controls';
@@ -33,7 +34,12 @@ function ReportDetail({ id, changed }: { id: string; changed: () => void }) {
   const item = useResource<
     Envelope<{
       report: Report;
-      target: { eventId: string | null; ownerId: string; content: Record<string, unknown> } | null;
+      target: {
+        eventId: string | null;
+        eventSlug: string | null;
+        ownerId: string;
+        content: Record<string, unknown>;
+      } | null;
       contentChanged: boolean | null;
     }>
   >(base);
@@ -73,7 +79,7 @@ function ReportDetail({ id, changed }: { id: string; changed: () => void }) {
         <p>Об’єкт видалено.</p>
       )}
       {data.target?.eventId && (
-        <Link className="text-link" href={'/events/' + data.target.eventId}>
+        <Link className="text-link" href={eventPath(data.target.eventSlug ?? data.target.eventId)}>
           Відкрити подію
         </Link>
       )}

@@ -7,6 +7,7 @@ import { Button } from '@/shared/ui/controls';
 import { PagedList } from '@/shared/ui/paged-list';
 import type { Review } from '../api/review';
 import type { Story } from './event-story';
+import { eventPath } from '../api/event-link';
 import { ReviewForm } from './review-form';
 import { Discussion } from './discussion';
 import { ReportContent } from '@/modules/account/report-content';
@@ -33,7 +34,7 @@ export function ReviewItem({
         {review.isPinned && '· Закріплено'}
       </p>
       {review.eventTitle && (
-        <Link className="text-link" href={'/events/' + review.eventId}>
+        <Link className="text-link" href={eventPath(review.eventSlug ?? review.eventId)}>
           {review.eventTitle}
         </Link>
       )}
@@ -177,7 +178,12 @@ export function EventFeedback({
         )}
       </section>
       {(open || (completed && user?.role === 'ADMIN')) && (
-        <Discussion id={event.id} organizerId={event.organizer.id} archive={completed} />
+        <Discussion
+          id={event.id}
+          slug={event.slug}
+          organizerId={event.organizer.id}
+          archive={completed}
+        />
       )}
     </>
   );

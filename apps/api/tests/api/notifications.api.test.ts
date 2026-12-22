@@ -17,6 +17,7 @@ const notice = (overrides: Partial<NotificationRecord> = {}): NotificationRecord
   type: 'NEW_APPLICATION',
   targetType: 'EVENT',
   targetId: randomUUID(),
+  eventSlug: 'event',
   title: 'Application',
   message: 'New application',
   isRead: false,

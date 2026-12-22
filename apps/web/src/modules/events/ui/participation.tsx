@@ -1,7 +1,8 @@
 'use client';
 import { Loader } from '@/shared/ui/loader';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { useSession, entry } from '@/modules/account/session';
 import { Button } from '@/shared/ui/controls';
 import Image from 'next/image';
@@ -10,6 +11,7 @@ import { OrganizerActions } from './organizer-actions';
 import { EventFeedback } from './reviews';
 import { EventStory, type Story } from './event-story';
 import { api, useResource, useAction, type Envelope } from '@/shared/api/member';
+import { eventPath } from '../api/event-link';
 export const participationLabels: Record<string, string> = {
   APPROVED: 'Ви йдете',
   PENDING: 'Очікує розгляду',
@@ -39,21 +41,28 @@ type EventAccess = Story & {
   };
 };
 export function Participation({
-  id,
+  reference,
   preview,
   closed
 }: {
-  id: string;
+  reference: string;
   preview: Story | null;
   closed: boolean;
 }) {
   const { user, loading, error } = useSession();
-  const base = '/api/v1/events/' + id;
-  const resource = useResource<Envelope<EventAccess>>(user ? base : null);
+  const router = useRouter();
+  const resource = useResource<Envelope<EventAccess>>(
+    user ? '/api/v1/events/' + encodeURIComponent(reference) : null
+  );
   const action = useAction();
   const [note, setNote] = useState('');
-  const path = '/events/' + id + '#participation';
   const value = resource.data?.data;
+  const path = eventPath(value?.slug ?? preview?.slug ?? reference) + '#participation';
+  useEffect(() => {
+    if (value && value.slug !== reference) {
+      router.replace(eventPath(value.slug) + window.location.search + window.location.hash);
+    }
+  }, [value, reference, router]);
   if (loading)
     return (
       <div id="participation">
@@ -89,6 +98,8 @@ export function Participation({
         {resource.error} {resource.error && <Button onClick={resource.reload}>Повторити</Button>}
       </p>
     );
+  const id = value.id;
+  const base = '/api/v1/events/' + id;
   if (value.status === 'DRAFT')
     return (
       <Link className="action-link" href={'/events/new?draft=' + id}>

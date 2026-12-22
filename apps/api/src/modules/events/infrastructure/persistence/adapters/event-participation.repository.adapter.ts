@@ -22,6 +22,11 @@ export class EventParticipationRepositoryAdapter implements EventParticipationRe
     return entity ? toEvent(entity) : null;
   }
 
+  async findEventBySlug(slug: string): Promise<Event | null> {
+    const entity = await this.repository.findOneBy({ slug });
+    return entity ? toEvent(entity) : null;
+  }
+
   findParticipationById(eventId: string, id: string): Promise<EventParticipation | null> {
     return this.repository.manager
       .getRepository(EventParticipationEntity)

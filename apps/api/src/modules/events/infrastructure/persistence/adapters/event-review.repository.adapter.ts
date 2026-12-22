@@ -76,12 +76,15 @@ export class EventReviewRepositoryAdapter implements EventReviewRepository {
     };
   }
 
-  async list(query: ReviewListQuery): Promise<(EventReview & { eventTitle: string })[]> {
+  async list(
+    query: ReviewListQuery
+  ): Promise<(EventReview & { eventTitle: string; eventSlug: string })[]> {
     const { organizerId, eventId, blockedAuthorIds, ageRestrictions, cursor, limit } = query;
     const builder = this.organizerReviews(organizerId)
       .andWhere("event.status = 'COMPLETED'")
       .andWhere('NOT review.is_hidden_by_admin')
       .addSelect('event.title', 'event_title')
+      .addSelect('event.slug', 'event_slug')
       .orderBy('review.isPinned', 'DESC')
       .addOrderBy('review.createdAt', 'DESC')
       .addOrderBy('review.id', 'DESC')
@@ -110,8 +113,15 @@ export class EventReviewRepositoryAdapter implements EventReviewRepository {
         { cursor }
       );
     }
-    const { entities, raw } = await builder.getRawAndEntities<{ event_title: string }>();
-    return entities.map((review, index) => ({ ...review, eventTitle: raw[index].event_title }));
+    const { entities, raw } = await builder.getRawAndEntities<{
+      event_title: string;
+      event_slug: string;
+    }>();
+    return entities.map((review, index) => ({
+      ...review,
+      eventTitle: raw[index].event_title,
+      eventSlug: raw[index].event_slug
+    }));
   }
 
   private organizerReviews(organizerId: string) {

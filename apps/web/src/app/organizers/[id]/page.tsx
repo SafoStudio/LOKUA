@@ -5,6 +5,7 @@ import { use, useState } from 'react';
 import { Screen } from '@/modules/account/screen';
 import { useSession } from '@/modules/account/session';
 import { ReviewItem } from '@/modules/events/ui/reviews';
+import { eventPath } from '@/modules/events/api/event-link';
 import { ratingLabel, type Review, type Rating } from '@/modules/events/api/review';
 import { useResource, type Envelope } from '@/shared/api/member';
 import { PagedList } from '@/shared/ui/paged-list';
@@ -60,13 +61,13 @@ function Profile({ id }: { id: string }) {
             </Button>
           </nav>
           {history ? (
-            <PagedList<{ id: string; title: string }>
+            <PagedList<{ id: string; slug: string; title: string }>
               key="events"
               path={base + '/events'}
               empty="Завершених подій поки немає."
             >
               {(event) => (
-                <Link className="text-link" href={'/events/' + event.id}>
+                <Link className="text-link" href={eventPath(event.slug)}>
                   {event.title}
                 </Link>
               )}

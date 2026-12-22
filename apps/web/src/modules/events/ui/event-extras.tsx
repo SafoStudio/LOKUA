@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useResource, type Choice, type Envelope } from '@/shared/api/member';
 import { Button } from '@/shared/ui/controls';
 import type { Story } from './event-story';
+import { eventPath } from '../api/event-link';
 export function EventExtras({ event }: { event: Story }) {
   const [copied, setCopied] = useState(false),
     [link, setLink] = useState('');
@@ -39,7 +40,7 @@ export function EventExtras({ event }: { event: Story }) {
       )}
       <Button
         onClick={async () => {
-          const url = new URL('/events/' + event.id, location.origin).href;
+          const url = new URL(eventPath(event.slug), location.origin).href;
           try {
             await navigator.clipboard.writeText(url);
             setCopied(true);

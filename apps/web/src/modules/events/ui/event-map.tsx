@@ -7,6 +7,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { loadMarkers, type MapEvent } from '../api/map-markers';
 import type { MapCity } from '../api/feed';
+import { eventPath } from '../api/event-link';
 
 const initialRegion = L.latLngBounds([44.3, 22], [52.4, 40.3]);
 function cityBounds(city: MapCity) {
@@ -286,7 +287,7 @@ export default function EventMap({
                 <h3 className="font-semibold">{event.title}</h3>
                 <Link
                   className="text-accent underline"
-                  href={'/events/' + event.id}
+                  href={eventPath(event.slug)}
                   aria-label={'Детальніше: ' + event.title}
                 >
                   Детальніше

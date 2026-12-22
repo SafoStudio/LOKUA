@@ -7,7 +7,7 @@ export function Select({ className = '', ...props }: SelectProps) {
     <span className={`relative inline-grid max-w-full ${className}`}>
       <select
         {...props}
-        className="shared-select control w-full cursor-pointer appearance-none bg-paper py-2 pr-11 pl-3 hover:border-accent disabled:cursor-default disabled:opacity-50"
+        className="shared-select control h-11 w-full cursor-pointer appearance-none bg-paper pr-11 pl-3 leading-[2.75rem] hover:border-accent disabled:cursor-default disabled:opacity-50"
       />
       <svg
         aria-hidden="true"

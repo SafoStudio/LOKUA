@@ -21,7 +21,7 @@ export class GetEventByIdUseCase {
   constructor(
     private readonly events: Pick<
       EventParticipationRepository,
-      'findEvent' | 'findParticipation' | 'countApproved' | 'listParticipations'
+      'findEvent' | 'findEventBySlug' | 'findParticipation' | 'countApproved' | 'listParticipations'
     >,
     private readonly management: Pick<
       EventManagementRepository,
@@ -43,9 +43,13 @@ export class GetEventByIdUseCase {
     private readonly clock: () => Date
   ) {}
 
-  async execute(id: string, user: AuthUser | null) {
-    const event = await this.events.findEvent(id);
+  async execute(reference: string, user: AuthUser | null) {
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const event = uuid.test(reference)
+      ? await this.events.findEvent(reference)
+      : await this.events.findEventBySlug(reference);
     if (!event) throw new AppError('Event not found', 404);
+    const id = event.id;
 
     const viewer = user && !this.access.isBlocked(user) ? user : null;
     const owner = viewer?.id === event.organizerId;

@@ -9,6 +9,7 @@ import { api, useResource, useAction } from '@/shared/api/member';
 import { Button } from '@/shared/ui/controls';
 import { OrganizerActions } from '@/modules/events/ui/organizer-actions';
 import { participationLabels } from '@/modules/events/ui/participation';
+import { eventPath } from '@/modules/events/api/event-link';
 const tabs = {
   GOING: 'Іду',
   APPLICATIONS: 'Заявки',
@@ -25,6 +26,7 @@ const states: Record<string, string> = {
 };
 type Item = {
   id: string;
+  slug: string;
   title: string;
   status: string;
   participationStatus: string | null;
@@ -105,7 +107,7 @@ function Cabinet() {
               <Link
                 className="text-lg font-semibold hover:underline"
                 href={
-                  item.status === 'DRAFT' ? '/events/new?draft=' + item.id : '/events/' + item.id
+                  item.status === 'DRAFT' ? '/events/new?draft=' + item.id : eventPath(item.slug)
                 }
               >
                 {item.title}

@@ -9,6 +9,7 @@ const event: Event = {
   id: 'event',
   organizerId: 'owner',
   title: 'Event',
+  slug: 'event',
   categoryId: 'category',
   description: 'Description',
   coverUrl: null,

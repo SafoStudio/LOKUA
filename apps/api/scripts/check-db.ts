@@ -8,6 +8,7 @@ const usage =
   'Reads DATABASE_URL by default. --test uses TEST_DATABASE_URL or the local lokua_test database.';
 
 const requiredColumns = [
+  'events.slug',
   'events.has_approved_participants',
   'event_occurrences.status',
   'event_location_snapshot.public_coordinates',
@@ -23,6 +24,7 @@ const requiredColumns = [
 ] as const;
 
 const requiredIndexes = [
+  'uq_events_slug',
   'idx_participations_unique_pair',
   'idx_event_reviews_unique_pair',
   'idx_event_occurrence_unique_slot',

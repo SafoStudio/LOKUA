@@ -8,6 +8,7 @@ import { endpoints } from '@/shared/api/backend/endpoints';
 import type { Page as ListPage } from '@/shared/ui/paged-list';
 import { Button } from '@/shared/ui/controls';
 import { Loader } from '@/shared/ui/loader';
+import { eventPath } from '@/modules/events/api/event-link';
 
 type Notice = {
   id: string;
@@ -16,6 +17,7 @@ type Notice = {
   type: string;
   targetType: string;
   targetId: string;
+  eventSlug: string | null;
   createdAt: string;
   isRead: boolean;
 };
@@ -62,7 +64,7 @@ function Inbox() {
                       href={
                         item.type === 'NEW_APPLICATION'
                           ? '/account/applications?event=' + item.targetId
-                          : '/events/' + item.targetId
+                          : eventPath(item.eventSlug ?? item.targetId)
                       }
                     >
                       {item.type === 'NEW_APPLICATION' ? 'Розглянути заявки' : 'До події'}

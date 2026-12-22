@@ -17,6 +17,7 @@ import type { AgeRestriction } from '../../../../../common/index.js';
 @Entity({ name: 'events' })
 @Index('idx_event_cover_image_key', { synchronize: false })
 @Index('idx_event_media_image_keys', { synchronize: false })
+@Check('chk_events_slug', "slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'")
 @Check(
   'chk_events_first_dates',
   '("first_starts_at" IS NULL AND "first_ends_at" IS NULL) OR ("first_starts_at" IS NOT NULL AND "first_ends_at" IS NOT NULL AND "first_ends_at" > "first_starts_at")'
@@ -35,6 +36,10 @@ export class EventEntity {
 
   @Column({ type: 'varchar', length: 100 })
   title!: string;
+
+  @Index('uq_events_slug', { unique: true })
+  @Column({ type: 'varchar', length: 160, default: '', update: false })
+  slug!: string;
 
   @Index('idx_events_category_id')
   @Column({ type: 'uuid', name: 'category_id' })

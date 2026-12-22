@@ -64,12 +64,13 @@ function AccessForm({ mode }: { mode: 'login' | 'register' | 'callback' }) {
     localStorage.removeItem(storageKey);
     location.replace(destination(session.user, next));
   }, [next, session.user, signingUp]);
-  const context = next.startsWith('/events/new')
+  const context = /^\/events\/new(?:[?#]|$)/.test(next)
     ? 'Створити свою подію'
     : next.startsWith('/events/')
       ? 'Приєднатися до події'
       : 'Мої події';
-  const eventId = next.match(/^\/events\/([a-f0-9-]{36})/i)?.[1];
+  const reference = next.match(/^\/events\/([a-z0-9-]+)(?=[?#]|$)/i)?.[1];
+  const eventId = reference === 'new' ? undefined : reference;
   const [eventName, setEventName] = useState('');
   useEffect(() => {
     let active = true;

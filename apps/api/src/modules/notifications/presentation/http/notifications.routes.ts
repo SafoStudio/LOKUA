@@ -36,16 +36,19 @@ export function createNotificationsRouter(requireAuth: RequestHandler, store: No
       const page = rows.slice(0, limit);
       const nextCursor = rows.length > limit ? (page.at(-1)?.id ?? null) : null;
       res.json({
-        data: page.map(({ id, type, targetType, targetId, title, message, isRead, createdAt }) => ({
-          id,
-          type,
-          targetType,
-          targetId,
-          title,
-          message,
-          isRead,
-          createdAt
-        })),
+        data: page.map(
+          ({ id, type, targetType, targetId, eventSlug, title, message, isRead, createdAt }) => ({
+            id,
+            type,
+            targetType,
+            targetId,
+            eventSlug,
+            title,
+            message,
+            isRead,
+            createdAt
+          })
+        ),
         unreadCount,
         pagination: { nextCursor, hasMore: nextCursor !== null }
       });

@@ -1,23 +1,23 @@
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
 import { cache } from 'react';
-import { z } from 'zod';
 import { getPublicEvent } from '@/modules/events/api/feed';
+import { eventPath, isEventReference } from '@/modules/events/api/event-link';
 import { HttpError } from '@/shared/api/json';
 import { Participation } from '@/modules/events/ui/participation';
 
-const readEvent = cache(async (id: string) => {
-  if (!z.uuid().safeParse(id).success) notFound();
+const readEvent = cache(async (reference: string) => {
+  if (!isEventReference(reference)) notFound();
   try {
-    return (await getPublicEvent(id)).data;
+    return (await getPublicEvent(reference)).data;
   } catch (error) {
     if (error instanceof HttpError && [403, 404].includes(error.status)) return null;
     throw error;
   }
 });
-type Props = { params: Promise<{ id: string }> };
+type Props = { params: Promise<{ slug: string }> };
 export async function generateMetadata({ params }: Props) {
-  const event = await readEvent((await params).id);
+  const event = await readEvent((await params).slug);
   return event
     ? {
         title: event.title,
@@ -31,8 +31,9 @@ export async function generateMetadata({ params }: Props) {
     : { title: 'Подія', robots: { index: false } };
 }
 export default async function EventPage({ params }: Props) {
-  const { id } = await params;
-  const event = await readEvent(id);
+  const { slug } = await params;
+  const event = await readEvent(slug);
+  if (event && event.slug !== slug) permanentRedirect(eventPath(event.slug));
   const closed =
     !!event &&
     (event.status !== 'PUBLISHED' ||
@@ -43,7 +44,7 @@ export default async function EventPage({ params }: Props) {
       <Link className="text-link" href="/">
         ← Афіша подій
       </Link>
-      <Participation id={id} preview={event} closed={closed} />
+      <Participation reference={slug} preview={event} closed={closed} />
     </main>
   );
 }

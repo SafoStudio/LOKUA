@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { EventCover } from './event-cover';
 import type { EventSummary } from '../api/feed';
+import { eventPath } from '../api/event-link';
 
 export function EventMeta({ event }: { event: EventSummary }) {
   return (
@@ -27,7 +28,7 @@ export function EventCard({
 }) {
   return (
     <Link
-      href={'/events/' + event.id}
+      href={eventPath(event.slug)}
       className={`section-rule group grid min-w-0 gap-4 overflow-hidden ${featured ? 'h-[30rem] grid-rows-[12rem_minmax(0,1fr)] sm:h-[33rem] sm:grid-rows-[15rem_minmax(0,1fr)] md:h-[23rem] md:grid-cols-[1.1fr_1fr] md:grid-rows-1 md:items-center md:gap-8 [&>img]:h-full' : 'h-full grid-cols-[auto_minmax(0,1fr)] items-center'}`}
     >
       <EventCover event={event} large={featured} />

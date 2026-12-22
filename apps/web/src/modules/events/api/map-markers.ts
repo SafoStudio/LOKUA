@@ -1,9 +1,11 @@
 import { z } from 'zod';
 import { api } from '@/shared/api/request';
 import { mapFilters } from './map-filters';
+import { eventReferencePattern } from './event-link';
 
 const marker = z.object({
   id: z.uuid(),
+  slug: z.string().max(160).regex(eventReferencePattern),
   title: z.string(),
   firstStartsAt: z.iso.datetime({ offset: true }),
   districtName: z.string().nullable(),

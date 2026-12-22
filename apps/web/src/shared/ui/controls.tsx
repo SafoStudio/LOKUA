@@ -11,7 +11,7 @@ export function Button({ className = '', type = 'button', ...props }: ComponentP
 }
 
 export function Input({ className = '', ...props }: ComponentProps<'input'>) {
-  return <input className={`control w-full px-3 ${className}`} {...props} />;
+  return <input className={`control w-full px-3 py-2 leading-normal ${className}`} {...props} />;
 }
 
 export function Checkbox({ className = '', ...props }: Omit<ComponentProps<'input'>, 'type'>) {

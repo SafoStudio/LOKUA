@@ -135,10 +135,12 @@ function Thread({
 }
 export function Discussion({
   id,
+  slug,
   organizerId,
   archive = false
 }: {
   id: string;
+  slug?: string;
   organizerId: string | null;
   archive?: boolean;
 }) {
@@ -149,7 +151,7 @@ export function Discussion({
         {archive ? 'Архів обговорення' : 'Обговорення'}
       </h2>
       {!user && (
-        <Link className="text-link" href={entry('/login', '/events/' + id)}>
+        <Link className="text-link" href={entry('/login', '/events/' + (slug ?? id))}>
           Увійти, щоб коментувати
         </Link>
       )}

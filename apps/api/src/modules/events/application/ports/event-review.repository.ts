@@ -30,5 +30,7 @@ export interface EventReviewRepository {
   countPinned(organizerId: string): Promise<number>;
   getOrganizerRating(organizerId: string): Promise<OrganizerRating>;
   getEventRating(eventId: string): Promise<OrganizerRating>;
-  list(query: ReviewListQuery): Promise<(EventReview & { eventTitle: string })[]>;
+  list(
+    query: ReviewListQuery
+  ): Promise<(EventReview & { eventTitle: string; eventSlug: string })[]>;
 }

@@ -2,9 +2,11 @@ import { ratingSchema, reviewSchema } from './review';
 import { z } from 'zod';
 import { endpoints } from '@/shared/api/backend/endpoints';
 import { publicGet } from '@/shared/api/backend/public-get';
+import { eventReferencePattern, isEventReference } from './event-link';
 
 const eventSchema = z.object({
   id: z.uuid(),
+  slug: z.string().max(160).regex(eventReferencePattern),
   title: z.string(),
   description: z.string(),
   coverUrl: z.string().nullable(),
@@ -64,9 +66,12 @@ export const detail = eventSchema.extend({
   isFree: z.boolean(),
   priceText: z.string().nullable()
 });
-export function getPublicEvent(id: string) {
+export function getPublicEvent(reference: string) {
   return publicGet(
-    endpoints.events.eventsById.replace('{id}', z.uuid().parse(id)),
+    endpoints.events.eventsById.replace(
+      '{id}',
+      encodeURIComponent(z.string().refine(isEventReference).parse(reference))
+    ),
     z.object({ data: detail }),
     { cache: 'no-store' }
   );

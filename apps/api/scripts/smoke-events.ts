@@ -1,7 +1,13 @@
 import { ok as assert, strictEqual } from 'node:assert/strict';
 import { z } from 'zod';
 
-const eventSchema = z.object({ id: z.uuid(), status: z.enum(['PUBLISHED', 'FULL']) }).passthrough();
+const slugSchema = z
+  .string()
+  .max(160)
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+const eventSchema = z
+  .object({ id: z.uuid(), slug: slugSchema, status: z.enum(['PUBLISHED', 'FULL']) })
+  .passthrough();
 const pageSchema = z.object({
   data: z.array(eventSchema),
   pagination: z.object({ nextCursor: z.string().nullable(), hasMore: z.boolean() })
@@ -9,6 +15,7 @@ const pageSchema = z.object({
 const detailSchema = z
   .object({
     id: z.uuid(),
+    slug: slugSchema,
     hideExactAddress: z.boolean(),
     onlineUrl: z.null(),
     participantAvatars: z.array(z.unknown()).length(0),
@@ -98,7 +105,7 @@ export async function smokeEvents(baseUrl: URL) {
   for (const path of [
     '/events?limit=0',
     '/events?sort=DISTANCE',
-    '/events/not-a-uuid',
+    '/events/invalid_slug',
     '/events/map?minLat=50.6&maxLat=50.3&minLng=30.3&maxLng=30.8'
   ]) {
     await get(`/api/v1${path}`, 400);
@@ -142,6 +149,11 @@ export async function smokeEvents(baseUrl: URL) {
     .object({ data: detailSchema })
     .parse(await get(`/api/v1/events/${id}`, 200)).data;
   strictEqual(detail.id, id);
+  const bySlug = z
+    .object({ data: detailSchema })
+    .parse(await get(`/api/v1/events/${detail.slug}`, 200)).data;
+  strictEqual(bySlug.id, id);
+  strictEqual(bySlug.slug, detail.slug);
   assertNoPrivateFields(detail);
   assertNoPrivateFields(detail.organizer);
   if (detail.hideExactAddress && detail.location) {

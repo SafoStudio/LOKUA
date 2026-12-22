@@ -10,6 +10,7 @@ import { api, useAction, useResource, upload, ApiError, type Envelope } from '@/
 import { Button, Input } from '@/shared/ui/controls';
 import { VenuePicker } from '@/modules/events/ui/venue-picker';
 import type { MapCity } from '@/modules/events/api/feed';
+import { eventPath } from '@/modules/events/api/event-link';
 import { Select } from '@/shared/ui/select';
 import {
   EventDraftAssistant,
@@ -183,7 +184,7 @@ function Editor({ draft }: { draft?: Draft }) {
       mediaUrls: extra.length ? await Promise.all(extra.map(photo)) : (draft?.mediaUrls ?? [])
     };
     const base = '/api/v1/events';
-    const saved = await api<Envelope<{ id: string }>>(
+    const saved = await api<Envelope<{ id: string; slug: string }>>(
       draftId ? base + '/' + draftId : base,
       draftId ? 'PATCH' : 'POST',
       payload
@@ -191,12 +192,12 @@ function Editor({ draft }: { draft?: Draft }) {
     const id = saved.data.id;
     setDraftId(id);
     if (published) {
-      router.push('/events/' + id);
+      router.push(eventPath(saved.data.slug));
       return;
     }
     if (publish) {
       await api(base + '/' + id + '/publish', 'POST');
-      router.push('/events/' + id);
+      router.push(eventPath(saved.data.slug));
     } else router.push('/account?tab=DRAFTS');
   }
   return (

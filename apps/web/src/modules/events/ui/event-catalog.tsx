@@ -1,6 +1,6 @@
 'use client';
 import { Loader } from '@/shared/ui/loader';
-import { Fragment, useState, useTransition } from 'react';
+import { useState, useTransition } from 'react';
 import dynamic from 'next/dynamic';
 import { Button } from '@/shared/ui/controls';
 import { EventCard } from './event-card';
@@ -51,12 +51,13 @@ export function EventCatalog({
   }
   const all = new URLSearchParams(query).get('view') === 'CATALOG';
   return (
-    <Fragment key={query}>
+    <>
       <FeedFilters query={query} cities={cities} apply={setQuery} />
       {filtered.error ? (
         <Button onClick={filtered.reload}>{filtered.error} Повторити</Button>
       ) : data ? (
         <Results
+          key={query}
           initial={data}
           cities={cities}
           query={query}
@@ -68,7 +69,7 @@ export function EventCatalog({
       ) : (
         <Loader />
       )}
-    </Fragment>
+    </>
   );
 }
 function Results({
