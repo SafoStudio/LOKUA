@@ -4,6 +4,7 @@ import { useSession } from './session';
 import { api, useAction } from '@/shared/api/member';
 import { Button } from '@/shared/ui/controls';
 import { Select } from '@/shared/ui/select';
+import { Disclosure } from '@/shared/ui/disclosure';
 import { endpoints } from '@/shared/api/backend/endpoints';
 
 export const reportReasons: Record<string, string> = {
@@ -28,8 +29,7 @@ export function ReportContent({
   if (user?.role !== 'USER' || !user.onboardingCompleted || !user.emailVerified) return null;
   if (sent) return <p role="status">Скаргу передано модератору.</p>;
   return (
-    <details className="text-sm">
-      <summary className="cursor-pointer py-2 text-muted">Поскаржитися</summary>
+    <Disclosure className="text-sm" triggerClassName="py-2 text-muted" title="Поскаржитися">
       <form
         className="form-stack max-w-md"
         onSubmit={(e) => {
@@ -68,6 +68,6 @@ export function ReportContent({
         </Button>
         {action.error && <p role="alert">{action.error}</p>}
       </form>
-    </details>
+    </Disclosure>
   );
 }

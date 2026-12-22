@@ -1,9 +1,9 @@
 'use client';
-import { useState } from 'react';
 import Image from 'next/image';
 import { api, useAction, useResource, type Choice, type Envelope } from '@/shared/api/member';
 import { Button, Input } from '@/shared/ui/controls';
 import { PagedList } from '@/shared/ui/paged-list';
+import { Disclosure } from '@/shared/ui/disclosure';
 import { BlockUser } from '@/modules/account/blocks';
 import { ReportContent } from '@/modules/account/report-content';
 import { useSession } from '@/modules/account/session';
@@ -66,83 +66,81 @@ export function ParticipantCard({
           </a>
         ))}
       {person.id && user?.role === 'USER' && person.id !== user.id && (
-        <details>
-          <summary className="cursor-pointer">Дії з профілем</summary>
+        <Disclosure title="Дії з профілем">
           <BlockUser id={person.id} />
           <ReportContent type="PROFILE" id={person.id} />
-        </details>
+        </Disclosure>
       )}
     </article>
   );
 }
-export function ParticipantList({
-  eventId,
-  canRemove,
-  refresh
-}: {
+type ParticipantListProps = {
   eventId: string;
   canRemove: boolean;
   refresh: () => void;
-}) {
-  const [open, setOpen] = useState(false);
+};
+
+export function ParticipantList(props: ParticipantListProps) {
+  return (
+    <Disclosure className="section-rule" triggerClassName="text-link" title="Анкети учасників" lazy>
+      <ParticipantListContent {...props} />
+    </Disclosure>
+  );
+}
+
+function ParticipantListContent({ eventId, canRemove, refresh }: ParticipantListProps) {
   const action = useAction();
   const base = '/api/v1/events/' + eventId + '/participants';
-  const cities = useResource<Envelope<Choice[]>>(open ? '/api/v1/dictionaries/cities' : null);
-  const interests = useResource<Envelope<Choice[]>>(open ? '/api/v1/dictionaries/interests' : null);
+  const cities = useResource<Envelope<Choice[]>>('/api/v1/dictionaries/cities');
+  const interests = useResource<Envelope<Choice[]>>('/api/v1/dictionaries/interests');
   return (
-    <details className="section-rule" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary className="text-link cursor-pointer">Анкети учасників</summary>
-      {open && (
-        <PagedList<{ id: string; user: ParticipantProfile }, { organizer: ParticipantProfile }>
-          path={base}
-          header={({ organizer }) => (
-            <section>
-              <strong>Організатор</strong>
-              <ParticipantCard
-                person={organizer}
-                cities={cities.data?.data ?? []}
-                interests={interests.data?.data ?? []}
-              />
-            </section>
-          )}
-          empty="Схвалених учасників поки немає."
-        >
-          {(row) => (
-            <>
-              <ParticipantCard
-                person={row.user}
-                cities={cities.data?.data ?? []}
-                interests={interests.data?.data ?? []}
-              />
-              {canRemove && (
-                <details>
-                  <summary className="text-link cursor-pointer">Вилучити з події</summary>
-                  <form
-                    className="form-stack"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      const reason = String(new FormData(e.currentTarget).get('reason')).trim();
-                      void action.run(async () => {
-                        await api(base + '/' + row.id, 'DELETE', reason ? { reason } : {});
-                        refresh();
-                      });
-                    }}
-                  >
-                    <label>
-                      Причина (необов’язково)
-                      <Input name="reason" maxLength={300} />
-                    </label>
-                    <Button type="submit" disabled={action.pending}>
-                      Підтвердити вилучення
-                    </Button>
-                    {action.error && <p role="alert">{action.error}</p>}
-                  </form>
-                </details>
-              )}
-            </>
-          )}
-        </PagedList>
+    <PagedList<{ id: string; user: ParticipantProfile }, { organizer: ParticipantProfile }>
+      path={base}
+      header={({ organizer }) => (
+        <section>
+          <strong>Організатор</strong>
+          <ParticipantCard
+            person={organizer}
+            cities={cities.data?.data ?? []}
+            interests={interests.data?.data ?? []}
+          />
+        </section>
       )}
-    </details>
+      empty="Схвалених учасників поки немає."
+    >
+      {(row) => (
+        <>
+          <ParticipantCard
+            person={row.user}
+            cities={cities.data?.data ?? []}
+            interests={interests.data?.data ?? []}
+          />
+          {canRemove && (
+            <Disclosure triggerClassName="text-link" title="Вилучити з події">
+              <form
+                className="form-stack"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const reason = String(new FormData(e.currentTarget).get('reason')).trim();
+                  void action.run(async () => {
+                    await api(base + '/' + row.id, 'DELETE', reason ? { reason } : {});
+                    refresh();
+                  });
+                }}
+              >
+                <label>
+                  Причина (необов’язково)
+                  <Input name="reason" maxLength={300} />
+                </label>
+                <Button type="submit" disabled={action.pending}>
+                  Підтвердити вилучення
+                </Button>
+                {action.error && <p role="alert">{action.error}</p>}
+              </form>
+            </Disclosure>
+          )}
+        </>
+      )}
+    </PagedList>
   );
 }

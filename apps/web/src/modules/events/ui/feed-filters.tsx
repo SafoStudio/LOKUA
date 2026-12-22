@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useResource, type Choice, type Envelope, useAction, ApiError } from '@/shared/api/member';
 import { Select } from '@/shared/ui/select';
 import { Button, Checkbox, Input } from '@/shared/ui/controls';
+import { Disclosure } from '@/shared/ui/disclosure';
 import { locate } from './venue-picker';
 import { instant } from '../api/kyiv-time';
 type FeedFiltersProps = {
@@ -27,11 +28,16 @@ export function FeedFilters(props: FeedFiltersProps) {
   ].filter(Boolean).length;
 
   return (
-    <details className="section-rule mb-4">
-      <summary className="cursor-pointer font-medium">
-        Пошук і фільтри
-        {activeCount > 0 && <span className="ml-2 text-accent">({activeCount})</span>}
-      </summary>
+    <Disclosure
+      className="section-rule mb-4"
+      triggerClassName="font-medium"
+      title={
+        <>
+          Пошук і фільтри
+          {activeCount > 0 && <span className="ml-2 text-accent">({activeCount})</span>}
+        </>
+      }
+    >
       <FilterForm
         key={`${props.query}:${revision}`}
         {...props}
@@ -41,7 +47,7 @@ export function FeedFilters(props: FeedFiltersProps) {
           setRevision((value) => value + 1);
         }}
       />
-    </details>
+    </Disclosure>
   );
 }
 

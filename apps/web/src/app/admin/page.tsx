@@ -12,6 +12,7 @@ import { eventPath } from '@/modules/events/api/event-link';
 import { api, useAction, useResource, type Envelope, type Choice } from '@/shared/api/member';
 import { Select } from '@/shared/ui/select';
 import { Button, Input } from '@/shared/ui/controls';
+import { Disclosure, Reveal } from '@/shared/ui/disclosure';
 const states = { NEW: 'Нові', IN_PROGRESS: 'У роботі', RESOLVED: 'Закриті', REJECTED: 'Відхилені' };
 const kinds: Record<string, string> = {
   EVENT: 'Подія',
@@ -84,10 +85,9 @@ function ReportDetail({ id, changed }: { id: string; changed: () => void }) {
         </Link>
       )}
       {data.target?.ownerId && (
-        <details>
-          <summary className="cursor-pointer py-2">Керувати акаунтом автора</summary>
+        <Disclosure triggerClassName="py-2" title="Керувати акаунтом автора">
           <AdminAccount key={data.target.ownerId} userId={data.target.ownerId} />
-        </details>
+        </Disclosure>
       )}
       <label>
         Коментар до рішення
@@ -188,42 +188,43 @@ function Queue() {
       {list.data?.pagination.nextCursor && (
         <Button onClick={() => setCursor(list.data!.pagination.nextCursor!)}>Наступні</Button>
       )}
-      {selected && <ReportDetail key={selected} id={selected} changed={list.reload} />}
+      {selected && (
+        <Reveal key={selected}>
+          <ReportDetail id={selected} changed={list.reload} />
+        </Reveal>
+      )}
     </div>
   );
 }
 function ServiceStatus() {
-  const [opened, setOpened] = useState(false);
-  const health = useResource<{ status: string }>(opened ? endpoints.health.health : null);
-  const ready = useResource<{ status: string }>(opened ? endpoints.health.ready : null);
   return (
-    <details onToggle={(e) => setOpened(e.currentTarget.open)}>
-      <summary className="cursor-pointer py-2">Стан сервісів</summary>
-      {opened && (
-        <div role="status">
-          <p>
-            API ·{' '}
-            {health.data?.status === 'ok'
-              ? 'Працює'
-              : health.error
-                ? 'Недоступний'
-                : 'Перевіряємо…'}
-          </p>
-          <p>
-            База даних ·{' '}
-            {ready.data?.status === 'ok' ? 'Готова' : ready.error ? 'Недоступна' : 'Перевіряємо…'}
-          </p>
-          <Button
-            onClick={() => {
-              health.reload();
-              ready.reload();
-            }}
-          >
-            Оновити
-          </Button>
-        </div>
-      )}
-    </details>
+    <Disclosure triggerClassName="py-2" title="Стан сервісів" lazy>
+      <ServiceStatusContent />
+    </Disclosure>
+  );
+}
+function ServiceStatusContent() {
+  const health = useResource<{ status: string }>(endpoints.health.health);
+  const ready = useResource<{ status: string }>(endpoints.health.ready);
+  return (
+    <div role="status">
+      <p>
+        API ·{' '}
+        {health.data?.status === 'ok' ? 'Працює' : health.error ? 'Недоступний' : 'Перевіряємо…'}
+      </p>
+      <p>
+        База даних ·{' '}
+        {ready.data?.status === 'ok' ? 'Готова' : ready.error ? 'Недоступна' : 'Перевіряємо…'}
+      </p>
+      <Button
+        onClick={() => {
+          health.reload();
+          ready.reload();
+        }}
+      >
+        Оновити
+      </Button>
+    </div>
   );
 }
 function Statistics() {

@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { useResource, type Choice, type Envelope } from '@/shared/api/member';
 import { Button, Input } from '@/shared/ui/controls';
+import { Disclosure } from '@/shared/ui/disclosure';
 import type { Story } from './event-story';
 import { eventPath } from '../api/event-link';
 export function EventExtras({ event }: { event: Story }) {
@@ -42,13 +43,16 @@ export function EventExtras({ event }: { event: Story }) {
             <dt>Місце</dt>
             <dd>
               {place || '—'}
-              <details className="mt-1 text-sm font-normal">
-                <summary className="text-link cursor-pointer">Правила безпеки</summary>
+              <Disclosure
+                className="mt-1 text-sm font-normal"
+                triggerClassName="text-link"
+                title="Правила безпеки"
+              >
                 <p className="mt-2 max-w-prose leading-relaxed text-muted">
                   Домовтеся про зустріч у публічному місці. Повідомте близькій людині, куди йдете і
                   коли плануєте повернутися. Про небезпечну подію можна повідомити модератору.
                 </p>
-              </details>
+              </Disclosure>
             </dd>
           </div>
         )}

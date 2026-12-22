@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { api, useAction, type Envelope } from '@/shared/api/member';
 import { Button, Input } from '@/shared/ui/controls';
+import { Disclosure, Reveal } from '@/shared/ui/disclosure';
 export function OrganizerActions({
   id,
   status,
@@ -18,8 +19,7 @@ export function OrganizerActions({
   const [confirmDelete, confirm] = useState(false);
   const base = '/api/v1/events/' + id;
   return (
-    <details className="mt-3">
-      <summary className="cursor-pointer py-2 text-accent">Керувати подією</summary>
+    <Disclosure className="mt-3" triggerClassName="py-2 text-accent" title="Керувати подією">
       <div className="form-stack">
         {['PUBLISHED', 'FULL'].includes(status) && (
           <Link className="text-link" href={'/events/new?edit=' + id}>
@@ -60,28 +60,30 @@ export function OrganizerActions({
         )}
         {['DRAFT', 'PUBLISHED', 'FULL'].includes(status) &&
           (confirmDelete ? (
-            <div className="form-stack">
-              <p>Видалити подію без учасників?</p>
-              <div className="flex gap-2">
-                <Button
-                  disabled={action.pending}
-                  onClick={() =>
-                    action.run(async () => {
-                      await api(base, 'DELETE');
-                      refresh();
-                    })
-                  }
-                >
-                  Так, видалити
-                </Button>
-                <Button onClick={() => confirm(false)}>Залишити</Button>
+            <Reveal>
+              <div className="form-stack">
+                <p>Видалити подію без учасників?</p>
+                <div className="flex gap-2">
+                  <Button
+                    disabled={action.pending}
+                    onClick={() =>
+                      action.run(async () => {
+                        await api(base, 'DELETE');
+                        refresh();
+                      })
+                    }
+                  >
+                    Так, видалити
+                  </Button>
+                  <Button onClick={() => confirm(false)}>Залишити</Button>
+                </div>
               </div>
-            </div>
+            </Reveal>
           ) : (
             <Button onClick={() => confirm(true)}>Видалити подію</Button>
           ))}
         {action.error && <p role="alert">{action.error}</p>}
       </div>
-    </details>
+    </Disclosure>
   );
 }

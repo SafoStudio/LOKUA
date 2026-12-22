@@ -4,6 +4,7 @@ import { api, useAction, useResource, ApiError, type Envelope } from '@/shared/a
 import { endpoints } from '@/shared/api/backend/endpoints';
 import type { MapCity } from '../api/feed';
 import { Button } from '@/shared/ui/controls';
+import { Disclosure } from '@/shared/ui/disclosure';
 
 type Coordinates = { latitude: number; longitude: number };
 export type Place = {
@@ -111,10 +112,7 @@ export function VenuePicker({
           ))}
         </ul>
       ) : null}
-      <details>
-        <summary className="text-link cursor-pointer">
-          Обрати місце з довідника або за геолокацією
-        </summary>
+      <Disclosure triggerClassName="text-link" title="Обрати місце з довідника або за геолокацією">
         <div className="form-stack py-3">
           <div className="flex flex-wrap gap-2">
             {points.length > 0 && (
@@ -149,7 +147,7 @@ export function VenuePicker({
             ))}
           {action.error && <p role="alert">{action.error}</p>}
         </div>
-      </details>
+      </Disclosure>
     </>
   );
 }

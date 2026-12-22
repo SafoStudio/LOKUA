@@ -6,6 +6,7 @@ import { api, useAction } from '@/shared/api/member';
 import { PagedList } from '@/shared/ui/paged-list';
 import { Button } from '@/shared/ui/controls';
 import { ReportContent } from '@/modules/account/report-content';
+import { Collapsible, Reveal } from '@/shared/ui/disclosure';
 
 type Comment = {
   id: string;
@@ -85,7 +86,7 @@ function Thread({
               {comment.author?.name || 'Користувач'} {comment.isOrganizer && '· Організатор'}
             </p>
             {editing === comment.id ? (
-              editor(comment.id, comment.text)
+              <Reveal>{editor(comment.id, comment.text)}</Reveal>
             ) : (
               <p className="whitespace-pre-line">{comment.text}</p>
             )}
@@ -124,8 +125,10 @@ function Thread({
             {!archive && user?.id !== comment.author?.id && (
               <ReportContent type="COMMENT" id={comment.id} />
             )}
-            {!parentId && expanded === comment.id && (
-              <Thread base={base} parentId={comment.id} owner={owner} archive={archive} />
+            {!parentId && (
+              <Collapsible open={expanded === comment.id} unmountOnClose>
+                <Thread base={base} parentId={comment.id} owner={owner} archive={archive} />
+              </Collapsible>
             )}
           </>
         )}

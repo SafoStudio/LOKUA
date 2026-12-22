@@ -7,6 +7,7 @@ import {
 import { api, useAction } from '@/shared/api/member';
 import { useSession } from './session';
 import { Input, Button } from '@/shared/ui/controls';
+import { Disclosure } from '@/shared/ui/disclosure';
 import { Select } from '@/shared/ui/select';
 import { endpoints } from '@/shared/api/backend/endpoints';
 export function Credentials() {
@@ -18,8 +19,7 @@ export function Credentials() {
   return (
     <section className="section-rule form-stack">
       <h2 className="editorial-title text-3xl">Дані для входу</h2>
-      <details>
-        <summary className="cursor-pointer py-2">Змінити пошту · {user?.email}</summary>
+      <Disclosure triggerClassName="py-2" title={<>Змінити пошту · {user?.email}</>}>
         <form
           className="form-stack"
           onSubmit={(e) => {
@@ -58,8 +58,12 @@ export function Credentials() {
           <label className="grid">
             Підтвердьте свою особу
             <Select value={method} onChange={(e) => setMethod(e.target.value)}>
-              <option key="passkey" value="passkey">Ключ доступу</option>
-              <option key="password" value="password">Чинний пароль</option>
+              <option key="passkey" value="passkey">
+                Ключ доступу
+              </option>
+              <option key="password" value="password">
+                Чинний пароль
+              </option>
             </Select>
           </label>
           {method === 'password' && (
@@ -73,9 +77,8 @@ export function Credentials() {
           </Button>
           {change.error && <p role="alert">{change.error}</p>}
         </form>
-      </details>
-      <details>
-        <summary className="cursor-pointer py-2">Змінити пароль</summary>
+      </Disclosure>
+      <Disclosure triggerClassName="py-2" title="Змінити пароль">
         <form
           className="form-stack"
           onSubmit={(e) => {
@@ -115,7 +118,7 @@ export function Credentials() {
           </Button>
           {password.error && <p role="alert">{password.error}</p>}
         </form>
-      </details>
+      </Disclosure>
       {notice && <p role="status">{notice}</p>}
     </section>
   );

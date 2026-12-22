@@ -11,6 +11,7 @@ import { eventPath } from '../api/event-link';
 import { ReviewForm } from './review-form';
 import { Discussion } from './discussion';
 import { ReportContent } from '@/modules/account/report-content';
+import { Reveal } from '@/shared/ui/disclosure';
 
 export function ReviewItem({
   review,
@@ -72,42 +73,46 @@ export function ReviewItem({
         )}
       </div>
       {mode === 'edit' && (
-        <ReviewForm
-          eventId={review.eventId}
-          review={review}
-          saved={() => {
-            setMode(undefined);
-            refresh?.();
-          }}
-          cancel={() => setMode(undefined)}
-        />
-      )}
-      {mode === 'reply' && (
-        <form
-          key={mode}
-          className="form-stack max-w-xl"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const fields = new FormData(e.currentTarget);
-            const text = String(fields.get('text')).trim();
-            void action.run(async () => {
-              await api(base + '/reply', 'POST', { text });
+        <Reveal>
+          <ReviewForm
+            eventId={review.eventId}
+            review={review}
+            saved={() => {
               setMode(undefined);
               refresh?.();
-            });
-          }}
-        >
-          <label>
-            Ваша відповідь
-            <textarea name="text" required maxLength={1000} />
-          </label>
-          <div className="flex gap-2">
-            <Button type="submit" disabled={action.pending}>
-              Зберегти
-            </Button>
-            <Button onClick={() => setMode(undefined)}>Скасувати</Button>
-          </div>
-        </form>
+            }}
+            cancel={() => setMode(undefined)}
+          />
+        </Reveal>
+      )}
+      {mode === 'reply' && (
+        <Reveal>
+          <form
+            key={mode}
+            className="form-stack max-w-xl"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const fields = new FormData(e.currentTarget);
+              const text = String(fields.get('text')).trim();
+              void action.run(async () => {
+                await api(base + '/reply', 'POST', { text });
+                setMode(undefined);
+                refresh?.();
+              });
+            }}
+          >
+            <label>
+              Ваша відповідь
+              <textarea name="text" required maxLength={1000} />
+            </label>
+            <div className="flex gap-2">
+              <Button type="submit" disabled={action.pending}>
+                Зберегти
+              </Button>
+              <Button onClick={() => setMode(undefined)}>Скасувати</Button>
+            </div>
+          </form>
+        </Reveal>
       )}
       {action.error && <p role="alert">{action.error}</p>}
       {user?.id !== review.author.id && <ReportContent type="REVIEW" id={review.id} />}
