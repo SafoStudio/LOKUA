@@ -8,6 +8,40 @@ body {
   overflow-wrap: break-word;
   word-break: normal;
   hyphens: none;
+  background-image:
+    linear-gradient(to bottom, var(--season-wash), transparent 16rem),
+    linear-gradient(to top, var(--season-wash), transparent 12rem);
+}
+.season-ornament {
+  display: block;
+  flex: none;
+  width: clamp(3.25rem, 19vw, 9rem);
+  height: 2.5rem;
+  background-color: var(--ornament);
+  mask: var(--season-ornament) center / contain no-repeat;
+}
+.season-finish {
+  @apply page-shell mt-auto flex items-center justify-center gap-4 pt-8 pb-5;
+}
+.season-finish::before,
+.season-finish::after {
+  content: '';
+  width: min(18%, 6rem);
+  height: 1px;
+  background: linear-gradient(to right, transparent, var(--rule));
+}
+.season-finish::after {
+  transform: scaleX(-1);
+}
+.season-finish .season-ornament {
+  width: 6rem;
+  height: 2rem;
+}
+@media (forced-colors: active) {
+  .season-ornament,
+  .season-finish {
+    display: none;
+  }
 }
 .brand-wordmark {
   color: #626262;
@@ -101,7 +135,7 @@ body {
   @apply font-serif font-normal tracking-[-0.015em] leading-[1.08];
 }
 @utility action-link {
-  @apply inline-flex min-h-11 items-center justify-center gap-2 border border-rule px-4 text-accent hover:border-accent focus-visible:outline-2 focus-visible:outline-accent;
+  @apply inline-flex min-h-11 items-center justify-center gap-2 border border-control-rule px-4 text-accent hover:border-accent focus-visible:outline-2 focus-visible:outline-accent;
 }
 @utility primary-action {
   @apply inline-flex min-h-12 cursor-pointer items-center justify-center bg-accent px-5 font-semibold text-paper hover:bg-ink disabled:cursor-default disabled:opacity-50;
@@ -118,11 +152,11 @@ body {
 .form-stack textarea {
   width: 100%;
   min-height: 6rem;
-  border: 1px solid var(--rule);
+  border: 1px solid color-mix(in srgb, var(--muted) 70%, var(--rule));
   padding: 0.7rem;
 }
 @utility control {
-  @apply min-h-11 rounded-none border border-rule bg-transparent text-ink focus-visible:outline-2 focus-visible:outline-accent;
+  @apply min-h-11 rounded-none border border-control-rule bg-transparent text-ink focus-visible:outline-2 focus-visible:outline-accent;
 }
 
 .shared-select option {

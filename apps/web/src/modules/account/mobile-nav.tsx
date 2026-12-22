@@ -7,7 +7,7 @@ export function MobileNav() {
   return (
     <nav
       aria-label="Основна навігація"
-      className="sticky bottom-0 z-30 mt-auto flex border-t border-rule bg-paper pb-[env(safe-area-inset-bottom)] sm:hidden"
+      className="sticky bottom-0 z-30 flex border-t border-rule bg-paper pb-[env(safe-area-inset-bottom)] sm:hidden"
     >
       {[
         ['/', 'Афіша'],

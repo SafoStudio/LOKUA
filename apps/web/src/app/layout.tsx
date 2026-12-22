@@ -15,6 +15,7 @@ import { Session } from '@/modules/account/session';
 import { NotificationProvider } from '@/shared/ui/notifications';
 import { LoadingProvider } from '@/shared/ui/loader';
 import { brandIcon, brandTagline } from '@/shared/ui/brand';
+import { SeasonFinish } from '@/shared/ui/season-ornament';
 
 const serif = localFont({
   src: '../shared/styles/fonts/Alegreya-Variable.woff2',
@@ -51,12 +52,13 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       data-season={resolveSeason(preference, new Date())}
       className={`${sans.variable} ${serif.variable}`}
     >
-      <body className="flex min-h-dvh flex-col bg-white font-sans text-base text-ink antialiased">
+      <body className="flex min-h-dvh flex-col bg-canvas font-sans text-base text-ink antialiased">
         <SeasonProvider initialPreference={preference}>
           <NotificationProvider>
             <LoadingProvider>
               <Session>
                 {children}
+                <SeasonFinish />
                 <MobileNav />
               </Session>
             </LoadingProvider>

@@ -5,6 +5,7 @@ import { getPublicEvent } from '@/modules/events/api/feed';
 import { eventPath, isEventReference } from '@/modules/events/api/event-link';
 import { HttpError } from '@/shared/api/json';
 import { Participation } from '@/modules/events/ui/participation';
+import { SeasonOrnament } from '@/shared/ui/season-ornament';
 
 const readEvent = cache(async (reference: string) => {
   if (!isEventReference(reference)) notFound();
@@ -41,9 +42,12 @@ export default async function EventPage({ params }: Props) {
       new Date(event.firstStartsAt) <= new Date());
   return (
     <main className="page-shell py-6 sm:py-10">
-      <Link className="text-link" href="/">
-        ← Афіша подій
-      </Link>
+      <div className="flex items-center justify-between gap-3">
+        <Link className="text-link" href="/">
+          ← Афіша подій
+        </Link>
+        <SeasonOrnament />
+      </div>
       <Participation reference={slug} preview={event} closed={closed} />
     </main>
   );

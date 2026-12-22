@@ -22,7 +22,6 @@ export function DictionarySelect({
     <label className="grid gap-1">
       {kind === 'cities' ? 'Місто' : 'Категорія'}
       <Select
-        className={kind === 'categories' ? '[--paper:white]' : undefined}
         name={name}
         required={required}
         {...(value === undefined ? { defaultValue: data ? initial : '' } : { value })}

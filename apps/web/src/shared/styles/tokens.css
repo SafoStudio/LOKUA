@@ -1,31 +1,47 @@
 :root,
 [data-season='winter'] {
-  --paper: #f1f5f7;
+  --canvas: #f2f7fa;
+  --season-wash: #e1edf3;
+  --paper: #f8fbfc;
   --ink: #142c39;
   --muted: #485e6c;
   --accent: #235c78;
-  --rule: #bccbd1;
+  --rule: #b6c9d3;
+  --ornament: #7295ab;
+  --season-ornament: url('/seasons/winter.svg');
 }
 [data-season='spring'] {
-  --paper: #f4f6eb;
+  --canvas: #f4f8ef;
+  --season-wash: #e5efda;
+  --paper: #fbfcf7;
   --ink: #25351f;
   --muted: #526248;
   --accent: #426529;
-  --rule: #c4cfb5;
+  --rule: #b9c9ac;
+  --ornament: #819b72;
+  --season-ornament: url('/seasons/spring.svg');
 }
 [data-season='summer'] {
-  --paper: #fff8e9;
+  --canvas: #fcf8ec;
+  --season-wash: #f8edce;
+  --paper: #fffdf6;
   --ink: #302b20;
   --muted: #655b46;
-  --accent: #85601c;
-  --rule: #d9ccb0;
+  --accent: #805c20;
+  --rule: #d8c8a1;
+  --ornament: #b69a59;
+  --season-ornament: url('/seasons/summer.svg');
 }
 [data-season='autumn'] {
-  --paper: #faf1e9;
+  --canvas: #faf2ec;
+  --season-wash: #f1e0d5;
+  --paper: #fffaf6;
   --ink: #392820;
   --muted: #695347;
-  --accent: #93482e;
-  --rule: #d7c2b4;
+  --accent: #8a432d;
+  --rule: #d4bcae;
+  --ornament: #b77e64;
+  --season-ornament: url('/seasons/autumn.svg');
 }
 @theme inline {
   --font-sans: var(--font-lokua-sans);
@@ -33,9 +49,11 @@
   --text-xs: 0.8125rem;
   --text-sm: 0.9375rem;
   --text-base: 1.0625rem;
+  --color-canvas: var(--canvas);
   --color-paper: var(--paper);
   --color-ink: var(--ink);
   --color-muted: var(--muted);
   --color-accent: var(--accent);
   --color-rule: var(--rule);
+  --color-control-rule: color-mix(in srgb, var(--muted) 70%, var(--rule));
 }
