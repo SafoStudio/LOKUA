@@ -3,7 +3,8 @@ import { getSitemapEvents } from '@/modules/events/api/feed';
 import { eventPath } from '@/modules/events/api/event-link';
 import { absoluteUrl } from '@/shared/seo/site';
 
-export const dynamic = 'force-dynamic';
+// Render on request while preserving the explicit cache for anonymous catalog pages.
+export const revalidate = 0;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const urls = new Set(['/', '/terms', '/privacy']);

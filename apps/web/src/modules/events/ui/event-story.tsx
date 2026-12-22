@@ -3,11 +3,10 @@ import { EventExtras } from './event-extras';
 import { EventMeta } from './event-card';
 import { EventCover } from './event-cover';
 import Link from 'next/link';
-import type { detail, EventLabels } from '../api/feed';
-import type { z } from 'zod';
+import type { EventDetail, EventLabels } from '../api/event-schemas';
 import { ratingLabel } from '../api/review';
 import { FittedHeading } from '@/shared/ui/fitted-heading';
-export type Story = z.infer<typeof detail>;
+export type Story = EventDetail;
 export function EventStory({ event, labels }: { event: Story; labels?: EventLabels }) {
   return (
     <article className="section-rule detail-rule mt-8">
@@ -57,6 +56,28 @@ export function EventStory({ event, labels }: { event: Story; labels?: EventLabe
             <dt>Вартість</dt>
             <dd>{event.isFree ? 'Безкоштовно' : event.priceText || 'Платна подія'}</dd>
           </div>
+          <div>
+            <dt>Режим участі</dt>
+            <dd>{event.participationMode === 'FREE' ? 'Вільний запис' : 'За заявкою'}</dd>
+          </div>
+          {event.status !== 'PUBLISHED' && (
+            <div>
+              <dt>Статус</dt>
+              <dd>
+                {event.status === 'FULL'
+                  ? 'Місць немає'
+                  : event.status === 'COMPLETED'
+                    ? 'Завершена'
+                    : 'Скасована'}
+              </dd>
+            </div>
+          )}
+          {event.status === 'CANCELLED' && event.cancellationReason && (
+            <div className="col-span-full">
+              <dt>Причина скасування</dt>
+              <dd>{event.cancellationReason}</dd>
+            </div>
+          )}
           <div>
             <dt>Віковий ценз</dt>
             <dd>

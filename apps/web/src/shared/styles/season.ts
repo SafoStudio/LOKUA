@@ -8,7 +8,7 @@ export function parseSeasonPreference(value: string | null | undefined): SeasonP
 }
 
 export function seasonFor(date: Date): Season {
-  return seasons[Math.floor(((date.getMonth() + 1) % 12) / 3)];
+  return seasons[Math.floor(((date.getMonth() + 1) % 12) / 3)] ?? 'winter';
 }
 
 export function resolveSeason(preference: SeasonPreference, date: Date): Season {

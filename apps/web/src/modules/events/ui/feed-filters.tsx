@@ -5,6 +5,7 @@ import { Button, Checkbox, Input } from '@/shared/ui/controls';
 import { Disclosure } from '@/shared/ui/disclosure';
 import { locate } from './venue-picker';
 import { instant } from '../api/kyiv-time';
+import { choicesSchema } from '../api/event-schemas';
 type FeedFiltersProps = {
   query: string;
   cities: Choice[];
@@ -13,7 +14,9 @@ type FeedFiltersProps = {
 
 export function FeedFilters(props: FeedFiltersProps) {
   const [revision, setRevision] = useState(0);
-  const categories = useResource<Envelope<Choice[]>>('/api/v1/dictionaries/categories');
+  const categories = useResource<Envelope<Choice[]>>('/api/v1/dictionaries/categories', {
+    schema: choicesSchema
+  });
   const saved = new URLSearchParams(props.query);
   const activeCount = [
     saved.has('search'),

@@ -5,7 +5,7 @@ import dynamic from 'next/dynamic';
 import { Button } from '@/shared/ui/controls';
 import { EventCard } from './event-card';
 import { CreateLink } from '@/modules/account/session';
-import type { FeedPage, MapCity } from '../api/feed';
+import { feedSchema, type FeedPage, type MapCity } from '../api/event-schemas';
 import { FeedFilters } from './feed-filters';
 import { useResource } from '@/shared/api/member';
 import { api } from '@/shared/api/member';
@@ -31,7 +31,10 @@ export function EventCatalog({
   const [mapVisible, setMapVisible] = useState(false);
   const [query, setQuery] = useState('');
   const prefix = '/api/v1/events?limit=6&';
-  const filtered = useResource<FeedPage>(query ? prefix + query : null, { keepPreviousData: true });
+  const filtered = useResource(query ? prefix + query : null, {
+    keepPreviousData: true,
+    schema: feedSchema
+  });
   const profile = useResource<{ data: { cityId: string | null } }>(
     member ? '/api/v1/users/me/profile' : null
   );
@@ -112,13 +115,13 @@ function Results({
     startTransition(async () => {
       setFailed(false);
       try {
-        const next = await api<FeedPage>(
+        const next = feedSchema.parse(await api<unknown>(
           '/api/v1/events?limit=6&' + query + '&cursor=' + encodeURIComponent(cursor),
           'GET',
           undefined,
           true,
           AbortSignal.timeout(20_000)
-        );
+        ));
         setPage((prev) => {
           if (prev.pagination.nextCursor !== cursor) return prev;
           const ids = new Set(prev.data.map((event) => event.id));

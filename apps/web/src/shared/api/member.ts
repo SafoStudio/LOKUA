@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, ApiError } from './request';
 import { usePageLoading } from '@/shared/ui/loader';
+import type { ZodType } from 'zod';
 export { api, ApiError, sessionExpired } from './request';
 export type Envelope<T> = { data: T };
 export type Choice = { id: string; name: string };
@@ -36,7 +37,10 @@ type ResourceState<T> = {
   last?: { path: string; data: T };
 };
 
-export function useResource<T>(path: string | null, { keepPreviousData = false } = {}) {
+export function useResource<T>(
+  path: string | null,
+  { keepPreviousData = false, schema }: { keepPreviousData?: boolean; schema?: ZodType<T> } = {}
+) {
   const begin = usePageLoading();
   const [revision, setRevision] = useState(0);
   const [state, setState] = useState<ResourceState<T>>(() => ({ cache: new Map() }));
@@ -69,8 +73,9 @@ export function useResource<T>(path: string | null, { keepPreviousData = false }
       finish();
     }, 20_000);
     api<T>(path, 'GET', undefined, true, controller.signal)
-      .then((data) => {
+      .then((response) => {
         if (!active) return;
+        const data = schema ? schema.parse(response) : response;
         setState((previous) => {
           const cache = keepPreviousData ? new Map(previous.cache) : new Map<string, T>();
           cache.delete(path);
@@ -90,7 +95,7 @@ export function useResource<T>(path: string | null, { keepPreviousData = false }
       controller.abort();
       finish();
     };
-  }, [begin, key, path, keepPreviousData]);
+  }, [begin, key, path, keepPreviousData, schema]);
   const error = state.response?.key === key ? state.response.error : undefined;
   const current =
     path && state.cache.has(path) ? { path, data: state.cache.get(path)! } : undefined;

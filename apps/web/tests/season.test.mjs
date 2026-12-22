@@ -1,6 +1,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { seasonFor, watchSeason } from '../src/shared/styles/season.ts';
+import { parseSeasonPreference, resolveSeason, seasonFor, watchSeason } from '../src/shared/styles/season.ts';
+
+test('manual season cookie overrides the calendar, while invalid values fall back to auto', () => {
+  const summer = new Date(2028, 6, 1);
+  for (const season of ['winter', 'spring', 'summer', 'autumn']) {
+    assert.equal(resolveSeason(parseSeasonPreference(season), summer), season);
+  }
+  for (const value of [undefined, null, '', 'unknown', 'auto']) {
+    assert.equal(resolveSeason(parseSeasonPreference(value), summer), 'summer');
+  }
+  assert.equal(seasonFor(new Date(NaN)), 'winter');
+});
 
 test('local calendar months map to four meteorological seasons', () => {
   const months = [

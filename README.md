@@ -1,6 +1,6 @@
-# LOKUA
+# LOKUA 1.0
 
-Monorepo for LOKUA — a platform for organizing and attending events.
+Monorepo for LOKUA 1.0 — a Ukrainian-language, mobile-first MVP for discovering, organizing and attending events.
 
 ## Structure
 
@@ -17,7 +17,7 @@ LOKUA/
 ## Applications
 
 - [Backend (apps/api)](./apps/api) — REST API.
-- [Frontend (apps/web)](./apps/web) — client application.
+- [Frontend (apps/web)](./apps/web/README.md) — web application, MVP feature catalog, screenshots, architecture and user flows.
 
 ## Quick start
 

@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test tests/*.test.mjs",
+    "test": "tsx --test tests/*.test.mjs",
+    "test:ssr": "pnpm build && node --test tests/ssr.integration.mjs",
+    "check:quality": "pnpm lint && pnpm typecheck && pnpm test && pnpm test:ssr",
     "dev": "next dev --port 5173",
     "build": "next build",
     "start": "next start --port 5173",
@@ -30,6 +32,7 @@
     "eslint-config-next": "^16.5.3",
     "eslint-config-prettier": "^10.1.8",
     "tailwindcss": "^4.3.5",
+    "tsx": "^4.23.15",
     "typescript": "~5.9.3"
   }
 }

@@ -85,6 +85,7 @@ export default function EventMap({
   }
   const [status, setStatus] = useState('loading');
   const [selection, select] = useState<MapEvent[]>([]);
+  const selected = selection[0];
   const selectedMarker = useRef<HTMLElement | null>(null);
   const selectionPanel = useRef<HTMLElement>(null);
   const retry = useRef<() => void>(() => {});
@@ -157,7 +158,7 @@ export default function EventMap({
           cityId === 'all' ? undefined : cityId
         );
         if (current.signal.aborted) return;
-        const groups = new Map<string, MapEvent[]>();
+        const groups = new Map<string, [MapEvent, ...MapEvent[]]>();
         for (const event of events) {
           const key = [event.coordinates.latitude, event.coordinates.longitude].join(',');
           const group = groups.get(key);
@@ -310,7 +311,7 @@ export default function EventMap({
           aria-label="Карта найближчих подій"
           className="z-0 h-[58svh] min-h-80 max-h-[38rem]"
         />
-        {selection.length > 0 && (
+        {selected && (
           <section
             ref={selectionPanel}
             tabIndex={-1}
@@ -322,7 +323,7 @@ export default function EventMap({
           >
             <div className="flex items-center justify-between gap-2">
               <strong>
-                {[selection[0].cityName, selection[0].districtName].filter(Boolean).join(', ') ||
+                {[selected.cityName, selected.districtName].filter(Boolean).join(', ') ||
                   'Орієнтовне місце'}
               </strong>
               <button

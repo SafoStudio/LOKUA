@@ -22,10 +22,6 @@ type Props = { params: Promise<{ slug: string }> };
 
 function eventStructuredData(event: Awaited<ReturnType<typeof getPublicEvent>>['data'], labels?: EventLabels) {
   const url = absoluteUrl(eventPath(event.slug));
-  const publicAddress = event.location?.address;
-  const eligibleForEventMarkup = event.firstStartsAt &&
-    ['PUBLISHED', 'FULL'].includes(event.status) &&
-    event.format === 'OFFLINE' && event.participationMode === 'FREE' && publicAddress;
   return {
     '@context': 'https://schema.org',
     '@type': 'WebPage',
@@ -41,21 +37,7 @@ function eventStructuredData(event: Awaited<ReturnType<typeof getPublicEvent>>['
         { '@type': 'ListItem', position: 1, name: 'Афіша подій', item: absoluteUrl('/') },
         { '@type': 'ListItem', position: 2, name: event.title, item: url }
       ]
-    },
-    ...(eligibleForEventMarkup ? {
-      mainEntity: {
-        '@type': 'Event',
-        name: event.title,
-        description: event.description,
-        startDate: event.firstStartsAt,
-        endDate: event.firstEndsAt ?? undefined,
-        url,
-        eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
-        location: { '@type': 'Place', address: publicAddress },
-        isAccessibleForFree: event.isFree,
-        ...(event.coverUrl ? { image: event.coverUrl } : {})
-      }
-    } : {})
+    }
   };
 }
 
@@ -80,7 +62,8 @@ export default async function EventPage({ params }: Props) {
   const labels = event ? await getPublicEventLabels(event) : undefined;
   const closed =
     !!event &&
-    (event.status !== 'PUBLISHED' ||
+    ((event.status !== 'PUBLISHED' && event.status !== 'FULL') ||
+      (event.status === 'FULL' && event.participationMode === 'FREE') ||
       !event.firstStartsAt ||
       new Date(event.firstStartsAt) <= new Date());
   return (

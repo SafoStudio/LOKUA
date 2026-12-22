@@ -1,6 +1,11 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+const links = [
+  ['/', 'Афіша'],
+  ['/account', 'Мої події']
+] as const;
+
 export function MobileNav() {
   const path = usePathname();
   if (path !== '/' && !path.startsWith('/account') && !path.startsWith('/events/')) return null;
@@ -9,10 +14,7 @@ export function MobileNav() {
       aria-label="Основна навігація"
       className="sticky bottom-0 z-30 flex border-t border-rule bg-paper pb-[env(safe-area-inset-bottom)] sm:hidden"
     >
-      {[
-        ['/', 'Афіша'],
-        ['/account', 'Мої події']
-      ].map(([href, label]) => (
+      {links.map(([href, label]) => (
         <Link
           key={href}
           href={href}

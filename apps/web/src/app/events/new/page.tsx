@@ -2,13 +2,14 @@
 import { instant, kyivTime, zone } from '@/modules/events/api/kyiv-time';
 import { useState, useRef, type ChangeEvent } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
+import Image from 'next/image';
 import { Screen } from '@/modules/account/screen';
 import { Gate, useSession } from '@/modules/account/session';
 import { DictionarySelect } from '@/modules/account/profile-fields';
 import { api, useAction, useResource, upload, ApiError, type Envelope } from '@/shared/api/member';
 import { Button, Input } from '@/shared/ui/controls';
 import { VenuePicker } from '@/modules/events/ui/venue-picker';
-import type { MapCity } from '@/modules/events/api/feed';
+import { citiesSchema, type MapCity } from '@/modules/events/api/event-schemas';
 import { eventPath } from '@/modules/events/api/event-link';
 import { FittedHeading } from '@/shared/ui/fitted-heading';
 import { Select } from '@/shared/ui/select';
@@ -110,9 +111,11 @@ function Editor({ draft }: { draft?: Draft }) {
     draft?.primaryLocationId || (published && draft.format === 'OFFLINE' ? 'unchanged' : '')
   );
   const searchVersion = useRef(0);
-  const cities = useResource<Envelope<MapCity[]>>('/api/v1/dictionaries/cities');
+  const cities = useResource<Envelope<MapCity[]>>('/api/v1/dictionaries/cities', { schema: citiesSchema });
   const selectedCity = cities.data?.data.find((c) => c.id === city);
   const [draftId, setDraftId] = useState(draft?.id || '');
+  const [keepCover, setKeepCover] = useState(true);
+  const [retainedMedia, setRetainedMedia] = useState(draft?.mediaUrls ?? []);
   const fileCache = useRef(new Map<File, string>());
   const form = useRef<HTMLFormElement>(null);
   const [preview, setPreview] = useState<string[]>([]);
@@ -157,7 +160,8 @@ function Editor({ draft }: { draft?: Draft }) {
     const extra = f
       .getAll('media')
       .filter((file): file is File => file instanceof File && file.size > 0);
-    if (extra.length > 5) throw new ApiError(400, 'Можна додати до п’яти фото.');
+    if (retainedMedia.length + extra.length > 5)
+      throw new ApiError(400, 'Можна залишити до п’яти додаткових фото.');
     const payload = {
       title: read('title'),
       description: read('description'),
@@ -180,8 +184,8 @@ function Editor({ draft }: { draft?: Draft }) {
       isFree: !read('price'),
       priceText: read('price') || null,
       itemsToBring: read('items') || null,
-      coverUrl: cover?.size ? await photo(cover) : (draft?.coverUrl ?? null),
-      mediaUrls: extra.length ? await Promise.all(extra.map(photo)) : (draft?.mediaUrls ?? [])
+      coverUrl: cover?.size ? await photo(cover) : keepCover ? (draft?.coverUrl ?? null) : null,
+      mediaUrls: [...retainedMedia, ...(await Promise.all(extra.map(photo)))]
     };
     const base = '/api/v1/events';
     const saved = await api<Envelope<{ id: string; slug: string }>>(
@@ -272,7 +276,43 @@ function Editor({ draft }: { draft?: Draft }) {
           Теги через кому
           <Input name="tags" defaultValue={draft?.tags?.join(', ')} />
         </label>
+        {draft?.coverUrl && (
+          <div className="flex flex-wrap items-center gap-3">
+            <Image
+              src={draft.coverUrl}
+              alt="Поточна обкладинка"
+              width={120}
+              height={80}
+              unoptimized
+              className={`h-20 w-30 object-cover ${keepCover ? '' : 'opacity-50'}`}
+            />
+            <Button onClick={() => setKeepCover(!keepCover)}>
+              {keepCover ? 'Прибрати обкладинку' : 'Залишити обкладинку'}
+            </Button>
+          </div>
+        )}
         <EventPhotoInput name="cover" label="Обкладинка" />
+        {draft?.mediaUrls.map((url, index) => (
+          <div key={url} className="flex flex-wrap items-center gap-3">
+            <Image
+              src={url}
+              alt={`Додаткове фото ${index + 1}`}
+              width={120}
+              height={80}
+              unoptimized
+              className={`h-20 w-30 object-cover ${retainedMedia.includes(url) ? '' : 'opacity-50'}`}
+            />
+            <Button
+              onClick={() => setRetainedMedia((current) =>
+                current.includes(url)
+                  ? current.filter((item) => item !== url)
+                  : draft.mediaUrls.filter((item) => item === url || current.includes(item))
+              )}
+            >
+              {retainedMedia.includes(url) ? 'Прибрати фото' : 'Залишити фото'}
+            </Button>
+          </div>
+        ))}
         <EventPhotoInput name="media" label="Додаткові фото · до 5" />
       </fieldset>
       <fieldset
@@ -311,6 +351,7 @@ function Editor({ draft }: { draft?: Draft }) {
               required={step === 1}
               defaultValue={draft?.onlineUrl || ''}
             />
+            <small>Посилання буде доступне лише організатору та схваленим учасникам.</small>
           </label>
         ) : (
           <>
@@ -357,6 +398,7 @@ function Editor({ draft }: { draft?: Draft }) {
                 }}
                 required={step === 1 && !locationId}
               />
+              <small>Точну адресу побачать лише організатор та схвалені учасники.</small>
             </label>
             <Button
               disabled={!city || address.length < 3 || search.pending}
@@ -462,7 +504,7 @@ function Editor({ draft }: { draft?: Draft }) {
       </fieldset>
       {step === 3 && (
         <section className="section-rule form-stack">
-          <FittedHeading as="h2" text={preview[0]} className="editorial-title text-3xl" />
+          <FittedHeading as="h2" text={preview[0] || 'Перегляд події'} className="editorial-title text-3xl" />
           {preview.slice(1).map((line, index) => (
             <p key={index}>{line}</p>
           ))}

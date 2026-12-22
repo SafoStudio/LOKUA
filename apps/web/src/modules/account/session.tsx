@@ -6,17 +6,9 @@ import { useRouter } from 'next/navigation';
 import { api, ApiError, message, sessionExpired } from '@/shared/api/member';
 import { useState } from 'react';
 import { eventReturnReference } from '@/modules/events/api/event-link';
+import { memberSessionSchema, type Member } from './session-schema';
 
-export type Member = {
-  id: string;
-  name: string;
-  email: string;
-  emailVerified: boolean;
-  onboardingCompleted: boolean;
-  role: 'USER' | 'MODERATOR' | 'ADMIN';
-  canOrganize: boolean;
-  canOrganizeAdult: boolean;
-};
+export type { Member } from './session-schema';
 const Context = createContext<{ user: Member | null; loading: boolean; error: string }>({
   user: null,
   loading: true,
@@ -36,7 +28,8 @@ export function Session({ children }: { children: ReactNode }) {
       if (active) set({ user: null, loading: false, error: '' });
     }
     window.addEventListener(sessionExpired, signedOut);
-    api<{ user: Member }>('/api/v1/auth/me', 'GET', undefined, true, AbortSignal.timeout(20_000))
+    api<unknown>('/api/v1/auth/me', 'GET', undefined, true, AbortSignal.timeout(20_000))
+      .then((response) => memberSessionSchema.parse(response))
       .then(({ user }) => {
         if (active) set({ user, loading: false, error: '' });
       })

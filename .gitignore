@@ -10,6 +10,9 @@ node_modules/
 dist/
 build/
 coverage/
+.next/
+out/
+*.tsbuildinfo
 
 # Logs
 *.log
@@ -19,6 +22,8 @@ pnpm-debug.log*
 # IDE
 .idea/
 .vscode/
+.codex/
+.agents/
 
 # OS
 .DS_Store
@@ -27,6 +32,11 @@ Thumbs.db
 # Temporary files
 *.tmp
 *.temp
+.local/
+.cache/
+playwright-report/
+test-results/
+MVP-audit.md
 
 note.md
 

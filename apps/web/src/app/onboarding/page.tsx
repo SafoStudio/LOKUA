@@ -3,7 +3,9 @@ import { useSearchParams } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { Screen } from '@/modules/account/screen';
 import { Gate, safeReturn, useSession } from '@/modules/account/session';
-import { Interests, PhotoField, DictionarySelect } from '@/modules/account/profile-fields';
+import {
+  Interests, PhotoField, DictionarySelect, OptionalProfileFields, readOptionalProfile
+} from '@/modules/account/profile-fields';
 import { Input, Button } from '@/shared/ui/controls';
 import { useNotifications } from '@/shared/ui/notifications';
 import { api, ApiError, useResource, useAction, upload, type Envelope } from '@/shared/api/member';
@@ -16,7 +18,14 @@ const titles = [
   'Що вам цікаво?',
   'Кілька слів про себе'
 ];
-type State = { currentStep: string; completedAt: string | null; name: string | null };
+type State = {
+  currentStep: string;
+  completedAt: string | null;
+  name: string | null;
+  bio: string | null;
+  languages: string[] | null;
+  socialLinks: Record<string, string> | null;
+};
 function Steps({ next }: { next: string }) {
   const { user } = useSession();
   const state = useResource<Envelope<State>>('/api/v1/onboarding/state');
@@ -88,7 +97,12 @@ function Steps({ next }: { next: string }) {
             await api(base + 'interests', 'POST', { interestIds: f.getAll('interestIds') });
           }
           if (index >= 4 || step === 'COMPLETED') {
-            if (f.get('bio')) await api(base + 'optional', 'POST', { bio: f.get('bio') });
+            if (step === 'OPTIONAL') {
+              const optional = readOptionalProfile(f);
+              if (optional.bio || optional.languages?.length || Object.keys(optional.socialLinks ?? {}).length) {
+                await api(base + 'optional', 'POST', optional);
+              }
+            }
             await api(base + 'complete', 'POST');
             location.replace(next);
             return;
@@ -144,12 +158,7 @@ function Steps({ next }: { next: string }) {
       )}
       {index === 2 && <DictionarySelect kind="cities" name="cityId" />}
       {index === 3 && <Interests />}
-      {index === 4 && (
-        <label>
-          Про себе · необов’язково
-          <textarea name="bio" maxLength={300} />
-        </label>
-      )}
+      {index === 4 && <OptionalProfileFields initial={state.data?.data} />}
       <button
         className="primary-action"
         disabled={action.pending || state.loading || (index === 1 && !hasPhoto)}

@@ -1,9 +1,8 @@
 'use client';
 import { Loader } from '@/shared/ui/loader';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import dynamic from 'next/dynamic';
 import { Brand } from '@/shared/ui/brand';
 import { eventReturnReference } from '@/modules/events/api/event-link';
 import {
@@ -21,13 +20,16 @@ import { Input, Button, Checkbox } from '@/shared/ui/controls';
 import { ConsentText } from './terms';
 import { Screen } from './screen';
 import { entry, safeReturn, useSession, type Member } from './session';
+import { memberSessionSchema } from './session-schema';
 
 const auth = endpoints.auth;
 const storageKey = 'lokua.pending-action';
 function remembered() {
   try {
-    const item = JSON.parse(localStorage.getItem(storageKey) || 'null');
-    return item?.until > Date.now() ? safeReturn(item.path) : '/account';
+    const item: unknown = JSON.parse(localStorage.getItem(storageKey) || 'null');
+    return typeof item === 'object' && item !== null &&
+      'until' in item && typeof item.until === 'number' && item.until > Date.now() &&
+      'path' in item && typeof item.path === 'string' ? safeReturn(item.path) : '/account';
   } catch {
     return '/account';
   }
@@ -37,23 +39,26 @@ function remember(path: string) {
 }
 function destination(user: Member, path: string) {
   if (user.role === 'ADMIN' && ['/account', '/admin'].includes(path)) return '/admin';
-  return user.onboardingCompleted ? path : entry('/onboarding', path);
+  return user.onboardingCompleted ? path : entry('/onboarding', path === '/account' ? '/' : path);
 }
 async function resume(path: string) {
-  const { user } = await api<{ user: Member }>(auth.authMe);
+  const { user } = memberSessionSchema.parse(await api<unknown>(auth.authMe));
   localStorage.removeItem(storageKey);
   location.replace(destination(user, path));
 }
-function AccessForm({ mode }: { mode: 'login' | 'register' | 'callback' }) {
+const subscribeHydration = () => () => {};
+
+export function Access({ mode }: { mode: 'login' | 'register' | 'callback' }) {
+  const hydrated = useSyncExternalStore(subscribeHydration, () => true, () => false);
   const params = useSearchParams();
-  const [next] = useState(() =>
-    params.has('next') ? safeReturn(params.get('next')) : remembered()
-  );
-  const [hash] = useState(() => new URLSearchParams(location.hash.slice(1)));
-  const [email, setEmail] = useState(mode === 'register' ? hash.get('email') || '' : '');
+  const next = params.has('next') ? safeReturn(params.get('next')) : hydrated ? remembered() : '/account';
+  const hash = new URLSearchParams(hydrated ? location.hash.slice(1) : '');
+  const [emailInput, setEmail] = useState<string | null>(null);
+  const email = emailInput ?? (mode === 'register' ? hash.get('email') || '' : '');
   const token = mode === 'register' ? hash.get('verificationToken') || '' : '';
-  const [supported] = useState(browserSupportsWebAuthn);
-  const [passwordMode, setPasswordMode] = useState(!supported);
+  const supported = !hydrated || browserSupportsWebAuthn();
+  const [passwordRequested, setPasswordMode] = useState(false);
+  const passwordMode = passwordRequested || !supported;
   const [accepted, accept] = useState(false);
   const [sent, setSent] = useState(false);
 
@@ -61,10 +66,10 @@ function AccessForm({ mode }: { mode: 'login' | 'register' | 'callback' }) {
   const action = useAction();
   const signingUp = mode === 'register';
   useEffect(() => {
-    if (!session.user || (signingUp && !session.user.emailVerified)) return;
+    if (!hydrated || !session.user || (signingUp && !session.user.emailVerified)) return;
     localStorage.removeItem(storageKey);
     location.replace(destination(session.user, next));
-  }, [next, session.user, signingUp]);
+  }, [hydrated, next, session.user, signingUp]);
   const context = /^\/events\/new(?:[?#]|$)/.test(next)
     ? 'Створити свою подію'
     : next.startsWith('/events/')
@@ -74,7 +79,7 @@ function AccessForm({ mode }: { mode: 'login' | 'register' | 'callback' }) {
   const [eventName, setEventName] = useState('');
   useEffect(() => {
     let active = true;
-    if (eventId)
+    if (hydrated && eventId)
       void api<{ data: { title: string } }>('/api/v1/events/' + eventId, 'GET', undefined, false)
         .then((r) => {
           if (active) setEventName(r.data.title);
@@ -83,7 +88,7 @@ function AccessForm({ mode }: { mode: 'login' | 'register' | 'callback' }) {
     return () => {
       active = false;
     };
-  }, [eventId]);
+  }, [eventId, hydrated]);
   async function passkey() {
     remember(next);
     if (signingUp) {
@@ -311,12 +316,3 @@ function AccessForm({ mode }: { mode: 'login' | 'register' | 'callback' }) {
     </Screen>
   );
 }
-
-export const Access = dynamic(() => Promise.resolve(AccessForm), {
-  ssr: false,
-  loading: () => (
-    <main id="main-content" tabIndex={-1} className="page-shell py-6">
-      <Loader />
-    </main>
-  )
-});

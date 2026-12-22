@@ -1,87 +1,38 @@
-import { ratingSchema, reviewSchema } from './review';
 import { z } from 'zod';
 import { endpoints } from '@/shared/api/backend/endpoints';
 import { publicGet } from '@/shared/api/backend/public-get';
-import { eventReferencePattern, isEventReference } from './event-link';
+import { isEventReference } from './event-link';
+import {
+  choicesSchema,
+  citiesSchema,
+  publicFeedSchema,
+  publicEventSchema,
+  type EventDetail,
+  type EventLabels
+} from './event-schemas';
 
-const eventSchema = z.object({
-  id: z.uuid(),
-  slug: z.string().max(160).regex(eventReferencePattern),
-  title: z.string(),
-  description: z.string(),
-  coverUrl: z.string().nullable(),
-  tags: z.array(z.string()).default([]),
-  status: z.string(),
-  participationMode: z.enum(['FREE', 'REQUEST']),
-  timezone: z.string(),
-  format: z.enum(['ONLINE', 'OFFLINE']),
-  firstStartsAt: z.iso.datetime({ offset: true }).nullable()
-});
-const city = z.object({
-  id: z.uuid(),
-  name: z.string(),
-  slug: z.string(),
-  latitude: z.number(),
-  longitude: z.number(),
-  bbox: z.object({ coordinates: z.array(z.array(z.tuple([z.number(), z.number()]))) }).nullable()
-});
-export type MapCity = z.infer<typeof city>;
+export type { EventLabels, EventSummary, FeedPage, MapCity } from './event-schemas';
+
 export function getMapCities() {
-  return publicGet(
-    endpoints.adminDictionaries.dictionariesCities,
-    z.object({ data: z.array(city) })
-  );
+  return publicGet(endpoints.adminDictionaries.dictionariesCities, citiesSchema, 300);
 }
-const feed = z.object({
-  data: z.array(eventSchema),
-  pagination: z.object({ hasMore: z.boolean(), nextCursor: z.string().nullable() })
-});
-export type FeedPage = z.infer<typeof feed>;
-export type EventSummary = z.infer<typeof eventSchema>;
 
 export function getPublicEvents(view: 'FEATURED' | 'CATALOG', cursor?: string) {
   const params = new URLSearchParams({ limit: view === 'FEATURED' ? '5' : '6' });
   if (view === 'FEATURED') params.set('view', 'FEATURED');
   if (cursor) params.set('cursor', cursor);
-  return publicGet(endpoints.events.events + '?' + params, feed);
+  return publicGet(endpoints.events.events + '?' + params, publicFeedSchema);
 }
 
 export function getSitemapEvents(cursor?: string) {
   const params = new URLSearchParams({ limit: '50', view: 'CATALOG' });
   if (cursor) params.set('cursor', cursor);
-  return publicGet(endpoints.events.events + '?' + params, feed, { next: { revalidate: 300 } });
+  return publicGet(endpoints.events.events + '?' + params, publicFeedSchema, 300);
 }
-export const detail = eventSchema.extend({
-  ...ratingSchema.shape,
-  capacityLimit: z.number().nullable(),
-  itemsToBring: z.string().nullable(),
-  mediaUrls: z.array(z.string()),
-  ageRestriction: z.string(),
-  categoryId: z.uuid(),
-  location: z
-    .object({
-      districtName: z.string().nullable(),
-      cityId: z.string(),
-      address: z.string().nullable()
-    })
-    .nullable(),
-  firstEndsAt: z.string().nullable(),
-  organizer: ratingSchema.extend({ id: z.uuid().nullable(), name: z.string().nullable() }),
-  organizerReviews: z.object({ data: z.array(reviewSchema) }),
-  approvedParticipantCount: z.number().int(),
-  isFree: z.boolean(),
-  priceText: z.string().nullable()
-});
 
-const choices = z.object({ data: z.array(z.object({ id: z.uuid(), name: z.string() })) });
-export type EventLabels = {
-  category?: { id: string; name: string };
-  city?: { id: string; name: string };
-};
-
-export async function getPublicEventLabels(event: z.infer<typeof detail>): Promise<EventLabels> {
+export async function getPublicEventLabels(event: EventDetail): Promise<EventLabels> {
   const [categories, cities] = await Promise.allSettled([
-    publicGet(endpoints.adminDictionaries.dictionariesCategories, choices),
+    publicGet(endpoints.adminDictionaries.dictionariesCategories, choicesSchema, 300),
     event.location ? getMapCities() : Promise.resolve(null)
   ]);
   const category = categories.status === 'fulfilled'
@@ -99,7 +50,7 @@ export function getPublicEvent(reference: string) {
       '{id}',
       encodeURIComponent(z.string().refine(isEventReference).parse(reference))
     ),
-    z.object({ data: detail }),
-    { cache: 'no-store' }
+    publicEventSchema,
+    0
   );
 }

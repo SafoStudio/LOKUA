@@ -12,7 +12,7 @@ import { EventFeedback } from './reviews';
 import { EventStory, type Story } from './event-story';
 import { api, useResource, useAction, type Envelope } from '@/shared/api/member';
 import { eventPath } from '../api/event-link';
-import type { EventLabels } from '../api/feed';
+import { memberEventSchema, type EventLabels } from '../api/event-schemas';
 export const participationLabels: Record<string, string> = {
   APPROVED: 'Ви йдете',
   PENDING: 'Очікує розгляду',
@@ -22,24 +22,6 @@ export const participationLabels: Record<string, string> = {
   NOT_CONSIDERED: 'Не розглянуто',
   REMOVED_BY_ORGANIZER: 'Участь припинено',
   CANCELLED_BY_USER: 'Участь скасовано'
-};
-type EventAccess = Story & {
-  title: string;
-  description: string;
-  status: string;
-  participationMode: string;
-  approvedParticipantCount: number;
-  capacityLimit: number | null;
-  participationStatus: string | null;
-  location: { address: string | null; districtName: string | null } | null;
-  onlineUrl: string | null;
-  participantAvatars: { id: string; avatarUrl: string | null }[];
-  actions: {
-    canJoin: boolean;
-    canApply: boolean;
-    canCancelParticipation: boolean;
-    canReview: boolean;
-  };
 };
 export function Participation({
   reference,
@@ -54,8 +36,9 @@ export function Participation({
 }) {
   const { user, loading, error } = useSession();
   const router = useRouter();
-  const resource = useResource<Envelope<EventAccess>>(
-    user ? '/api/v1/events/' + encodeURIComponent(reference) : null
+  const resource = useResource(
+    user ? '/api/v1/events/' + encodeURIComponent(reference) : null,
+    { schema: memberEventSchema }
   );
   const action = useAction();
   const [note, setNote] = useState('');
@@ -95,7 +78,9 @@ export function Participation({
         <section id="participation" className="participation-panel accent-panel mt-4">
           <h2 className="editorial-title sr-only text-4xl xl:not-sr-only">Участь у події</h2>
           {closed ? (
-            <p>Запис закрито</p>
+            <button className="primary-action" disabled>
+              {preview?.status === 'FULL' ? 'Місць немає' : 'Запис закрито'}
+            </button>
           ) : (
             <Link className="primary-action" href={entry('/login', path)}>
               {!preview
@@ -224,7 +209,9 @@ export function Participation({
               Скасувати участь
             </Button>
           ) : value.status === 'FULL' ? (
-            <p>Місць немає</p>
+            <button className="primary-action" disabled>
+              Місць немає
+            </button>
           ) : null}
           <p role="status" className="empty:hidden">
             {action.error || note}

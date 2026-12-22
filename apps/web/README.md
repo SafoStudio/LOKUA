@@ -1,79 +1,181 @@
-# LOKUA Web
+# LOKUA 1.0 — Web
 
-Next.js App Router, React, TypeScript and Tailwind CSS.
+LOKUA is a Ukrainian-language, mobile-first event platform for discovering local and online gatherings, meeting people with shared interests, and organizing your own events. Version **1.0** is the current MVP of the LOKUA monorepo.
 
-## Development
+The frontend integrates with the Express REST API, PostgreSQL/PostGIS and S3-compatible media storage through the documented API contract.
 
-From the repository root, using Node.js 24 and pnpm 12:
+## Screenshots
 
-```bash
-pnpm install
-pnpm web
+Actual browser captures from the local application on 22 December 2026. The interface has four seasonal palettes, illustrations and matching controls.
+
+### Spring — event discovery
+
+![Spring theme, desktop event feed and featured event carousel](docs/screenshots/spring-feed.jpg)
+
+### Summer — event details
+
+![Summer theme, desktop event page with organizer, event facts and participation action](docs/screenshots/summer-event.jpg)
+
+### Autumn — sign-in
+
+![Autumn theme, sign-in with passkey, password and Google](docs/screenshots/autumn-login.jpg)
+
+### Winter — mobile experience
+
+<p>
+  <img src="docs/screenshots/winter-feed-mobile.jpg" alt="Winter theme, mobile event feed" width="320" />
+  <img src="docs/screenshots/winter-register-mobile.jpg" alt="Winter theme, mobile registration form" width="320" />
+</p>
+
+## MVP features
+
+| Module                    | Available functionality                                                                                                                                                                                                                                                                                          |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Authentication            | Email-first signup with password or passkey, Google sign-in, resend verification link, password reset, change email/password, add passkey, logout, consent and legal pages.                                                                                                                                      |
+| Onboarding                | Date of birth and age gates, name and main photo, city, minimum three interests, optional bio, languages and social links; return to the intended event or personalized feed.                                                                                                                                    |
+| Profiles                  | Profile editing, 1–3 photos and main photo selection, immutable birth date for regular users, organizer rating, pinned reviews, event history, email preferences, deletion and recovery.                                                                                                                         |
+| Event management          | Multi-step editor, category and tags, cover and additional photos, dates, venue lookup, online meeting link, limits, participation mode, age restriction, cost, items to bring, preview, draft, publish, edit, cancel, delete and duplicate. AI-assisted draft suggestions when the API assistant is configured. |
+| Discovery                 | Featured carousel, city-scoped feed, interest recommendations, category/date/format/price/availability filters, search, distance sorting with location consent, list/map view, cursor pagination, online fallback and empty states.                                                                              |
+| Event page                | Shareable canonical URL, media, description, organizer rating and review preview, event status, capacity, participation action, cancellation reason, safety rules and private meeting details for eligible viewers.                                                                                              |
+| Participation             | Free join, request with optional message, applicant profile and approval/rejection, withdrawal, removal with optional reason, time overlap warning and participant roster.                                                                                                                                       |
+| My events                 | Going, applications, organizing, drafts and past events with their corresponding statuses and organizer controls.                                                                                                                                                                                                |
+| Discussion                | Comments and one-level replies, organizer label, edit/delete own comment, organizer moderation and administrator-only archived discussion.                                                                                                                                                                       |
+| Reviews                   | 1–5 stars and optional text after the event, editing within the allowed window, organizer reply, pinning and reviews on organizer/event pages.                                                                                                                                                                   |
+| Notifications             | Inbox, unread count, read status and links to events/application queues; API email delivery and scheduled reminders.                                                                                                                                                                                             |
+| Safety and administration | Content/profile reports, user blocking and unblocking, moderation queue, hide/restore content, temporary/permanent account restrictions, birth-date correction, category/interest management and statistics.                                                                                                     |
+
+The API enforces access, age, capacity, visibility and account status. Exact meeting addresses and online links are reserved for the organizer and eligible approved participants, with administrative access supported by the API. Participation and discussion writes require completed, verified profiles. See [user flows](docs/USER-FLOWS.md) for navigation and access conditions.
+
+## Technology stack
+
+| Layer               | Technology                                                                                   |
+| ------------------- | -------------------------------------------------------------------------------------------- |
+| Web framework       | Next.js 16, App Router, Server and Client Components                                         |
+| UI                  | React 19, TypeScript 5.9, Tailwind CSS 4, shared CSS design tokens                           |
+| HTTP and validation | Fetch API, Zod 4 runtime schemas, shared endpoint registry                                   |
+| Authentication      | HttpOnly session cookies, API-managed authentication, SimpleWebAuthn browser client          |
+| Maps                | Leaflet, API-backed geocoding, city-scoped event and venue markers                           |
+| Typography          | Locally bundled Alegreya and Alegreya Sans fonts; bundled licenses                           |
+| Verification        | ESLint, TypeScript, Node test runner via `tsx`, production SSR integration suite, Lighthouse |
+
+## Getting started
+
+Requirements: Node.js 24, pnpm 12.16.1 and Docker with Compose v2 for the local API infrastructure. Run commands from the repository root.
+
+1. Start the backend infrastructure and API:
+
+   ```bash
+   pnpm dev:local
+   ```
+
+2. In a separate terminal, start the frontend:
+
+   ```bash
+   pnpm web
+   ```
+
+3. Open [http://localhost:5173](http://localhost:5173). The API defaults to [http://localhost:3003](http://localhost:3003), with [interactive API documentation](http://localhost:3003/docs). Local email is available in [Mailpit](http://localhost:8025).
+
+When infrastructure is already running, `pnpm api` starts the API only. See the [backend setup guide](../api/README.md#local-development) for container setup and recovery. For fresh local sample events when needed, use `pnpm --filter api demo:refresh` in the local demo database.
+
+## Configuration
+
+Override these environment variables in the frontend environment as needed. Configure deployment values before building and starting the application.
+
+| Variable                       | Default / purpose                                                                                                                               |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `API_ORIGIN`                   | `http://localhost:3003` — backend origin for server reads and same-origin rewrites.                                                             |
+| `PUBLIC_ASSETS_ORIGIN`         | `http://localhost:9000/lokua-assets` — public bucket base URL for bundled demo covers.                                                          |
+| `SITE_URL`                     | `http://localhost:5173` by default; set the final public HTTPS origin for canonical URLs, social previews, structured data, robots and sitemap. |
+| `GOOGLE_SITE_VERIFICATION`     | Optional Google Search Console verification token.                                                                                              |
+| `BING_SITE_VERIFICATION`       | Optional Bing Webmaster Tools verification token.                                                                                               |
+| `NEXT_PUBLIC_WEB_VITALS_DEBUG` | `1` enables Core Web Vitals console diagnostics.                                                                                                |
+
+For local login, keep both services on `localhost`. The backend's `CLIENT_URL` and `WEBAUTHN_ORIGIN` should be `http://localhost:5173`. Configure the Google success redirect to the frontend `/auth/callback`. Local `.env` files are Git-ignored.
+
+## Source layout
+
+```text
+apps/web/
+├── public/                 # Brand, icons, social preview, seasonal SVGs
+├── src/
+│   ├── app/                # Routes, layouts, metadata, sitemap, robots, styles
+│   ├── modules/
+│   │   ├── account/        # Session, authentication, profiles, account controls
+│   │   └── events/         # Feed/detail contracts, catalog, maps, event actions
+│   └── shared/
+│       ├── api/            # HTTP transport, public server reads, endpoint registry
+│       ├── seo/            # Site metadata and structured data
+│       ├── styles/         # Seasonal tokens, patterns, fonts
+│       └── ui/             # Controls, loading, notifications, carousel
+├── tests/                  # Contract, transport, season and SSR tests
+├── docs/                   # Architecture, user flows and screenshots
+└── next.config.ts          # Backend and public asset rewrites
 ```
 
-Open http://localhost:5173.
+`@/*` resolves to `src/*`.
 
-```bash
-pnpm --filter web lint
-pnpm --filter web typecheck
-pnpm --filter web build
-pnpm --filter web start
-```
+- [Frontend architecture and data flow](docs/ARCHITECTURE.md)
+- [Routes, user flows and access matrix](docs/USER-FLOWS.md)
+- [Backend architecture](../api/docs/README.md)
+- [OpenAPI contract](../api/docs/openapi/openapi.yaml)
 
-## Source structure
+## Rendering, cache and privacy
 
-Routes and metadata live in `src/app`. Domain features live in `src/modules/<domain>` and own their response schemas and UI. The events module renders the anonymous feed on the server. Set `API_ORIGIN` on the Next.js server to override the local backend. Only the anonymous GET helper opts into a 60-second cache.
+The public feed and event details render on the server. Anonymous server requests omit credentials and validate responses with Zod. The feed uses a 60-second data cache; public dictionaries and sitemap catalog pages use 300 seconds. Event details are fetched without persistent caching and deduplicated within a single render request, including metadata generation. The season cookie makes the HTML request-specific.
 
-`src/shared/api/backend/endpoints.ts` groups path templates by the files in the backend OpenAPI directory. Third-party providers use a separate transport in `src/shared/api/external`. Shared UI lives in `src/shared/ui`. Tailwind utilities and seasonal color tokens live in `src/shared/styles`. Seasons follow northern calendar months, using server time for initial HTML and local browser time after hydration. Run `pnpm --filter web test` for calendar and timer tests.
+After hydration, the session provider reads the authenticated account. Member calls use same-origin rewrites, HttpOnly cookies and `no-store`, with a shared refresh request for concurrent expired sessions. Protected pages render their shell and load account-specific information in the browser. See the [architecture guide](docs/ARCHITECTURE.md) for details.
 
-- `src/app/` — App Router routes, layouts and global styles.
-- `src/modules/events/api/` — event queries, response schemas and pagination action.
-- `src/modules/events/ui/` — event cards, covers, lists and catalog components.
-- `public/icon.svg` — shared header logo and browser icon.
-- `@/*` resolves to `src/*`.
+## Seasonal design system
 
-Client development branches use the `web-` prefix (for example, `web-auth`).
+| Theme  | Palette and illustrations                                       |
+| ------ | --------------------------------------------------------------- |
+| Spring | Soft green and pink, flowering branches and botanical details   |
+| Summer | Warm cream and golden accents, sun and water motifs             |
+| Autumn | Terracotta and burgundy accents, leaves, pumpkins and mushrooms |
+| Winter | Frosted blue, snowflakes, snowman and cocoa                     |
 
-## SEO and web quality
+The theme follows northern calendar months automatically and is synchronized at local midnight. The user can manually choose a theme in account settings (`/account/profile`); the preference is saved in the `lokua-season` cookie and applied to the initial server render. Tokens live in `src/shared/styles/tokens.css`, and illustrations in `public/seasons/`.
 
-Set `SITE_URL` to the final public HTTPS origin before building and starting the production frontend (for example, `https://example.com`). This origin is used for canonical URLs, Open Graph, Twitter cards, sitemap entries and structured data. Development and deployments without a configured public HTTPS origin use `noindex` and a closed `robots.txt`.
+## Quality and development commands
 
-- `/robots.txt` advertises `/sitemap.xml` on the public deployment.
-- `/sitemap.xml` includes the home and legal pages and upcoming guest-visible events, paginated through the public catalog API. Account, authorization, organizer profiles, event drafts and moderation pages use `noindex` by default.
-- Set `GOOGLE_SITE_VERIFICATION` or `BING_SITE_VERIFICATION` to the respective HTML verification token when registering the deployed site in Search Console or Bing Webmaster Tools. Submit the sitemap for the verified origin.
-- Event pages use canonical slugs, social previews and breadcrumb structured data. Event rich-result markup requires a public physical address and keeps exact member-only venues and meeting links out of the structured data.
-- `/manifest.webmanifest` provides the application name, colors and icons for supported browsers.
+Run from the monorepo root:
 
-Run an on-demand Lighthouse audit against a running production build or deployed URL:
+| Command                           | Purpose                                                    |
+| --------------------------------- | ---------------------------------------------------------- |
+| `pnpm web`                        | Next.js development server on port 5173                    |
+| `pnpm --filter web lint`          | ESLint with zero warnings                                  |
+| `pnpm --filter web typecheck`     | Generate route types and check TypeScript                  |
+| `pnpm --filter web test`          | Unit and contract tests                                    |
+| `pnpm --filter web test:ssr`      | Build and test production SSR against an isolated mock API |
+| `pnpm --filter web check:quality` | Lint, typecheck, unit and SSR tests                        |
+| `pnpm --filter web build`         | Production build                                           |
+| `pnpm --filter web start`         | Start the production build on port 5173                    |
+
+The SSR integration suite verifies rendered HTML, anonymous cache reuse, fresh event details, canonical redirects, sitemap pagination, private-route metadata and isolation of member-only data. The unit suite covers API schema validation, HTTP transport, session refresh, map filters and seasonal behavior. Backend business-rule tests are in `apps/api/tests`.
+
+## SEO, accessibility and performance
+
+Public event URLs use canonical slugs and metadata with Open Graph, Twitter cards, structured data and breadcrumbs. Public HTTPS deployments expose a sitemap and robots directives. Local development and protected routes use `noindex`. The application manifest supplies icons and the application name.
+
+The UI uses semantic landmarks, keyboard-accessible controls, visible focus, form labels, alternative image text, loading/error feedback and responsive layouts. Local fonts and the shared data cache support performance. Keyboard, mobile browser, screen-reader and seasonal contrast checks are part of manual acceptance.
+
+Run Lighthouse against a running production build or deployed URL:
 
 ```bash
 pnpm --filter web audit:quality http://localhost:5173/
 ```
 
-The command uses headless Chrome and saves HTML and JSON reports under `apps/web/.next/`. Lighthouse checks SEO, accessibility, performance and best practices. A local environment's intentional indexing restrictions will be flagged by the SEO category.
+The audit saves HTML and JSON reports in `.next/`. Local indexing restrictions affect the SEO score. The MVP targets mobile Lighthouse Performance ≥85 and LCP ≤2.5 seconds, measured on a representative environment. These metrics remain acceptance targets.
 
-For local performance diagnosis, set `NEXT_PUBLIC_WEB_VITALS_DEBUG=1` before starting or building the frontend. Core Web Vitals are then logged in the browser console. The optional diagnostic does not transmit metrics.
+## API integration notes
 
-Keyboard review can include the skip link, visible focus, carousel pause and selection, disclosure panels, form labels and the map's marker details. Review these interactions at mobile widths, with reduced motion and with high-contrast settings.
+- Member requests go through `/api/v1/`, and `/api/events/map` is also rewritten to the API. The backend enforces mutations and permissions.
+- Email signup starts with `POST /api/v1/auth/registration/email`. Its link targets `/register` with a verification token in the URL fragment. Legacy verification endpoints return HTTP 410.
+- The `/covers/` rewrite serves bundled demo covers from public storage. Uploaded images use API-signed media URLs. Profile and event upload controls accept JPEG, PNG or WebP up to 5 MB; the backend processes the images.
+- The map preserves applicable feed filters and uses independent pagination per viewport. The editor uses city-scoped venue suggestions, forward/reverse geocoding and authenticated venue detail lookup.
+- The [AI event draft guide](../api/README.md#connect-the-event-form) explains assistant response mapping, user review and the normal draft save flow.
 
-## API integration
+## Project maintenance
 
-Default event covers are served from MinIO through the same-origin `/covers/` route. Local setup uploads the bundled seed images from `infra/docker/event-covers` to `lokua-assets/covers`. To use another environment, set `PUBLIC_ASSETS_ORIGIN` to the public bucket base URL before building the web app.
-
-The local API runs at http://localhost:3003. Keep both services on `localhost` and configure the API `CLIENT_URL` and `WEBAUTHN_ORIGIN` as `http://localhost:5173`.
-
-Member requests use the same-origin `/api/v1/` rewrite to `API_ORIGIN` with HttpOnly session cookies. Configure the Google success redirect to the frontend's `/auth/callback`. The signup email opens `/register` and carries its verification token in the fragment. Registration from an event or the event editor preserves the destination through onboarding.
-
-The member dashboard is at `/account`, profile settings at `/account/profile`, and the event editor at `/events/new`. The moderation panel at `/admin` requires the API's ADMIN role. Passkey enrollment for existing accounts is available in profile settings.
-
-Event discussions appear below the participation details. Completed events show participant reviews and link to the organizer's ratings, pinned reviews and event history at `/organizers/[id]`. The notification inbox at `/account/notifications` shows unread messages and links to the relevant event or application queue. Administrators can inspect reported content, open the author's account controls and read archived discussions from the moderation panel.
-
-Use the [API architecture](../api/docs/README.md) and [OpenAPI contract](../api/docs/openapi/openapi.yaml) when implementing features.
-
-The event editor uses city-scoped venue suggestions, nearby and bounding-box searches, and forward and reverse geocoding. Selecting a catalog venue loads its exact address through the authenticated location endpoint. The map reuses the list's event filters and fetches its own cursor for each viewport.
-
-The application queue displays the applicant's questionnaire. Approved participants can open the event roster and the organizer's questionnaire. The admin statistics screen can check API liveness and database readiness on demand through the same-origin health routes.
-
-Email verification starts with `POST /api/v1/auth/registration/email`. The legacy verification and resend routes return HTTP 410. Google completes its callback on the API, and image elements load signed media URLs returned by the API.
-
-See the [event draft assistant integration guide](../api/README.md#connect-the-event-form) for the request, response mapping, and save flow.
+The monorepo uses Conventional Commits and Husky checks. Generated build output, dependencies, local credentials, IDE settings, browser profiles, logs and personal notes are ignored. Documentation screenshots are intentional repository assets; use sample/public data and exclude credentials and private member information.

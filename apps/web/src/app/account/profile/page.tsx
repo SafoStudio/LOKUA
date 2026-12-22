@@ -7,7 +7,9 @@ import Image from 'next/image';
 import { useState } from 'react';
 import { Screen } from '@/modules/account/screen';
 import { Gate } from '@/modules/account/session';
-import { DictionarySelect, Interests, PhotoField } from '@/modules/account/profile-fields';
+import {
+  DictionarySelect, Interests, PhotoField, OptionalProfileFields, readOptionalProfile
+} from '@/modules/account/profile-fields';
 import { api, useAction, useResource, upload, type Envelope } from '@/shared/api/member';
 import { Input, Button } from '@/shared/ui/controls';
 type Profile = {
@@ -44,21 +46,11 @@ function Edit() {
           const f = new FormData(e.currentTarget);
           setNotice('');
           void action.run(async () => {
-            const links = Object.fromEntries(
-              [...f.entries()]
-                .filter(([k, v]) => k.startsWith('social-') && v)
-                .map(([k, v]) => [k.slice(7), v])
-            );
             await api('/api/v1/users/me/profile', 'PATCH', {
               name: f.get('name'),
-              bio: f.get('bio') || null,
               cityId: f.get('cityId'),
               interestIds: f.getAll('interestIds'),
-              languages: String(f.get('languages'))
-                .split(',')
-                .map((v) => v.trim())
-                .filter(Boolean),
-              socialLinks: links
+              ...readOptionalProfile(f)
             });
             setNotice('Профіль збережено.');
           });
@@ -75,22 +67,7 @@ function Edit() {
         </label>
         <DictionarySelect kind="cities" name="cityId" initial={p.cityId} />
         <Interests initial={p.interestIds} />
-        <label>
-          Про себе
-          <textarea name="bio" maxLength={300} defaultValue={p.bio || ''} />
-        </label>
-        <label>
-          Мови спілкування через кому
-          <Input name="languages" defaultValue={p.languages?.join(', ')} />
-        </label>
-        {Array.from(new Set([...Object.keys(p.socialLinks || {}), 'telegram', 'instagram'])).map(
-          (k) => (
-            <label key={k}>
-              {k}
-              <Input name={'social-' + k} type="url" defaultValue={p.socialLinks?.[k]} />
-            </label>
-          )
-        )}
+        <OptionalProfileFields initial={p} />
         <button className="primary-action" disabled={action.pending}>
           Зберегти зміни
         </button>

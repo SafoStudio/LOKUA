@@ -12,8 +12,8 @@ export function eventPath(reference: string) {
 export function eventReturnReference(value: string | null): string | null {
   if (typeof value !== 'string') return null;
   const match = /^\/events\/([a-zA-Z0-9-]+)(?:#participation)?$/.exec(value);
-  if (!match || match[0] !== value) return null;
-  const reference = match[1];
+  const reference = match?.[1];
+  if (!match || !reference || match[0] !== value) return null;
   return isEventReference(reference) && !['new', 'map', 'me'].includes(reference)
     ? reference
     : null;

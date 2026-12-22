@@ -1,11 +1,11 @@
 'use client';
 import { useState } from 'react';
-import { useResource, type Choice, type Envelope } from '@/shared/api/member';
+import { useResource } from '@/shared/api/member';
 import { Button, Input } from '@/shared/ui/controls';
 import { Disclosure } from '@/shared/ui/disclosure';
 import type { Story } from './event-story';
 import { eventPath } from '../api/event-link';
-import type { EventLabels } from '../api/feed';
+import { choicesSchema, type EventLabels } from '../api/event-schemas';
 export function EventExtras({ event, labels }: { event: Story; labels?: EventLabels }) {
   const [copied, setCopied] = useState(false),
     [link, setLink] = useState('');
@@ -15,11 +15,11 @@ export function EventExtras({ event, labels }: { event: Story; labels?: EventLab
   const knownCity = labels?.city && labels.city.id === event.location?.cityId
     ? labels.city.name
     : undefined;
-  const categories = useResource<Envelope<Choice[]>>(
-    knownCategory ? null : '/api/v1/dictionaries/categories'
+  const categories = useResource(
+    knownCategory ? null : '/api/v1/dictionaries/categories', { schema: choicesSchema }
   );
-  const cities = useResource<Envelope<Choice[]>>(
-    event.location && !knownCity ? '/api/v1/dictionaries/cities' : null
+  const cities = useResource(
+    event.location && !knownCity ? '/api/v1/dictionaries/cities' : null, { schema: choicesSchema }
   );
   const category = knownCategory ??
     categories.data?.data.find((c) => c.id === event.categoryId)?.name;

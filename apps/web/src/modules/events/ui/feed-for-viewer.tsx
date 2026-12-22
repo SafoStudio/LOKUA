@@ -4,25 +4,30 @@ import { useSession } from '@/modules/account/session';
 import { useResource } from '@/shared/api/member';
 import { Button } from '@/shared/ui/controls';
 import { Carousel } from '@/shared/ui/carousel';
-import type { FeedPage, MapCity } from '../api/feed';
+import { feedSchema, type MapCity } from '../api/event-schemas';
 import { EventCard } from './event-card';
 import { EventCatalog } from './event-catalog';
 
 function MemberFeed({ cities, personalized }: { cities: MapCity[]; personalized: boolean }) {
-  const list = useResource<FeedPage>('/api/v1/events?limit=6');
-  const suggestions = useResource<FeedPage>(
-    personalized ? '/api/v1/events?byInterests=true&limit=5' : null
+  const list = useResource('/api/v1/events?limit=6', { schema: feedSchema });
+  const suggestions = useResource(
+    personalized ? '/api/v1/events?byInterests=true&limit=5' : null,
+    { schema: feedSchema }
   );
   return (
     <>
-      {suggestions.data && suggestions.data.data.length > 0 && (
+      {personalized && suggestions.data && (
         <section>
           <h2 className="editorial-title mb-3 text-3xl">За твоїми інтересами</h2>
-          <Carousel label="За твоїми інтересами">
-            {suggestions.data.data.map((event) => (
-              <EventCard key={event.id} event={event} featured />
-            ))}
-          </Carousel>
+          {suggestions.data.data.length > 0 ? (
+            <Carousel label="За твоїми інтересами">
+              {suggestions.data.data.map((event) => (
+                <EventCard key={event.id} event={event} featured />
+              ))}
+            </Carousel>
+          ) : (
+            <p className="text-muted">Поки немає подій за твоїми інтересами.</p>
+          )}
         </section>
       )}
       <section className="pb-12 pt-8">

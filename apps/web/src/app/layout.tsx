@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
-import { connection } from 'next/server';
 import { cookies } from 'next/headers';
 import localFont from 'next/font/local';
 import { SeasonProvider } from '@/shared/ui/season-sync';
@@ -57,7 +56,6 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { themeColor: '#163847', colorScheme: 'light' };
 
 export default async function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
-  await connection();
   const preference = parseSeasonPreference((await cookies()).get(seasonPreferenceCookie)?.value);
   return (
     <html

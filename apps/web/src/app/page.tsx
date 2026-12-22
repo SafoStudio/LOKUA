@@ -1,5 +1,4 @@
 import { EventList } from '@/modules/events/ui/event-list';
-import { connection } from 'next/server';
 import Link from 'next/link';
 import { Brand } from '@/shared/ui/brand';
 import { SeasonOrnament } from '@/shared/ui/season-ornament';
@@ -19,7 +18,6 @@ export const metadata = publicPageMetadata({
 });
 
 export default async function Home() {
-  await connection();
   return (
     <main id="main-content" tabIndex={-1} className="page-shell">
       <JsonLd

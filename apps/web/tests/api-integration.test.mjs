@@ -87,6 +87,10 @@ test('concurrent member requests share one refresh and retry the original method
   release();
   assert.deepEqual(await Promise.all(requests), [undefined, undefined]);
   assert.equal(calls.filter((call) => call.path === endpoints.auth.authRefresh).length, 1);
+  for (const call of calls) {
+    assert.equal(call.cache, 'no-store');
+    assert.equal(call.credentials, 'same-origin');
+  }
   for (const path of paths) {
     const writes = calls.filter((call) => call.path === path);
     assert.equal(writes.length, 2);
@@ -96,6 +100,25 @@ test('concurrent member requests share one refresh and retry the original method
       assert.equal(call.credentials, 'same-origin');
     }
   }
+});
+
+test('a failed refresh expires the session and preserves the original authorization error', async (t) => {
+  const target = new EventTarget();
+  const previousWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: target });
+  t.after(() => {
+    if (previousWindow) Object.defineProperty(globalThis, 'window', previousWindow);
+    else delete globalThis.window;
+  });
+  let expired = 0;
+  target.addEventListener('lokua:session-expired', () => expired++);
+  t.mock.method(globalThis, 'fetch', async (_path, options) => {
+    assert.equal(options.cache, 'no-store');
+    assert.equal(options.credentials, 'same-origin');
+    return Response.json({ message: 'Authentication required' }, { status: 401 });
+  });
+  await assert.rejects(api('/api/v1/users/me/profile'), (error) => error instanceof ApiError && error.status === 401);
+  assert.equal(expired, 1);
 });
 
 test('moderation mutations send JSON and preserve API errors for the UI', async (t) => {

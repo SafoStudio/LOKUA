@@ -104,3 +104,47 @@ export function PhotoField({
     </label>
   );
 }
+
+type OptionalProfile = {
+  bio: string | null;
+  languages: string[] | null;
+  socialLinks: Record<string, string> | null;
+};
+
+export function readOptionalProfile(form: FormData): OptionalProfile {
+  return {
+    bio: String(form.get('bio') ?? '').trim() || null,
+    languages: String(form.get('languages') ?? '')
+      .split(',')
+      .map((value) => value.trim())
+      .filter(Boolean),
+    socialLinks: Object.fromEntries(
+      [...form.entries()]
+        .filter(([key, value]) => key.startsWith('social-') && String(value).trim())
+        .map(([key, value]) => [key.slice(7), String(value).trim()])
+    )
+  };
+}
+
+export function OptionalProfileFields({ initial }: { initial?: OptionalProfile }) {
+  return (
+    <>
+      <label>
+        Про себе · необов’язково
+        <textarea name="bio" maxLength={300} defaultValue={initial?.bio ?? ''} />
+      </label>
+      <label>
+        Мови спілкування через кому · необов’язково
+        <Input name="languages" defaultValue={initial?.languages?.join(', ')} />
+      </label>
+      {Array.from(new Set([...Object.keys(initial?.socialLinks ?? {}), 'telegram', 'instagram'])).map(
+        (key) => (
+          <label key={key}>
+            {key} · необов’язково
+            <Input name={'social-' + key} type="url" defaultValue={initial?.socialLinks?.[key]} />
+          </label>
+        )
+      )}
+    </>
+  );
+}

@@ -31,6 +31,7 @@ export async function api<T = void>(
   if (response.status === 401 && renew) {
     refreshing ??= fetch('/api/v1/auth/refresh', {
       method: 'POST',
+      credentials: 'same-origin',
       cache: 'no-store',
       signal: AbortSignal.timeout(20_000)
     })
@@ -39,7 +40,9 @@ export async function api<T = void>(
         refreshing = undefined;
       });
     if (await refreshing) return api(path, method, body, false, signal);
-    if (path !== '/api/v1/auth/me') window.dispatchEvent(new Event(sessionExpired));
+    if (path !== '/api/v1/auth/me' && typeof window !== 'undefined') {
+      window.dispatchEvent(new Event(sessionExpired));
+    }
   }
   if (!response.ok) {
     const result = await response.json().catch(() => ({}));
