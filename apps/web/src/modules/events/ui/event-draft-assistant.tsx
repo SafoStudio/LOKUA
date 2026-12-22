@@ -77,7 +77,7 @@ export function EventDraftAssistant({
         disabled={action.pending || !text.trim()}
         onClick={() => action.run(generate)}
       >
-        {action.pending ? 'Готуємо пропозиції…' : 'Заповнити вільні поля'}
+        Заповнити вільні поля
       </Button>
       {action.error && <p role="alert">{action.error}</p>}
       <p role="status" className="text-sm text-muted empty:hidden">

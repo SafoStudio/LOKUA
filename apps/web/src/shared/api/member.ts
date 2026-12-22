@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, ApiError } from './request';
+import { usePageLoading } from '@/shared/ui/loader';
 export { api, ApiError, sessionExpired } from './request';
 export type Envelope<T> = { data: T };
 export type Choice = { id: string; name: string };
@@ -29,33 +30,88 @@ export function message(error: unknown) {
     return 'Вхід із ключем доступу скасовано або ключ недоступний.';
   return 'Не вдалося виконати дію. Спробуйте ще раз.';
 }
-export function useResource<T>(path: string | null) {
+type ResourceState<T> = {
+  response?: { key: string; error?: string };
+  cache: Map<string, T>;
+  last?: { path: string; data: T };
+};
+
+export function useResource<T>(path: string | null, { keepPreviousData = false } = {}) {
+  const begin = usePageLoading();
   const [revision, setRevision] = useState(0);
-  const [response, setResponse] = useState<{ key: string; data?: T; error?: string }>();
+  const [state, setState] = useState<ResourceState<T>>(() => ({ cache: new Map() }));
   const key = path + '#' + revision;
+  if (path === null && (state.response || state.cache.size)) {
+    setState({ cache: new Map() });
+  }
   useEffect(() => {
     if (!path) return;
+    const requestedPath = path;
     let active = true;
-    api<T>(path)
+    const controller = new AbortController();
+    const finish = begin();
+    function fail(error: unknown) {
+      if (!active) return;
+      setState((previous) => {
+        const cache = new Map(previous.cache);
+        cache.delete(requestedPath);
+        return {
+          response: { key, error: message(error) },
+          cache,
+          last: previous.last?.path === requestedPath ? undefined : previous.last
+        };
+      });
+    }
+    const timeout = window.setTimeout(() => {
+      fail(new ApiError(408, 'Час очікування відповіді минув. Спробуйте ще раз.'));
+      active = false;
+      controller.abort();
+      finish();
+    }, 20_000);
+    api<T>(path, 'GET', undefined, true, controller.signal)
       .then((data) => {
-        if (active) setResponse({ key, data });
+        if (!active) return;
+        setState((previous) => {
+          const cache = keepPreviousData ? new Map(previous.cache) : new Map<string, T>();
+          cache.delete(path);
+          cache.set(path, data);
+          if (cache.size > 16) cache.delete(cache.keys().next().value!);
+          return { response: { key }, cache, last: { path, data } };
+        });
       })
-      .catch((e) => {
-        if (active) setResponse({ key, error: message(e) });
+      .catch(fail)
+      .finally(() => {
+        window.clearTimeout(timeout);
+        finish();
       });
     return () => {
       active = false;
+      window.clearTimeout(timeout);
+      controller.abort();
+      finish();
     };
-  }, [key, path]);
-  return { ...(response?.key === key ? response : {}), reload: () => setRevision((v) => v + 1) };
+  }, [begin, key, path, keepPreviousData]);
+  const error = state.response?.key === key ? state.response.error : undefined;
+  const current =
+    path && state.cache.has(path) ? { path, data: state.cache.get(path)! } : undefined;
+  const displayed = current ?? (path && keepPreviousData && !error ? state.last : undefined);
+  return {
+    data: displayed?.data,
+    dataPath: displayed?.path,
+    error,
+    loading: path !== null && state.response?.key !== key,
+    reload: () => setRevision((v) => v + 1)
+  };
 }
 export function useAction(onError?: (text: string) => void) {
+  const begin = usePageLoading();
   const running = useRef(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   async function run(work: () => Promise<void>) {
     if (running.current) return;
     running.current = true;
+    const finish = begin();
     setPending(true);
     setError('');
     try {
@@ -67,6 +123,7 @@ export function useAction(onError?: (text: string) => void) {
     } finally {
       running.current = false;
       setPending(false);
+      finish();
     }
   }
   return { run, pending, error };

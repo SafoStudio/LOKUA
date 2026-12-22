@@ -7,7 +7,6 @@ import { api, useAction, useResource } from '@/shared/api/member';
 import { endpoints } from '@/shared/api/backend/endpoints';
 import type { Page as ListPage } from '@/shared/ui/paged-list';
 import { Button } from '@/shared/ui/controls';
-import { Loader } from '@/shared/ui/loader';
 import { eventPath } from '@/modules/events/api/event-link';
 
 type Notice = {
@@ -31,18 +30,17 @@ function Inbox() {
   const cursor = cursors.at(-1);
   const base = endpoints.notifications.notifications;
   const list = useResource<ListPage<Notice> & { unreadCount: number }>(
-    base + (cursor ? '?cursor=' + encodeURIComponent(cursor) : '')
+    base + (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''),
+    { keepPreviousData: true }
   );
   const action = useAction();
   return (
-    <div className="form-stack">
+    <div className="form-stack" aria-busy={list.loading} inert={list.loading && !!list.data}>
       {list.error ? (
         <p role="alert">
           {list.error} <Button onClick={list.reload}>Повторити</Button>
         </p>
-      ) : !list.data ? (
-        <Loader />
-      ) : (
+      ) : !list.data ? null : (
         <>
           <p role="status">Непрочитаних: {list.data.unreadCount}</p>
           {!list.data.data.length && <p>У вас поки немає сповіщень.</p>}
@@ -90,9 +88,16 @@ function Inbox() {
         </>
       )}
       <div className="flex gap-2">
-        {cursor && <Button onClick={() => setCursors(cursors.slice(0, -1))}>Назад</Button>}
+        {cursor && (
+          <Button disabled={list.loading} onClick={() => setCursors(cursors.slice(0, -1))}>
+            Назад
+          </Button>
+        )}
         {list.data?.pagination.nextCursor && (
-          <Button onClick={() => setCursors([...cursors, list.data!.pagination.nextCursor!])}>
+          <Button
+            disabled={list.loading}
+            onClick={() => setCursors([...cursors, list.data!.pagination.nextCursor!])}
+          >
             Далі
           </Button>
         )}

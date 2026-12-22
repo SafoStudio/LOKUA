@@ -1,5 +1,4 @@
 'use client';
-import { Loader } from '@/shared/ui/loader';
 import { EnrollPasskey } from '@/modules/account/enroll-passkey';
 import { BlockSettings } from '@/modules/account/blocks';
 import { Credentials } from '@/modules/account/credentials';
@@ -29,7 +28,7 @@ function Edit() {
   const [notice, setNotice] = useState('');
   const profile = resource.data?.data;
   const p = profile && { ...profile, photoUrls: gallery.data?.data.photoUrls ?? profile.photoUrls };
-  if (!p && !resource.error) return <Loader label="Завантажуємо профіль…" />;
+  if (!p && !resource.error) return null;
   if (!p)
     return (
       <p>

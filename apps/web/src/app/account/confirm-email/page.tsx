@@ -10,7 +10,7 @@ export default function Page() {
   return (
     <Screen title="Підтвердити нову пошту" back="/account/profile" backLabel="До профілю">
       {loading ? (
-        <Loader label="Перевіряємо вхід…" />
+        <Loader />
       ) : user ? (
         <Button
           disabled={action.pending}

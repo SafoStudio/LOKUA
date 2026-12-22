@@ -65,9 +65,10 @@ export function Participation({
   }, [value, reference, router]);
   if (loading)
     return (
-      <div id="participation">
-        <Loader label="Завантажуємо умови участі…" />
-      </div>
+      <>
+        {preview && <EventStory event={preview} />}
+        <Loader />
+      </>
     );
   if (error) return <p role="alert">{error}</p>;
   if (!user)
@@ -91,12 +92,15 @@ export function Participation({
         {preview && <EventFeedback event={preview} />}
       </>
     );
-  if (!value && !resource.error) return <Loader label="Перевіряємо доступ…" />;
+  if (!value && !resource.error) return <>{preview && <EventStory event={preview} />}</>;
   if (!value)
     return (
-      <p role="status">
-        {resource.error} {resource.error && <Button onClick={resource.reload}>Повторити</Button>}
-      </p>
+      <>
+        {preview && <EventStory event={preview} />}
+        <p role="status">
+          {resource.error} {resource.error && <Button onClick={resource.reload}>Повторити</Button>}
+        </p>
+      </>
     );
   const id = value.id;
   const base = '/api/v1/events/' + id;
@@ -183,13 +187,13 @@ export function Participation({
                   <textarea name="message" maxLength={300} />
                 </label>
               )}
-              <button className="primary-action" disabled={action.pending}>
+              <button className="primary-action" disabled={action.pending || resource.loading}>
                 {value.actions.canApply ? 'Подати заявку' : 'Іду'}
               </button>
             </form>
           ) : value.actions.canCancelParticipation ? (
             <Button
-              disabled={action.pending}
+              disabled={action.pending || resource.loading}
               onClick={() =>
                 action.run(async () => {
                   await api(base + '/participations/me', 'DELETE');

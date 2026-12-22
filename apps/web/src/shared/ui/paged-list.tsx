@@ -2,7 +2,6 @@
 import { useState, type ReactNode } from 'react';
 import { useResource } from '@/shared/api/member';
 import { Button } from './controls';
-import { Loader } from './loader';
 
 export type Page<T> = { data: T[]; pagination: { nextCursor: string | null } };
 
@@ -20,18 +19,18 @@ export function PagedList<T extends { id: string }, Metadata = unknown>({
   const [cursors, setCursors] = useState<string[]>([]);
   const cursor = cursors.at(-1);
   const page = useResource<Page<T> & Metadata>(
-    path + (cursor ? (path.includes('?') ? '&' : '?') + 'cursor=' + encodeURIComponent(cursor) : '')
+    path +
+      (cursor ? (path.includes('?') ? '&' : '?') + 'cursor=' + encodeURIComponent(cursor) : ''),
+    { keepPreviousData: true }
   );
   return (
-    <div className="grid gap-3">
+    <div className="grid gap-3" aria-busy={page.loading} inert={page.loading && !!page.data}>
       {page.data && header?.(page.data)}
       {page.error ? (
         <p role="alert">
           {page.error} <Button onClick={page.reload}>Повторити</Button>
         </p>
-      ) : !page.data ? (
-        <Loader />
-      ) : !page.data.data.length ? (
+      ) : !page.data ? null : !page.data.data.length ? (
         <p className="text-muted">{empty}</p>
       ) : (
         <ul>
@@ -43,9 +42,16 @@ export function PagedList<T extends { id: string }, Metadata = unknown>({
         </ul>
       )}
       <div className="flex gap-2">
-        {cursor && <Button onClick={() => setCursors(cursors.slice(0, -1))}>Назад</Button>}
+        {cursor && (
+          <Button disabled={page.loading} onClick={() => setCursors(cursors.slice(0, -1))}>
+            Назад
+          </Button>
+        )}
         {page.data?.pagination.nextCursor && (
-          <Button onClick={() => setCursors([...cursors, page.data!.pagination.nextCursor!])}>
+          <Button
+            disabled={page.loading}
+            onClick={() => setCursors([...cursors, page.data!.pagination.nextCursor!])}
+          >
             Далі
           </Button>
         )}

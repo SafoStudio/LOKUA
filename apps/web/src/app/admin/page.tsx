@@ -1,5 +1,4 @@
 'use client';
-import { Loader } from '@/shared/ui/loader';
 import { useState } from 'react';
 import Link from 'next/link';
 import { Gate, useSession } from '@/modules/account/session';
@@ -47,7 +46,7 @@ function ReportDetail({ id, changed }: { id: string; changed: () => void }) {
   const action = useAction();
   const [note, setNote] = useState('');
   const data = item.data?.data;
-  if (!data) return item.error ? <p>{item.error}</p> : <Loader />;
+  if (!data) return item.error ? <p>{item.error}</p> : null;
   const r = data.report;
   async function update(path: string, method: string, body: unknown) {
     await api(path, method, body);
@@ -152,7 +151,8 @@ function Queue() {
   const [cursor, setCursor] = useState('');
   const [selected, setSelected] = useState('');
   const list = useResource<{ data: Report[]; pagination: { nextCursor: string | null } }>(
-    '/api/v1/admin/reports?status=' + status + (cursor ? '&cursor=' + cursor : '')
+    '/api/v1/admin/reports?status=' + status + (cursor ? '&cursor=' + cursor : ''),
+    { keepPreviousData: true }
   );
   return (
     <div className="form-stack">
@@ -173,21 +173,24 @@ function Queue() {
           ))}
         </Select>
       </label>
-      {list.error ||
-        (!list.data ? (
-          <Loader />
-        ) : !list.data.data.length ? (
-          'Скарг із таким статусом немає.'
-        ) : null)}
-      {list.data?.data.map((r) => (
-        <button key={r.id} className="section-rule text-left" onClick={() => setSelected(r.id)}>
-          {kinds[r.objectType]} · {reasons[r.reason]}
-          <span className="block text-muted">{r.text}</span>
-        </button>
-      ))}
-      {list.data?.pagination.nextCursor && (
-        <Button onClick={() => setCursor(list.data!.pagination.nextCursor!)}>Наступні</Button>
-      )}
+      <div className="form-stack" aria-busy={list.loading} inert={list.loading && !!list.data}>
+        {list.error ||
+          (!list.data ? null : !list.data.data.length ? 'Скарг із таким статусом немає.' : null)}
+        {list.data?.data.map((r) => (
+          <button key={r.id} className="section-rule text-left" onClick={() => setSelected(r.id)}>
+            {kinds[r.objectType]} · {reasons[r.reason]}
+            <span className="block text-muted">{r.text}</span>
+          </button>
+        ))}
+        {list.data?.pagination.nextCursor && (
+          <Button
+            disabled={list.loading}
+            onClick={() => setCursor(list.data!.pagination.nextCursor!)}
+          >
+            Наступні
+          </Button>
+        )}
+      </div>
       {selected && (
         <Reveal key={selected}>
           <ReportDetail id={selected} changed={list.reload} />
@@ -235,7 +238,8 @@ function Statistics() {
     to: until.toISOString()
   });
   const result = useResource<Envelope<{ users: number; events: number; applications: number }>>(
-    '/api/v1/admin/statistics?' + range
+    '/api/v1/admin/statistics?' + range,
+    { keepPreviousData: true }
   );
   return (
     <section>
@@ -252,7 +256,7 @@ function Statistics() {
       </label>
       <ServiceStatus />
       {result.data ? (
-        <dl className="grid grid-cols-3 gap-3">
+        <dl className="grid grid-cols-3 gap-3" aria-busy={result.loading}>
           {Object.entries({ users: 'Реєстрації', events: 'Події', applications: 'Заявки' }).map(
             ([k, label]) => (
               <div key={k}>
@@ -265,7 +269,7 @@ function Statistics() {
           )}
         </dl>
       ) : (
-        result.error || <Loader />
+        result.error || null
       )}
     </section>
   );
@@ -273,7 +277,9 @@ function Statistics() {
 function Dictionary() {
   const [kind, setKind] = useState('categories');
   const base = '/api/v1/admin/' + kind;
-  const list = useResource<Envelope<(Choice & { isActive: boolean })[]>>(base);
+  const list = useResource<Envelope<(Choice & { isActive: boolean })[]>>(base, {
+    keepPreviousData: true
+  });
   const action = useAction();
   return (
     <section className="form-stack">
@@ -313,23 +319,25 @@ function Dictionary() {
           Додати
         </Button>
       </form>
-      {list.error}
-      {list.data?.data.map((row) => (
-        <div className="flex items-center justify-between border-t border-rule py-2" key={row.id}>
-          {row.name}
-          <Button
-            disabled={action.pending}
-            onClick={() =>
-              action.run(async () => {
-                await api(base + '/' + row.id, 'PATCH', { isActive: !row.isActive });
-                list.reload();
-              })
-            }
-          >
-            {row.isActive ? 'Деактивувати' : 'Активувати'}
-          </Button>
-        </div>
-      ))}
+      <div className="form-stack" aria-busy={list.loading} inert={list.loading && !!list.data}>
+        {list.error}
+        {list.data?.data.map((row) => (
+          <div className="flex items-center justify-between border-t border-rule py-2" key={row.id}>
+            {row.name}
+            <Button
+              disabled={action.pending}
+              onClick={() =>
+                action.run(async () => {
+                  await api(base + '/' + row.id, 'PATCH', { isActive: !row.isActive });
+                  list.reload();
+                })
+              }
+            >
+              {row.isActive ? 'Деактивувати' : 'Активувати'}
+            </Button>
+          </div>
+        ))}
+      </div>
       {action.error && <p role="alert">{action.error}</p>}
     </section>
   );

@@ -1,5 +1,4 @@
 'use client';
-import { Loader } from '@/shared/ui/loader';
 import { useSearchParams } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { Screen } from '@/modules/account/screen';
@@ -28,12 +27,11 @@ function Steps({ next }: { next: string }) {
   const [hasPhoto, setHasPhoto] = useState(false);
   const uploadedPhoto = useRef<{ file: File; url: string } | null>(null);
   const step = state.data?.data.currentStep;
-  if (!step && !state.error) return <Loader label="Завантажуємо анкету…" />;
+  if (!step && !state.error) return null;
   if (!step)
     return (
       <p>
-        {state.error}{' '}
-        {state.error && <Button onClick={state.reload}>Повторити</Button>}
+        {state.error} {state.error && <Button onClick={state.reload}>Повторити</Button>}
       </p>
     );
   if (user?.onboardingCompleted || state.data?.data.completedAt)
@@ -49,6 +47,7 @@ function Steps({ next }: { next: string }) {
       className="form-stack"
       onSubmit={(e) => {
         e.preventDefault();
+        if (state.loading) return;
         const f = new FormData(e.currentTarget);
         void action.run(async () => {
           notify(null);
@@ -73,7 +72,8 @@ function Steps({ next }: { next: string }) {
             } catch (error) {
               if (error instanceof ApiError && error.code === 'CONTENT_REJECTED') {
                 uploadedPhoto.current = { file, url: mainPhotoUrl };
-                const hint = 'Ім’я не пройшло модерацію. Перевірте написання або спробуйте український варіант.';
+                const hint =
+                  'Ім’я не пройшло модерацію. Перевірте написання або спробуйте український варіант.';
                 setNameError(hint);
                 nameInput.current?.focus();
                 throw new ApiError(422, hint);
@@ -133,7 +133,11 @@ function Steps({ next }: { next: string }) {
                 }
               }}
             />
-            {nameError && <small id="name-error" className="text-red-800">{nameError}</small>}
+            {nameError && (
+              <small id="name-error" className="text-red-800">
+                {nameError}
+              </small>
+            )}
           </label>
           <PhotoField required onChoose={setHasPhoto} />
         </>
@@ -146,7 +150,10 @@ function Steps({ next }: { next: string }) {
           <textarea name="bio" maxLength={300} />
         </label>
       )}
-      <button className="primary-action" disabled={action.pending || (index === 1 && !hasPhoto)}>
+      <button
+        className="primary-action"
+        disabled={action.pending || state.loading || (index === 1 && !hasPhoto)}
+      >
         {index < 0 || index === 4 ? 'Завершити' : 'Далі'}
       </button>
     </form>

@@ -7,6 +7,7 @@ import './globals.css';
 import { MobileNav } from '@/modules/account/mobile-nav';
 import { Session } from '@/modules/account/session';
 import { NotificationProvider } from '@/shared/ui/notifications';
+import { LoadingProvider } from '@/shared/ui/loader';
 
 export const metadata: Metadata = {
   icons: { icon: '/icon.svg' },
@@ -21,10 +22,12 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       <body className="flex min-h-dvh flex-col bg-white text-ink antialiased">
         <SeasonSync />
         <NotificationProvider>
-          <Session>
-            {children}
-            <MobileNav />
-          </Session>
+          <LoadingProvider>
+            <Session>
+              {children}
+              <MobileNav />
+            </Session>
+          </LoadingProvider>
         </NotificationProvider>
       </body>
     </html>

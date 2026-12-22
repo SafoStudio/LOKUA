@@ -31,16 +31,14 @@ function MemberFeed({ cities, personalized }: { cities: MapCity[]; personalized:
           <EventCatalog initial={list.data} cities={cities} member />
         ) : list.error ? (
           <Button onClick={list.reload}>Не вдалося завантажити події. Повторити</Button>
-        ) : (
-          <Loader label="Завантажуємо події вашого міста…" />
-        )}
+        ) : null}
       </section>
     </>
   );
 }
 export function FeedForViewer({ cities, children }: { cities: MapCity[]; children: ReactNode }) {
   const { user, loading, error } = useSession();
-  if (loading) return <Loader label="Завантажуємо стрічку…" />;
+  if (loading) return <Loader />;
   if (error) return <p role="alert">{error}</p>;
   return user ? (
     <MemberFeed key={user.id} cities={cities} personalized={user.onboardingCompleted} />

@@ -1,5 +1,5 @@
 'use client';
-import { Loader } from '@/shared/ui/loader';
+import { usePageLoading } from '@/shared/ui/loader';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Select } from '@/shared/ui/select';
@@ -34,6 +34,7 @@ export default function EventMap({
   cityId?: string;
   mapCity: (id: string) => void;
 }) {
+  const beginLoading = usePageLoading();
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const defaultCity =
@@ -101,13 +102,34 @@ export default function EventMap({
     }).addTo(map);
     const pins = L.layerGroup().addTo(map);
     let request: AbortController | undefined;
+    let finishLoading: (() => void) | undefined;
     let timer: ReturnType<typeof setTimeout>;
+    let needsRefresh = false;
+
+    function cancelRequest() {
+      request?.abort();
+      finishLoading?.();
+      finishLoading = undefined;
+    }
 
     async function refresh() {
-      request?.abort();
+      cancelRequest();
+      if (!container.current?.clientWidth) {
+        needsRefresh = true;
+        return;
+      }
+      needsRefresh = false;
       const current = new AbortController();
       request = current;
-      if (!container.current?.clientWidth) return;
+      const finish = beginLoading();
+      finishLoading = finish;
+      const timeout = setTimeout(() => {
+        if (!current.signal.aborted) {
+          current.abort();
+          setStatus('error');
+          finish();
+        }
+      }, 20_000);
       const bounds = map.getBounds();
       try {
         const events = await loadMarkers(
@@ -152,10 +174,14 @@ export default function EventMap({
         setStatus(events.length ? 'ready' : 'empty');
       } catch {
         if (!current.signal.aborted) setStatus('error');
+      } finally {
+        clearTimeout(timeout);
+        finish();
+        if (finishLoading === finish) finishLoading = undefined;
       }
     }
     function moved() {
-      request?.abort();
+      cancelRequest();
       clearTimeout(timer);
       select([]);
       setStatus('loading');
@@ -174,19 +200,26 @@ export default function EventMap({
         setLocationHint('');
       });
     const observer = new ResizeObserver(() => {
-      if (container.current?.clientWidth) map.invalidateSize({ pan: false });
+      if (container.current?.clientWidth) {
+        map.invalidateSize({ pan: false });
+        if (needsRefresh) moved();
+      } else {
+        clearTimeout(timer);
+        cancelRequest();
+        needsRefresh = true;
+      }
     });
     observer.observe(container.current);
     void refresh();
     return () => {
       clearTimeout(timer);
-      request?.abort();
+      cancelRequest();
       observer.disconnect();
       mapRef.current = null;
       map.off();
       map.remove();
     };
-  }, [defaultCity, query, cityId]);
+  }, [beginLoading, defaultCity, query, cityId]);
   const locateWithPermission = useEffectEvent(locate);
   // Only use location automatically when the user has already granted permission.
   useEffect(() => {
@@ -297,9 +330,11 @@ export default function EventMap({
           </section>
         )}
       </div>
-      <div role={status === 'loading' ? undefined : 'status'} className="py-2 text-sm text-muted">
+      <div
+        role={status === 'loading' ? undefined : 'status'}
+        className="min-h-9 py-2 text-sm text-muted"
+      >
         {status === 'ready' && 'Позначки показують приблизне місце — район або місто.'}
-        {status === 'loading' && <Loader label="Завантаження подій…" />}
         {status === 'empty' && (
           <>
             У цій області поки немає подій із позначеним місцем.{' '}

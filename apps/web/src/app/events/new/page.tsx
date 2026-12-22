@@ -1,6 +1,5 @@
 'use client';
 import { instant, kyivTime, zone } from '@/modules/events/api/kyiv-time';
-import { Loader } from '@/shared/ui/loader';
 import { useState, useRef, type ChangeEvent } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { Screen } from '@/modules/account/screen';
@@ -501,8 +500,7 @@ function Create() {
   );
   if (!user?.canOrganize)
     return <p>Створення подій доступне користувачам від 16 років із підтвердженою поштою.</p>;
-  if (id && !draft.data)
-    return draft.error ? <p>{draft.error}</p> : <Loader label="Завантажуємо чернетку…" />;
+  if (id && !draft.data) return draft.error ? <p>{draft.error}</p> : null;
   if (
     draft.data &&
     draft.data.data.status !== 'DRAFT' &&

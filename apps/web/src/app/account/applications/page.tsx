@@ -1,5 +1,4 @@
 'use client';
-import { Loader } from '@/shared/ui/loader';
 import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { Gate } from '@/modules/account/session';
@@ -18,18 +17,18 @@ function List({ id }: { id: string }) {
       applicationMessage: string | null;
     }[];
     pagination: { nextCursor: string | null };
-  }>(base + (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''));
+  }>(base + (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''), { keepPreviousData: true });
   const cities = useResource<Envelope<Choice[]>>('/api/v1/dictionaries/cities');
   const interests = useResource<Envelope<Choice[]>>('/api/v1/dictionaries/interests');
   const action = useAction();
   return (
-    <div className="form-stack">
+    <div
+      className="form-stack"
+      aria-busy={resource.loading}
+      inert={resource.loading && !!resource.data}
+    >
       {resource.error ||
-        (!resource.data ? (
-          <Loader />
-        ) : !resource.data.data.length ? (
-          'Нових заявок поки немає.'
-        ) : null)}
+        (!resource.data ? null : !resource.data.data.length ? 'Нових заявок поки немає.' : null)}
       {resource.data?.data.map((p) => (
         <article className="section-rule" key={p.id}>
           <ParticipantCard
@@ -41,7 +40,7 @@ function List({ id }: { id: string }) {
           <div className="mt-3 flex gap-2">
             {['approve', 'reject'].map((operation) => (
               <Button
-                disabled={action.pending}
+                disabled={action.pending || resource.loading}
                 key={operation}
                 onClick={() =>
                   action.run(async () => {
@@ -56,9 +55,18 @@ function List({ id }: { id: string }) {
           </div>
         </article>
       ))}
-      {cursor && <Button onClick={() => set('')}>На початок списку</Button>}
+      {cursor && (
+        <Button disabled={resource.loading} onClick={() => set('')}>
+          На початок списку
+        </Button>
+      )}
       {resource.data?.pagination.nextCursor && (
-        <Button onClick={() => set(resource.data!.pagination.nextCursor!)}>Наступні</Button>
+        <Button
+          disabled={resource.loading}
+          onClick={() => set(resource.data!.pagination.nextCursor!)}
+        >
+          Наступні
+        </Button>
       )}
       {action.error && <p role="alert">{action.error}</p>}
     </div>
@@ -69,7 +77,7 @@ export default function Page() {
   return (
     <Screen title="Заявки на подію" back="/account" backLabel="Мої події">
       <Gate next={id ? '/account/applications?event=' + id : '/account'}>
-        {id ? <List id={id} /> : <p>Оберіть подію у вкладці «Організовую».</p>}
+        {id ? <List key={id} id={id} /> : <p>Оберіть подію у вкладці «Організовую».</p>}
       </Gate>
     </Screen>
   );

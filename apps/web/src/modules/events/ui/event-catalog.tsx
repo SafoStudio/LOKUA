@@ -14,7 +14,7 @@ const EventMap = dynamic(() => import('./event-map'), {
   ssr: false,
   loading: () => (
     <div className="grid h-[64svh] min-h-80 place-items-center border border-rule text-muted">
-      <Loader label="Завантаження карти…" />
+      <Loader />
     </div>
   )
 });
@@ -30,13 +30,16 @@ export function EventCatalog({
 }) {
   const [mapVisible, setMapVisible] = useState(false);
   const [query, setQuery] = useState('');
-  const filtered = useResource<FeedPage>(query ? '/api/v1/events?limit=6&' + query : null);
+  const prefix = '/api/v1/events?limit=6&';
+  const filtered = useResource<FeedPage>(query ? prefix + query : null, { keepPreviousData: true });
   const profile = useResource<{ data: { cityId: string | null } }>(
     member ? '/api/v1/users/me/profile' : null
   );
-  const data = query ? filtered.data : initial;
+  const displayedQuery = query && filtered.dataPath ? filtered.dataPath.slice(prefix.length) : '';
+  const data = query ? (filtered.data ?? initial) : initial;
+  const changing = displayedQuery !== query;
   const cityId =
-    new URLSearchParams(query).get('cityId') ||
+    new URLSearchParams(displayedQuery).get('cityId') ||
     profile.data?.data.cityId ||
     cities.find((c) => c.slug === 'kyiv')?.id;
   function mapCity(id: string) {
@@ -49,25 +52,25 @@ export function EventCatalog({
     } else if (id) p.set('cityId', id);
     setQuery(p.toString());
   }
-  const all = new URLSearchParams(query).get('view') === 'CATALOG';
+  const all = new URLSearchParams(displayedQuery).get('view') === 'CATALOG';
   return (
     <>
       <FeedFilters query={query} cities={cities} apply={setQuery} />
       {filtered.error ? (
         <Button onClick={filtered.reload}>{filtered.error} Повторити</Button>
-      ) : data ? (
-        <Results
-          key={query}
-          initial={data}
-          cities={cities}
-          query={query}
-          cityId={all ? 'all' : cityId}
-          mapCity={mapCity}
-          mapVisible={mapVisible}
-          setMapVisible={setMapVisible}
-        />
       ) : (
-        <Loader />
+        <div aria-busy={filtered.loading} inert={changing}>
+          <Results
+            key={displayedQuery}
+            initial={data}
+            cities={cities}
+            query={displayedQuery}
+            cityId={all ? 'all' : cityId}
+            mapCity={mapCity}
+            mapVisible={mapVisible}
+            setMapVisible={setMapVisible}
+          />
+        </div>
       )}
     </>
   );
@@ -90,6 +93,11 @@ function Results({
   setMapVisible: (open: boolean) => void;
 }) {
   const [page, setPage] = useState(initial);
+  const [source, setSource] = useState(initial);
+  if (source !== initial) {
+    setSource(initial);
+    setPage(initial);
+  }
   const [failed, setFailed] = useState(false);
   const [pending, startTransition] = useTransition();
   const [mapOpened, setMapOpened] = useState(mapVisible);
@@ -105,7 +113,11 @@ function Results({
       setFailed(false);
       try {
         const next = await api<FeedPage>(
-          '/api/v1/events?limit=6&' + query + '&cursor=' + encodeURIComponent(cursor)
+          '/api/v1/events?limit=6&' + query + '&cursor=' + encodeURIComponent(cursor),
+          'GET',
+          undefined,
+          true,
+          AbortSignal.timeout(20_000)
         );
         setPage((prev) => {
           if (prev.pagination.nextCursor !== cursor) return prev;
@@ -174,9 +186,10 @@ function Results({
         <div hidden={mapVisible}>
           {page.data.length > 0 &&
             page.data.every((e) => e.format === 'ONLINE') &&
-              cityId !== 'all' && !new URLSearchParams(query).has('format') && (
+            cityId !== 'all' &&
+            !new URLSearchParams(query).has('format') && (
               <div className="mb-4">
-                  <p>За цими умовами офлайн-подій у місті немає. Перегляньте онлайн-події.</p>
+                <p>За цими умовами офлайн-подій у місті немає. Перегляньте онлайн-події.</p>
                 <CreateLink empty />
               </div>
             )}
@@ -197,9 +210,10 @@ function Results({
           {failed && <p role="alert">Не вдалося завантажити наступні події. Спробуйте ще раз.</p>}
           {page.pagination.hasMore && (
             <Button onClick={more} disabled={pending}>
-              {pending ? <Loader /> : 'Завантажити ще'}
+              Завантажити ще
             </Button>
           )}
+          {pending && <Loader />}
         </div>
       </div>
     </>

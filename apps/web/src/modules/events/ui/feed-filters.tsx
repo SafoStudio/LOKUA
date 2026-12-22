@@ -237,7 +237,7 @@ function FilterForm({
       </div>
       <div className="flex flex-wrap items-center gap-3 border-t border-rule pt-4 sm:col-span-2 lg:col-span-3 xl:col-span-6">
         <Button type="submit" disabled={action.pending}>
-          {action.pending ? 'Застосовуємо…' : 'Застосувати'}
+          Застосувати
         </Button>
         <Button disabled={action.pending} onClick={reset}>
           Скинути

@@ -29,7 +29,11 @@ export async function api<T = void>(
   };
   const response = await fetch(path, options);
   if (response.status === 401 && renew) {
-    refreshing ??= fetch('/api/v1/auth/refresh', { method: 'POST', cache: 'no-store' })
+    refreshing ??= fetch('/api/v1/auth/refresh', {
+      method: 'POST',
+      cache: 'no-store',
+      signal: AbortSignal.timeout(20_000)
+    })
       .then((r) => r.ok)
       .finally(() => {
         refreshing = undefined;

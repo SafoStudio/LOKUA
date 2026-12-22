@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { api, useResource, useAction, type Envelope } from '@/shared/api/member';
 import { endpoints } from '@/shared/api/backend/endpoints';
 import { Button } from '@/shared/ui/controls';
-import { Loader } from '@/shared/ui/loader';
 const base = endpoints.userBlocks.usersMeBlocks;
 type Block = { userId: string; createdAt: string; name?: string | null };
 export function BlockUser({ id }: { id: string }) {
@@ -39,9 +38,7 @@ export function BlockSettings() {
       <h2 className="editorial-title text-3xl">Заблоковані користувачі</h2>
       {list.error ? (
         <Button onClick={list.reload}>{list.error} Повторити</Button>
-      ) : !list.data ? (
-        <Loader />
-      ) : !list.data.data.length ? (
+      ) : !list.data ? null : !list.data.data.length ? (
         <p>Ви нікого не заблокували.</p>
       ) : (
         list.data.data.map((b) => (

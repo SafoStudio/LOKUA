@@ -29,9 +29,7 @@ function Profile({ id }: { id: string }) {
         <p role="alert">
           {resource.error} <Button onClick={resource.reload}>Повторити</Button>
         </p>
-      ) : !profile ? (
-        <Loader />
-      ) : (
+      ) : !profile ? null : (
         <>
           {profile.avatarUrl && (
             <Image

@@ -35,7 +35,7 @@ export function Session({ children }: { children: ReactNode }) {
       if (active) set({ user: null, loading: false, error: '' });
     }
     window.addEventListener(sessionExpired, signedOut);
-    api<{ user: Member }>('/api/v1/auth/me')
+    api<{ user: Member }>('/api/v1/auth/me', 'GET', undefined, true, AbortSignal.timeout(20_000))
       .then(({ user }) => {
         if (active) set({ user, loading: false, error: '' });
       })
@@ -125,7 +125,7 @@ export function Gate({
         </button>
       </p>
     );
-  if (loading || redirect) return <Loader label="Перевіряємо акаунт…" />;
+  if (loading || redirect) return <Loader />;
   return children;
 }
 export function CreateLink({ empty = false }: { empty?: boolean }) {

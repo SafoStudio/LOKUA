@@ -126,7 +126,7 @@ function AccessForm({ mode }: { mode: 'login' | 'register' | 'callback' }) {
     return (
       <Screen title="Повертаємося до ваших планів">
         {session.loading ? (
-          <Loader label="Перевіряємо вхід…" />
+          <Loader />
         ) : (
           <Link href={entry('/login', next)} className="text-link">
             Продовжити вхід
@@ -319,7 +319,7 @@ export const Access = dynamic(() => Promise.resolve(AccessForm), {
   ssr: false,
   loading: () => (
     <main className="page-shell py-6">
-      <Loader label="Завантажуємо вхід…" />
+      <Loader />
     </main>
   )
 });

@@ -1,5 +1,4 @@
 'use client';
-import { Loader } from '@/shared/ui/loader';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
@@ -42,8 +41,12 @@ function Cabinet() {
   const action = useAction();
   const notices = useResource<{ unreadCount: number }>('/api/v1/notifications?limit=1');
   const list = useResource<{ data: Item[]; pagination: { nextCursor: string | null } }>(
-    '/api/v1/events/me?tab=' + tab + (cursor ? '&cursor=' + encodeURIComponent(cursor) : '')
+    '/api/v1/events/me?tab=' + tab + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''),
+    { keepPreviousData: true }
   );
+  const displayedTab = list.dataPath
+    ? new URLSearchParams(list.dataPath.split('?')[1]).get('tab')
+    : tab;
   return (
     <div className="form-stack">
       <div className="section-rule flex flex-wrap items-center gap-4">
@@ -79,7 +82,7 @@ function Cabinet() {
             <button
               key={key}
               className="action-link aria-pressed:bg-accent aria-pressed:text-paper"
-              aria-pressed={tab === key}
+              aria-pressed={displayedTab === key}
               onClick={() => {
                 setCursor('');
                 setTab(key as keyof typeof tabs);
@@ -89,51 +92,60 @@ function Cabinet() {
             </button>
           ))}
       </nav>
-      {list.error ? (
-        <Button onClick={list.reload}>{list.error} Повторити</Button>
-      ) : !list.data ? (
-        <Loader label="Завантажуємо ваші події…" />
-      ) : !list.data.data.length ? (
-        <p className="py-4">
-          Тут поки немає подій.{' '}
-          <Link className="text-link" href="/">
-            Переглянути афішу
-          </Link>
-        </p>
-      ) : (
-        <ul className="grid">
-          {list.data.data.map((item) => (
-            <li key={item.id} className="section-rule min-w-0 wrap-anywhere">
-              <Link
-                className="text-lg font-semibold hover:underline"
-                href={
-                  item.status === 'DRAFT' ? '/events/new?draft=' + item.id : eventPath(item.slug)
-                }
-              >
-                {item.title}
-              </Link>
-              <p className="text-muted">
-                {item.isOrganizer
-                  ? states[item.status]
-                  : participationLabels[item.participationStatus || ''] || states[item.status]}
-              </p>
-              {item.isOrganizer && (
-                <OrganizerActions id={item.id} status={item.status} refresh={list.reload} />
-              )}
-              {item.isOrganizer && ['PUBLISHED', 'FULL'].includes(item.status) && (
-                <Link className="text-link" href={'/account/applications?event=' + item.id}>
-                  Заявки на подію
+      <div className="form-stack" aria-busy={list.loading} inert={list.loading && !!list.data}>
+        {list.error ? (
+          <Button onClick={list.reload}>{list.error} Повторити</Button>
+        ) : !list.data ? null : !list.data.data.length ? (
+          <p className="py-4">
+            Тут поки немає подій.{' '}
+            <Link className="text-link" href="/">
+              Переглянути афішу
+            </Link>
+          </p>
+        ) : (
+          <ul className="grid">
+            {list.data.data.map((item) => (
+              <li key={item.id} className="section-rule min-w-0 wrap-anywhere">
+                <Link
+                  className="text-lg font-semibold hover:underline"
+                  href={
+                    item.status === 'DRAFT' ? '/events/new?draft=' + item.id : eventPath(item.slug)
+                  }
+                >
+                  {item.title}
                 </Link>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-      <div className="flex gap-2">
-        {cursor && <Button onClick={() => setCursor('')}>На початок</Button>}
-        {list.data?.pagination.nextCursor && (
-          <Button onClick={() => setCursor(list.data!.pagination.nextCursor!)}>Наступні</Button>
+                <p className="text-muted">
+                  {item.isOrganizer
+                    ? states[item.status]
+                    : participationLabels[item.participationStatus || ''] || states[item.status]}
+                </p>
+                {item.isOrganizer && (
+                  <OrganizerActions id={item.id} status={item.status} refresh={list.reload} />
+                )}
+                {item.isOrganizer && ['PUBLISHED', 'FULL'].includes(item.status) && (
+                  <Link className="text-link" href={'/account/applications?event=' + item.id}>
+                    Заявки на подію
+                  </Link>
+                )}
+              </li>
+            ))}
+          </ul>
         )}
+        <div className="flex gap-2">
+          {cursor && (
+            <Button disabled={list.loading} onClick={() => setCursor('')}>
+              На початок
+            </Button>
+          )}
+          {list.data?.pagination.nextCursor && (
+            <Button
+              disabled={list.loading}
+              onClick={() => setCursor(list.data!.pagination.nextCursor!)}
+            >
+              Наступні
+            </Button>
+          )}
+        </div>
       </div>
       {action.error && <p role="alert">{action.error}</p>}
     </div>
