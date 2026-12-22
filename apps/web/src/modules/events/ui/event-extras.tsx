@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { useResource, type Choice, type Envelope } from '@/shared/api/member';
-import { Button } from '@/shared/ui/controls';
+import { Button, Input } from '@/shared/ui/controls';
 import type { Story } from './event-story';
 import { eventPath } from '../api/event-link';
 export function EventExtras({ event }: { event: Story }) {
@@ -12,50 +12,73 @@ export function EventExtras({ event }: { event: Story }) {
     event.location ? '/api/v1/dictionaries/cities' : null
   );
   const category = categories.data?.data.find((c) => c.id === event.categoryId)?.name;
+  const tags = event.tags.filter((tag) => !tag.startsWith('demo-'));
+  const place = [
+    cities.data?.data.find((city) => city.id === event.location?.cityId)?.name,
+    event.location?.districtName
+  ]
+    .filter(Boolean)
+    .join(', ');
   return (
-    <div className="mt-4 grid justify-items-start gap-3">
-      <p>
-        {[category, ...event.tags.filter((t) => !t.startsWith('demo-')).map((t) => '#' + t)]
-          .filter(Boolean)
-          .join(' · ')}
-      </p>
-      {event.format === 'OFFLINE' && (
-        <>
-          <p>
-            {[
-              cities.data?.data.find((c) => c.id === event.location?.cityId)?.name,
-              event.location?.districtName
-            ]
-              .filter(Boolean)
-              .join(', ')}
-          </p>
-          <details>
-            <summary className="text-link cursor-pointer">Правила безпеки</summary>
-            <p>
-              Домовтеся про зустріч у публічному місці. Повідомте близькій людині, куди йдете і коли
-              плануєте повернутися. Про небезпечну подію можна повідомити модератору.
-            </p>
-          </details>
-        </>
-      )}
-      <Button
-        onClick={async () => {
-          const url = new URL(eventPath(event.slug), location.origin).href;
-          try {
-            await navigator.clipboard.writeText(url);
-            setCopied(true);
-          } catch {
-            setLink(url);
-          }
-        }}
+    <div className="mt-4 grid gap-x-6 gap-y-3 border-t border-rule pt-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start">
+      <dl
+        className={`grid min-w-0 gap-x-5 gap-y-3 ${event.format === 'OFFLINE' ? 'sm:grid-cols-2' : ''}`}
       >
-        Поділитися
-      </Button>
-      {copied && <p role="status">Посилання скопійовано.</p>}
+        {(category || tags.length > 0) && (
+          <div>
+            <dt>{category ? 'Категорія' : 'Теги'}</dt>
+            <dd className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+              {category && <span>{category}</span>}
+              {tags.map((tag) => (
+                <span key={tag} className="text-sm font-normal text-muted">
+                  #{tag}
+                </span>
+              ))}
+            </dd>
+          </div>
+        )}
+        {event.format === 'OFFLINE' && (
+          <div>
+            <dt>Місце</dt>
+            <dd>
+              {place || '—'}
+              <details className="mt-1 text-sm font-normal">
+                <summary className="text-link cursor-pointer">Правила безпеки</summary>
+                <p className="mt-2 max-w-prose leading-relaxed text-muted">
+                  Домовтеся про зустріч у публічному місці. Повідомте близькій людині, куди йдете і
+                  коли плануєте повернутися. Про небезпечну подію можна повідомити модератору.
+                </p>
+              </details>
+            </dd>
+          </div>
+        )}
+      </dl>
+      <div className="flex min-w-0 flex-wrap items-center gap-3 lg:w-44 lg:flex-col lg:items-end lg:gap-1 lg:text-right">
+        <Button
+          onClick={async () => {
+            const url = new URL(eventPath(event.slug), location.origin).href;
+            try {
+              await navigator.clipboard.writeText(url);
+              setCopied(true);
+              setLink('');
+            } catch {
+              setLink(url);
+              setCopied(false);
+            }
+          }}
+        >
+          Поділитися
+        </Button>
+        {copied && (
+          <p className="text-sm text-muted" role="status">
+            Посилання скопійовано.
+          </p>
+        )}
+      </div>
       {link && (
-        <label>
+        <label className="grid min-w-0 gap-1 text-sm text-muted lg:col-span-2">
           Скопіюйте посилання
-          <input readOnly value={link} onFocus={(e) => e.target.select()} />
+          <Input readOnly value={link} onFocus={(e) => e.target.select()} />
         </label>
       )}
     </div>

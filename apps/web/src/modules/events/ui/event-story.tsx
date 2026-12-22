@@ -22,64 +22,72 @@ export function EventStory({ event }: { event: Story }) {
           <EventCover event={event} large />
         </div>
       </div>
-      <dl className="event-facts">
-        {event.organizer.name && (
-          <div className="col-span-full xl:col-span-2">
-            <dt>Організатор</dt>
+      <section
+        className="event-information mt-6 border-t border-rule pt-4"
+        aria-label="Інформація про подію"
+      >
+        <dl className="event-facts">
+          {event.organizer.name && (
+            <div className="event-organizer col-span-full xl:col-span-1">
+              <dt>Організатор</dt>
+              <dd className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 xl:flex-col xl:items-start">
+                {event.organizer.id ? (
+                  <Link className="text-link" href={'/organizers/' + event.organizer.id}>
+                    {event.organizer.name}
+                  </Link>
+                ) : (
+                  event.organizer.name
+                )}
+                <span className="text-sm font-normal text-muted">
+                  {ratingLabel(event.organizer)} · Оцінок: {event.organizer.ratingCount}
+                </span>
+              </dd>
+            </div>
+          )}
+          <div>
+            <dt>Учасники</dt>
             <dd>
-              {event.organizer.id ? (
-                <Link className="text-link" href={'/organizers/' + event.organizer.id}>
-                  {event.organizer.name}
-                </Link>
-              ) : (
-                event.organizer.name
-              )}
-              <span className="block text-sm">
-                {ratingLabel(event.organizer)} · Оцінок: {event.organizer.ratingCount}
-              </span>
+              Іде {event.approvedParticipantCount}
+              {event.capacityLimit !== null && ' із ' + event.capacityLimit}
             </dd>
           </div>
-        )}
-        <div>
-          <dt>Учасники</dt>
-          <dd>
-            Іде {event.approvedParticipantCount}
-            {event.capacityLimit !== null && ' із ' + event.capacityLimit}
-          </dd>
-        </div>
-        <div>
-          <dt>Вартість</dt>
-          <dd>{event.isFree ? 'Безкоштовно' : event.priceText || 'Платна подія'}</dd>
-        </div>
-        <div>
-          <dt>Віковий ценз</dt>
-          <dd>
-            {event.ageRestriction === 'ALL'
-              ? 'Без обмежень'
-              : event.ageRestriction === 'SIXTEEN_PLUS'
-                ? '16+'
-                : '18+'}
-          </dd>
-        </div>
-        {event.firstEndsAt && (
           <div>
-            <dt>Завершення</dt>
+            <dt>Вартість</dt>
+            <dd>{event.isFree ? 'Безкоштовно' : event.priceText || 'Платна подія'}</dd>
+          </div>
+          <div>
+            <dt>Віковий ценз</dt>
             <dd>
-              {new Intl.DateTimeFormat('uk-UA', {
-                dateStyle: 'medium',
-                timeStyle: 'short',
-                timeZone: 'Europe/Kyiv'
-              }).format(new Date(event.firstEndsAt))}
+              {event.ageRestriction === 'ALL'
+                ? 'Без обмежень'
+                : event.ageRestriction === 'SIXTEEN_PLUS'
+                  ? '16+'
+                  : '18+'}
             </dd>
           </div>
-        )}
-        {event.itemsToBring && (
-          <div>
-            <dt>Що взяти</dt>
-            <dd>{event.itemsToBring}</dd>
-          </div>
-        )}
-      </dl>
+          {event.firstEndsAt && (
+            <div>
+              <dt>Завершення</dt>
+              <dd>
+                <time dateTime={event.firstEndsAt}>
+                  {new Intl.DateTimeFormat('uk-UA', {
+                    dateStyle: 'medium',
+                    timeStyle: 'short',
+                    timeZone: 'Europe/Kyiv'
+                  }).format(new Date(event.firstEndsAt))}
+                </time>
+              </dd>
+            </div>
+          )}
+          {event.itemsToBring && (
+            <div className="col-span-full">
+              <dt>Що взяти</dt>
+              <dd>{event.itemsToBring}</dd>
+            </div>
+          )}
+        </dl>
+        <EventExtras event={event} />
+      </section>
       {event.mediaUrls.length > 0 && (
         <div className="my-4 flex flex-wrap gap-3">
           {event.mediaUrls.map((url) => (
@@ -95,7 +103,6 @@ export function EventStory({ event }: { event: Story }) {
           ))}
         </div>
       )}
-      <EventExtras event={event} />
     </article>
   );
 }

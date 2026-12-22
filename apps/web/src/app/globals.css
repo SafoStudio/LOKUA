@@ -3,16 +3,22 @@
 @import '../shared/styles/patterns.css';
 
 .event-facts {
-  @apply mt-8 grid grid-cols-2 gap-x-6 gap-y-4 border-t border-rule pt-5 sm:max-xl:grid-cols-1 xl:grid-cols-4;
+  @apply grid grid-cols-2 gap-x-5 gap-y-3 md:grid-cols-4;
 }
-.event-facts > div {
-  @apply min-w-0 sm:max-xl:grid sm:max-xl:max-w-lg sm:max-xl:grid-cols-2 sm:max-xl:gap-3;
+.event-information dl > div {
+  @apply min-w-0;
 }
-.event-facts dt {
-  @apply text-sm text-muted;
+.event-information dt {
+  @apply mb-1 text-sm leading-tight text-muted;
 }
-.event-facts dd {
-  @apply min-w-0 wrap-anywhere font-medium;
+.event-information dd {
+  @apply min-w-0 wrap-anywhere font-medium leading-snug;
+}
+
+@media (min-width: 80rem) {
+  .event-facts:has(.event-organizer) {
+    grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(0, 1fr)) minmax(0, 1.25fr);
+  }
 }
 
 @media (min-width: 80rem) {
@@ -25,8 +31,8 @@
 }
 
 @media (40rem <= width < 80rem) {
-  .detail-rule, .event-facts, .participation-panel { position: relative; }
-  :is(.detail-rule, .event-facts, .participation-panel)::before {
+  .detail-rule, .event-information, .participation-panel { position: relative; }
+  :is(.detail-rule, .event-information, .participation-panel)::before {
     content: '';
     position: absolute;
     inset: -1px 0 auto;

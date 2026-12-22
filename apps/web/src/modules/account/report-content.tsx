@@ -46,17 +46,19 @@ export function ReportContent({
           });
         }}
       >
-        <label>
-          Причина
-          <Select value={reason} onChange={(e) => setReason(e.target.value)} required>
-            <option value="">Оберіть причину</option>
-            {Object.entries(reportReasons).map(([key, label]) => (
-              <option value={key} key={key}>
-                {label}
-              </option>
-            ))}
-          </Select>
-        </label>
+        <Select
+          aria-label="Причина"
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          required
+        >
+          <option value="">Оберіть причину</option>
+          {Object.entries(reportReasons).map(([key, label]) => (
+            <option value={key} key={key}>
+              {label}
+            </option>
+          ))}
+        </Select>
         <label>
           Пояснення{reason === 'OTHER' ? '' : ' (необов’язково)'}
           <textarea name="text" maxLength={500} required={reason === 'OTHER'} />
