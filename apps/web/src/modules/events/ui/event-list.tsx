@@ -11,13 +11,16 @@ export async function EventList() {
     getMapCities()
   ]);
   return (
-    <FeedForViewer cities={cities.status==='fulfilled'?cities.value.data:[]}>
+    <FeedForViewer cities={cities.status === 'fulfilled' ? cities.value.data : []}>
       {featured.status === 'fulfilled' && featured.value.data.length > 0 && (
-        <Carousel label="Свіжі та популярні події">
-          {featured.value.data.map((event) => (
-            <EventCard key={event.id} event={event} featured />
-          ))}
-        </Carousel>
+        <section>
+          <h2 className="sr-only">Свіжі та популярні події</h2>
+          <Carousel label="Свіжі та популярні події">
+            {featured.value.data.map((event) => (
+              <EventCard key={event.id} event={event} featured />
+            ))}
+          </Carousel>
+        </section>
       )}
       <section className="pb-12 pt-8">
         {catalog.status === 'fulfilled' ? (

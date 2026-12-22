@@ -39,6 +39,7 @@ export default function ResetPassword() {
             {token ? 'Новий пароль' : 'Електронна пошта'}
             <Input
               type={token ? 'password' : 'email'}
+              autoComplete={token ? 'new-password' : 'email'}
               name="value"
               minLength={token ? 8 : undefined}
               required

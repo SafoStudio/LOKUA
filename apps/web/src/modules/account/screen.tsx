@@ -14,7 +14,7 @@ export function Screen({
   backLabel?: string;
 }) {
   return (
-    <main className="page-shell py-6 sm:py-10">
+    <main id="main-content" tabIndex={-1} className="page-shell py-6 sm:py-10">
       <div className="flex items-center justify-between gap-3">
         <Link href={back} className="text-link">
           ← {backLabel}

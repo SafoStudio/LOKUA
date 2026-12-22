@@ -12,6 +12,7 @@ import { EventFeedback } from './reviews';
 import { EventStory, type Story } from './event-story';
 import { api, useResource, useAction, type Envelope } from '@/shared/api/member';
 import { eventPath } from '../api/event-link';
+import type { EventLabels } from '../api/feed';
 export const participationLabels: Record<string, string> = {
   APPROVED: 'Ви йдете',
   PENDING: 'Очікує розгляду',
@@ -43,10 +44,12 @@ type EventAccess = Story & {
 export function Participation({
   reference,
   preview,
+  labels,
   closed
 }: {
   reference: string;
   preview: Story | null;
+  labels?: EventLabels;
   closed: boolean;
 }) {
   const { user, loading, error } = useSession();
@@ -63,20 +66,34 @@ export function Participation({
       router.replace(eventPath(value.slug) + window.location.search + window.location.hash);
     }
   }, [value, reference, router]);
+  const publicStory = preview ? (
+    <EventStory event={preview} labels={labels} />
+  ) : (
+    <h1 className="editorial-title my-6 text-4xl">Перегляд події</h1>
+  );
   if (loading)
     return (
       <>
-        {preview && <EventStory event={preview} />}
+        {publicStory}
         <Loader />
       </>
     );
-  if (error) return <p role="alert">{error}</p>;
+  if (error)
+    return (
+      <>
+        {publicStory}
+        <p role="alert">{error}</p>
+        <Button className="mt-3" onClick={() => location.reload()}>
+          Повторити
+        </Button>
+      </>
+    );
   if (!user)
     return (
       <>
-        {preview && <EventStory event={preview} />}
+        {publicStory}
         <section id="participation" className="participation-panel accent-panel mt-4">
-          <h2 className="editorial-title hidden text-4xl xl:block">Участь у події</h2>
+          <h2 className="editorial-title sr-only text-4xl xl:not-sr-only">Участь у події</h2>
           {closed ? (
             <p>Запис закрито</p>
           ) : (
@@ -92,11 +109,11 @@ export function Participation({
         {preview && <EventFeedback event={preview} />}
       </>
     );
-  if (!value && !resource.error) return <>{preview && <EventStory event={preview} />}</>;
+  if (!value && !resource.error) return publicStory;
   if (!value)
     return (
       <>
-        {preview && <EventStory event={preview} />}
+        {publicStory}
         <p role="status">
           {resource.error} {resource.error && <Button onClick={resource.reload}>Повторити</Button>}
         </p>
@@ -106,13 +123,16 @@ export function Participation({
   const base = '/api/v1/events/' + id;
   if (value.status === 'DRAFT')
     return (
-      <Link className="action-link" href={'/events/new?draft=' + id}>
-        Редагувати чернетку
-      </Link>
+      <>
+        <h1 className="editorial-title my-6 text-4xl">Чернетка події</h1>
+        <Link className="action-link" href={'/events/new?draft=' + id}>
+          Редагувати чернетку
+        </Link>
+      </>
     );
   return (
     <>
-      <EventStory event={value} />
+      <EventStory event={value} labels={labels} />
       <section id="participation" className="participation-panel accent-panel form-stack mt-4">
         <div className="form-stack max-w-xl xl:gap-2">
           <h2 className="editorial-title text-3xl xl:text-4xl">Участь у події</h2>

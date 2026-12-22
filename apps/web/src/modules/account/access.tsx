@@ -315,7 +315,7 @@ function AccessForm({ mode }: { mode: 'login' | 'register' | 'callback' }) {
 export const Access = dynamic(() => Promise.resolve(AccessForm), {
   ssr: false,
   loading: () => (
-    <main className="page-shell py-6">
+    <main id="main-content" tabIndex={-1} className="page-shell py-6">
       <Loader />
     </main>
   )

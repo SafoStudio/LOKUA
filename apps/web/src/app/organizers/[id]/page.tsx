@@ -91,6 +91,12 @@ function Profile({ id }: { id: string }) {
 export default function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const { user, loading, error } = useSession();
-  if (loading || error) return <main className="page-shell py-8">{error || <Loader />}</main>;
+  if (loading || error)
+    return (
+      <main id="main-content" tabIndex={-1} className="page-shell py-8">
+        <h1 className="editorial-title mb-4 text-4xl">Профіль організатора</h1>
+        {error ? <p role="alert">{error}</p> : <Loader />}
+      </main>
+    );
   return <Profile id={id} key={id + (user?.id ?? 'guest')} />;
 }

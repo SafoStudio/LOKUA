@@ -85,7 +85,19 @@ export default function EventMap({
   }
   const [status, setStatus] = useState('loading');
   const [selection, select] = useState<MapEvent[]>([]);
+  const selectedMarker = useRef<HTMLElement | null>(null);
+  const selectionPanel = useRef<HTMLElement>(null);
   const retry = useRef<() => void>(() => {});
+
+  useEffect(() => {
+    if (selection.length) selectionPanel.current?.focus({ preventScroll: true });
+  }, [selection]);
+
+  function closeSelection() {
+    select([]);
+    if (selectedMarker.current?.isConnected) selectedMarker.current.focus({ preventScroll: true });
+  }
+
   useEffect(() => {
     if (!container.current) return;
     navigation.current++;
@@ -157,7 +169,7 @@ export default function EventMap({
           const { latitude, longitude } = group[0].coordinates;
           const point: L.LatLngTuple = [latitude, longitude];
           const title = group.length === 1 ? group[0].title : `Подій у цій точці: ${group.length}`;
-          L.marker(point, {
+          const marker = L.marker(point, {
             title,
             alt: title,
             icon: L.divIcon({
@@ -168,9 +180,12 @@ export default function EventMap({
               iconSize: [36, 36],
               iconAnchor: [18, 36]
             })
-          })
-            .on('click', () => select(group))
-            .addTo(pins);
+          }).addTo(pins);
+          marker.on('click', () => {
+            selectedMarker.current = marker.getElement() ?? null;
+            select(group);
+          });
+          marker.getElement()?.setAttribute('aria-label', title);
         }
         setStatus(events.length ? 'ready' : 'empty');
       } catch {
@@ -291,12 +306,18 @@ export default function EventMap({
       <div className="relative isolate overflow-hidden border border-rule">
         <div
           ref={container}
+          role="region"
           aria-label="Карта найближчих подій"
           className="z-0 h-[58svh] min-h-80 max-h-[38rem]"
         />
         {selection.length > 0 && (
           <section
+            ref={selectionPanel}
+            tabIndex={-1}
             aria-label="Події у вибраному місці"
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') closeSelection();
+            }}
             className="absolute inset-x-2 bottom-6 z-10 max-h-[45%] overflow-auto border border-rule bg-paper p-4 shadow-md sm:inset-x-auto sm:left-4 sm:w-80"
           >
             <div className="flex items-center justify-between gap-2">
@@ -308,7 +329,7 @@ export default function EventMap({
                 type="button"
                 className="min-h-11 px-3"
                 aria-label="Закрити картку"
-                onClick={() => select([])}
+                onClick={closeSelection}
               >
                 ✕
               </button>

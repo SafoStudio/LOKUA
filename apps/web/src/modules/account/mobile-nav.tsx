@@ -16,8 +16,10 @@ export function MobileNav() {
         <Link
           key={href}
           href={href}
-          aria-current={(href === '/' ? path === '/' : path.startsWith(href)) ? 'page' : undefined}
-          className="flex min-h-12 flex-1 items-center justify-center text-muted aria-[current=page]:font-semibold aria-[current=page]:text-accent"
+          aria-current={
+            path === href ? 'page' : href === '/account' && path.startsWith('/account/') ? 'location' : undefined
+          }
+          className="flex min-h-12 flex-1 items-center justify-center text-muted aria-[current=page]:font-semibold aria-[current=page]:text-accent aria-[current=location]:font-semibold aria-[current=location]:text-accent"
         >
           {label}
         </Link>

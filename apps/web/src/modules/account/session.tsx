@@ -62,7 +62,7 @@ export function Session({ children }: { children: ReactNode }) {
   }, []);
   if (blocked)
     return (
-      <main className="page-shell py-10">
+      <main id="main-content" tabIndex={-1} className="page-shell py-10">
         <h1 className="editorial-title mb-4 text-4xl">Акаунт заблоковано</h1>
         <p>Доступ до функцій LOKUA обмежено.</p>
         <button

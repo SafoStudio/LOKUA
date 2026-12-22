@@ -1,5 +1,4 @@
 'use client';
-import { Loader } from '@/shared/ui/loader';
 import type { ReactNode } from 'react';
 import { useSession } from '@/modules/account/session';
 import { useResource } from '@/shared/api/member';
@@ -38,11 +37,17 @@ function MemberFeed({ cities, personalized }: { cities: MapCity[]; personalized:
 }
 export function FeedForViewer({ cities, children }: { cities: MapCity[]; children: ReactNode }) {
   const { user, loading, error } = useSession();
-  if (loading) return <Loader />;
-  if (error) return <p role="alert">{error}</p>;
-  return user ? (
-    <MemberFeed key={user.id} cities={cities} personalized={user.onboardingCompleted} />
-  ) : (
-    children
-  );
+  if (loading || !user || error) {
+    return (
+      <>
+        {error && (
+          <p role="alert" className="text-muted">
+            Не вдалося перевірити сесію. Афіша доступна для перегляду.
+          </p>
+        )}
+        {children}
+      </>
+    );
+  }
+  return <MemberFeed key={user.id} cities={cities} personalized={user.onboardingCompleted} />;
 }

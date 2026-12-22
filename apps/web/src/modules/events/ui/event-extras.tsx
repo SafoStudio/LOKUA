@@ -5,17 +5,27 @@ import { Button, Input } from '@/shared/ui/controls';
 import { Disclosure } from '@/shared/ui/disclosure';
 import type { Story } from './event-story';
 import { eventPath } from '../api/event-link';
-export function EventExtras({ event }: { event: Story }) {
+import type { EventLabels } from '../api/feed';
+export function EventExtras({ event, labels }: { event: Story; labels?: EventLabels }) {
   const [copied, setCopied] = useState(false),
     [link, setLink] = useState('');
-  const categories = useResource<Envelope<Choice[]>>('/api/v1/dictionaries/categories');
-  const cities = useResource<Envelope<Choice[]>>(
-    event.location ? '/api/v1/dictionaries/cities' : null
+  const knownCategory = labels?.category && labels.category.id === event.categoryId
+    ? labels.category.name
+    : undefined;
+  const knownCity = labels?.city && labels.city.id === event.location?.cityId
+    ? labels.city.name
+    : undefined;
+  const categories = useResource<Envelope<Choice[]>>(
+    knownCategory ? null : '/api/v1/dictionaries/categories'
   );
-  const category = categories.data?.data.find((c) => c.id === event.categoryId)?.name;
+  const cities = useResource<Envelope<Choice[]>>(
+    event.location && !knownCity ? '/api/v1/dictionaries/cities' : null
+  );
+  const category = knownCategory ??
+    categories.data?.data.find((c) => c.id === event.categoryId)?.name;
   const tags = event.tags.filter((tag) => !tag.startsWith('demo-'));
   const place = [
-    cities.data?.data.find((city) => city.id === event.location?.cityId)?.name,
+    knownCity ?? cities.data?.data.find((city) => city.id === event.location?.cityId)?.name,
     event.location?.districtName
   ]
     .filter(Boolean)

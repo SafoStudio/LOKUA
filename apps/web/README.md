@@ -34,6 +34,28 @@ Routes and metadata live in `src/app`. Domain features live in `src/modules/<dom
 
 Client development branches use the `web-` prefix (for example, `web-auth`).
 
+## SEO and web quality
+
+Set `SITE_URL` to the final public HTTPS origin before building and starting the production frontend (for example, `https://example.com`). This origin is used for canonical URLs, Open Graph, Twitter cards, sitemap entries and structured data. Development and deployments without a configured public HTTPS origin use `noindex` and a closed `robots.txt`.
+
+- `/robots.txt` advertises `/sitemap.xml` on the public deployment.
+- `/sitemap.xml` includes the home and legal pages and upcoming guest-visible events, paginated through the public catalog API. Account, authorization, organizer profiles, event drafts and moderation pages use `noindex` by default.
+- Set `GOOGLE_SITE_VERIFICATION` or `BING_SITE_VERIFICATION` to the respective HTML verification token when registering the deployed site in Search Console or Bing Webmaster Tools. Submit the sitemap for the verified origin.
+- Event pages use canonical slugs, social previews and breadcrumb structured data. Event rich-result markup requires a public physical address and keeps exact member-only venues and meeting links out of the structured data.
+- `/manifest.webmanifest` provides the application name, colors and icons for supported browsers.
+
+Run an on-demand Lighthouse audit against a running production build or deployed URL:
+
+```bash
+pnpm --filter web audit:quality http://localhost:5173/
+```
+
+The command uses headless Chrome and saves HTML and JSON reports under `apps/web/.next/`. Lighthouse checks SEO, accessibility, performance and best practices. A local environment's intentional indexing restrictions will be flagged by the SEO category.
+
+For local performance diagnosis, set `NEXT_PUBLIC_WEB_VITALS_DEBUG=1` before starting or building the frontend. Core Web Vitals are then logged in the browser console. The optional diagnostic does not transmit metrics.
+
+Keyboard review can include the skip link, visible focus, carousel pause and selection, disclosure panels, form labels and the map's marker details. Review these interactions at mobile widths, with reduced motion and with high-contrast settings.
+
 ## API integration
 
 Default event covers are served from MinIO through the same-origin `/covers/` route. Local setup uploads the bundled seed images from `infra/docker/event-covers` to `lokua-assets/covers`. To use another environment, set `PUBLIC_ASSETS_ORIGIN` to the public bucket base URL before building the web app.

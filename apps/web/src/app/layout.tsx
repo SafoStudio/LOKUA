@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import { connection } from 'next/server';
 import { cookies } from 'next/headers';
@@ -14,8 +14,10 @@ import { MobileNav } from '@/modules/account/mobile-nav';
 import { Session } from '@/modules/account/session';
 import { NotificationProvider } from '@/shared/ui/notifications';
 import { LoadingProvider } from '@/shared/ui/loader';
-import { brandIcon, brandTagline } from '@/shared/ui/brand';
+import { brandIcon } from '@/shared/ui/brand';
 import { SeasonFinish } from '@/shared/ui/season-ornament';
+import { privateRobots, siteDescription, siteTitle, siteUrl } from '@/shared/seo/site';
+import { WebVitals } from '@/shared/ui/web-vitals';
 
 const serif = localFont({
   src: '../shared/styles/fonts/Alegreya-Variable.woff2',
@@ -38,10 +40,21 @@ const sans = localFont({
 });
 
 export const metadata: Metadata = {
-  icons: { icon: brandIcon },
-  title: { default: 'LOKUA — Афіша подій', template: '%s · LOKUA' },
-  description: `${brandTagline}. Зустрічі та найближчі події наживо й онлайн в афіші LOKUA.`
+  metadataBase: siteUrl,
+  icons: { icon: brandIcon, apple: '/icon-192.png' },
+  title: { default: siteTitle, template: '%s · LOKUA' },
+  description: siteDescription,
+  applicationName: 'LOKUA',
+  robots: privateRobots,
+  verification: {
+    google: process.env.GOOGLE_SITE_VERIFICATION,
+    other: process.env.BING_SITE_VERIFICATION
+      ? { 'msvalidate.01': process.env.BING_SITE_VERIFICATION }
+      : undefined
+  }
 };
+
+export const viewport: Viewport = { themeColor: '#163847', colorScheme: 'light' };
 
 export default async function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   await connection();
@@ -53,6 +66,10 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       className={`${sans.variable} ${serif.variable}`}
     >
       <body className="flex min-h-dvh flex-col bg-canvas font-sans text-base text-ink antialiased">
+        <a className="skip-link" href="#main-content">
+          Перейти до основного вмісту
+        </a>
+        {process.env.NEXT_PUBLIC_WEB_VITALS_DEBUG === '1' && <WebVitals />}
         <SeasonProvider initialPreference={preference}>
           <NotificationProvider>
             <LoadingProvider>

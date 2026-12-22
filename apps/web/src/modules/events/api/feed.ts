@@ -45,6 +45,12 @@ export function getPublicEvents(view: 'FEATURED' | 'CATALOG', cursor?: string) {
   if (cursor) params.set('cursor', cursor);
   return publicGet(endpoints.events.events + '?' + params, feed);
 }
+
+export function getSitemapEvents(cursor?: string) {
+  const params = new URLSearchParams({ limit: '50', view: 'CATALOG' });
+  if (cursor) params.set('cursor', cursor);
+  return publicGet(endpoints.events.events + '?' + params, feed, { next: { revalidate: 300 } });
+}
 export const detail = eventSchema.extend({
   ...ratingSchema.shape,
   capacityLimit: z.number().nullable(),
@@ -66,6 +72,27 @@ export const detail = eventSchema.extend({
   isFree: z.boolean(),
   priceText: z.string().nullable()
 });
+
+const choices = z.object({ data: z.array(z.object({ id: z.uuid(), name: z.string() })) });
+export type EventLabels = {
+  category?: { id: string; name: string };
+  city?: { id: string; name: string };
+};
+
+export async function getPublicEventLabels(event: z.infer<typeof detail>): Promise<EventLabels> {
+  const [categories, cities] = await Promise.allSettled([
+    publicGet(endpoints.adminDictionaries.dictionariesCategories, choices),
+    event.location ? getMapCities() : Promise.resolve(null)
+  ]);
+  const category = categories.status === 'fulfilled'
+    ? categories.value.data.find((item) => item.id === event.categoryId)
+    : undefined;
+  const city = cities.status === 'fulfilled'
+    ? cities.value?.data.find((item) => item.id === event.location?.cityId)
+    : undefined;
+  return { category, city: city ? { id: city.id, name: city.name } : undefined };
+}
+
 export function getPublicEvent(reference: string) {
   return publicGet(
     endpoints.events.eventsById.replace(

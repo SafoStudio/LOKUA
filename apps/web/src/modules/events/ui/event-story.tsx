@@ -3,12 +3,12 @@ import { EventExtras } from './event-extras';
 import { EventMeta } from './event-card';
 import { EventCover } from './event-cover';
 import Link from 'next/link';
-import type { detail } from '../api/feed';
+import type { detail, EventLabels } from '../api/feed';
 import type { z } from 'zod';
 import { ratingLabel } from '../api/review';
 import { FittedHeading } from '@/shared/ui/fitted-heading';
 export type Story = z.infer<typeof detail>;
-export function EventStory({ event }: { event: Story }) {
+export function EventStory({ event, labels }: { event: Story; labels?: EventLabels }) {
   return (
     <article className="section-rule detail-rule mt-8">
       <div className="grid gap-6 xl:grid-cols-2 xl:items-start xl:gap-12">
@@ -88,7 +88,7 @@ export function EventStory({ event }: { event: Story }) {
             </div>
           )}
         </dl>
-        <EventExtras event={event} />
+        <EventExtras event={event} labels={labels} />
       </section>
       {event.mediaUrls.length > 0 && (
         <div className="my-4 flex flex-wrap gap-3">

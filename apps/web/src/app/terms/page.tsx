@@ -1,4 +1,12 @@
 import { Screen } from '@/modules/account/screen';
+import { publicPageMetadata } from '@/shared/seo/site';
+
+export const metadata = publicPageMetadata({
+  path: '/terms',
+  title: 'Умови користування',
+  description: 'Правила користування афішею LOKUA, створення подій і участі в зустрічах.'
+});
+
 export default function Page() {
   return (
     <Screen title="Умови користування">

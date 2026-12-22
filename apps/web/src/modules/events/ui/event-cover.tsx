@@ -37,7 +37,7 @@ export function EventCover({
   const fallback = event.tags.map((tag) => covers[tag]).find(Boolean) ?? 'coffee';
   return (
     <Image
-      alt=""
+      alt={variant === 'detail' && event.coverUrl ? `Обкладинка події «${event.title}»` : ''}
       src={event.coverUrl || `/covers/${fallback}.webp`}
       width={960}
       height={560}

@@ -1,4 +1,12 @@
 import { Screen } from '@/modules/account/screen';
+import { publicPageMetadata } from '@/shared/seo/site';
+
+export const metadata = publicPageMetadata({
+  path: '/privacy',
+  title: 'Політика конфіденційності',
+  description: 'Як LOKUA використовує дані акаунта, файли cookie та налаштування приватності.'
+});
+
 export default function Page() {
   return (
     <Screen title="Політика конфіденційності">

@@ -4,6 +4,18 @@
 html {
   scrollbar-gutter: stable;
 }
+@media (width < 40rem) {
+  html {
+    scroll-padding-bottom: calc(4rem + env(safe-area-inset-bottom));
+  }
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.skip-link {
+  @apply fixed top-3 left-3 z-[110] -translate-y-[200%] border border-control-rule bg-paper px-4 py-3 text-ink focus:translate-y-0;
+}
 body {
   overflow-wrap: break-word;
   word-break: normal;
@@ -21,7 +33,7 @@ body {
   mask: var(--season-ornament) center / contain no-repeat;
 }
 .season-finish {
-  @apply page-shell mt-auto flex items-center justify-center gap-4 pt-8 pb-5;
+  @apply flex items-center justify-center gap-4 pt-8 pb-2;
 }
 .season-finish::before,
 .season-finish::after {
@@ -54,7 +66,7 @@ body {
   --disclosure-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 .disclosure-trigger {
-  @apply flex w-full cursor-pointer items-center gap-2 text-left;
+  @apply flex min-h-8 w-full cursor-pointer items-center gap-2 text-left;
 }
 .disclosure-trigger::before {
   content: '';
