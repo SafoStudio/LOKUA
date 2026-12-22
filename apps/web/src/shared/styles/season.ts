@@ -1,12 +1,21 @@
-export function seasonFor(date: Date) {
-  const seasons = ['winter', 'spring', 'summer', 'autumn'] as const;
+export const seasons = ['winter', 'spring', 'summer', 'autumn'] as const;
+export type Season = (typeof seasons)[number];
+export type SeasonPreference = 'auto' | Season;
+export const seasonPreferenceCookie = 'lokua-season';
+
+export function parseSeasonPreference(value: string | null | undefined): SeasonPreference {
+  return seasons.find((season) => season === value) ?? 'auto';
+}
+
+export function seasonFor(date: Date): Season {
   return seasons[Math.floor(((date.getMonth() + 1) % 12) / 3)];
 }
 
-export function watchSeason(
-  update: (season: ReturnType<typeof seasonFor>) => void,
-  now = () => new Date()
-) {
+export function resolveSeason(preference: SeasonPreference, date: Date): Season {
+  return preference === 'auto' ? seasonFor(date) : preference;
+}
+
+export function watchSeason(update: (season: Season) => void, now = () => new Date()) {
   let timer: ReturnType<typeof setTimeout>;
   function sync() {
     clearTimeout(timer);

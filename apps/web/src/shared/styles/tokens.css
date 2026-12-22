@@ -28,6 +28,11 @@
   --rule: #d7c2b4;
 }
 @theme inline {
+  --font-sans: var(--font-lokua-sans);
+  --font-serif: var(--font-lokua-serif);
+  --text-xs: 0.8125rem;
+  --text-sm: 0.9375rem;
+  --text-base: 1.0625rem;
   --color-paper: var(--paper);
   --color-ink: var(--ink);
   --color-muted: var(--muted);

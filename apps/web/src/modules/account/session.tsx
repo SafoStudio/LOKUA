@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { api, ApiError, message, sessionExpired } from '@/shared/api/member';
 import { useState } from 'react';
+import { eventReturnReference } from '@/modules/events/api/event-link';
 
 export type Member = {
   id: string;
@@ -78,21 +79,23 @@ export function Session({ children }: { children: ReactNode }) {
   return <Context.Provider value={state}>{children}</Context.Provider>;
 }
 export function safeReturn(value: string | null) {
-  if (value === '/') return '/';
-  if (value === '/account/notifications') return value;
+  if (typeof value !== 'string') return '/account';
   if (
-    value &&
-    /^\/(?:events\/new\?(?:draft|edit)=|account\/applications\?event=)[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(
-      value
-    )
+    [
+      '/',
+      '/account',
+      '/account/notifications',
+      '/account/profile',
+      '/admin',
+      '/events/new'
+    ].includes(value)
   )
     return value;
-  return value &&
-    /^(?:\/account(?:\/profile)?|\/admin|\/events\/(?:new|[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12})(?:#participation)?)$/i.test(
+  const protectedPath =
+    /^\/(?:events\/new\?(?:draft|edit)=|account\/applications\?event=)[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.exec(
       value
-    )
-    ? value
-    : '/account';
+    );
+  return protectedPath?.[0] === value || eventReturnReference(value) ? value : '/account';
 }
 export function entry(path: string, next: string) {
   return path + '?next=' + encodeURIComponent(safeReturn(next));

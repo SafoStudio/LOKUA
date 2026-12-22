@@ -4,7 +4,11 @@ import { api, useAction, useResource, type Envelope } from '@/shared/api/member'
 import { endpoints } from '@/shared/api/backend/endpoints';
 import { Input, Button, Checkbox } from '@/shared/ui/controls';
 import { Disclosure, Reveal } from '@/shared/ui/disclosure';
+import { Select } from '@/shared/ui/select';
+import { useSeasonTheme } from '@/shared/ui/season-sync';
+import { parseSeasonPreference } from '@/shared/styles/season';
 export function AccountPreferences() {
+  const { preference, setPreference } = useSeasonTheme();
   const pref = useResource<Envelope<{ emailEnabled: boolean }>>(
     endpoints.notifications.notificationsPreferences
   );
@@ -15,6 +19,20 @@ export function AccountPreferences() {
   return (
     <section className="section-rule form-stack">
       <h2 className="editorial-title text-3xl">Налаштування акаунта</h2>
+      <label className="grid gap-1.5 sm:max-w-sm">
+        Тема оформлення
+        <Select
+          value={preference}
+          onChange={(event) => setPreference(parseSeasonPreference(event.target.value))}
+        >
+          <option value="auto">Автоматично (за сезоном)</option>
+          <option value="winter">Зима — синя</option>
+          <option value="spring">Весна — зелена</option>
+          <option value="summer">Літо — золотиста</option>
+          <option value="autumn">Осінь — теракотова</option>
+        </Select>
+        <small className="text-muted">Автоматична тема змінюється разом із порою року.</small>
+      </label>
       {pref.data ? (
         <label className="flex items-center gap-2">
           <Checkbox

@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
-import Image from 'next/image';
+import { Brand } from '@/shared/ui/brand';
+import { eventReturnReference } from '@/modules/events/api/event-link';
 import {
   startAuthentication,
   startRegistration,
@@ -69,8 +70,7 @@ function AccessForm({ mode }: { mode: 'login' | 'register' | 'callback' }) {
     : next.startsWith('/events/')
       ? 'Приєднатися до події'
       : 'Мої події';
-  const reference = next.match(/^\/events\/([a-z0-9-]+)(?=[?#]|$)/i)?.[1];
-  const eventId = reference === 'new' ? undefined : reference;
+  const eventId = eventReturnReference(next);
   const [eventName, setEventName] = useState('');
   useEffect(() => {
     let active = true;
@@ -140,9 +140,9 @@ function AccessForm({ mode }: { mode: 'login' | 'register' | 'callback' }) {
       back={eventId ? next : '/'}
       backLabel={eventId ? 'До події' : 'Афіша подій'}
     >
-      <div className="mb-6 flex items-center gap-3 border-y border-rule py-4">
-        <Image src="/icon.svg" alt="" width={38} height={38} loading="eager" />
-        <div>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-y border-rule py-4">
+        <Brand />
+        <div className="min-w-0">
           <p className="text-sm text-muted">Після входу</p>
           <strong>
             {context}
@@ -162,10 +162,7 @@ function AccessForm({ mode }: { mode: 'login' | 'register' | 'callback' }) {
                   'POST',
                   {
                     email,
-                    next:
-                      next === '/events/new' || (eventId && next.endsWith('#participation'))
-                        ? next
-                        : '/account'
+                    next: next === '/events/new' || eventId ? next : '/account'
                   },
                   false
                 );

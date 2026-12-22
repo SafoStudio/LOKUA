@@ -9,6 +9,12 @@ body {
   word-break: normal;
   hyphens: none;
 }
+.brand-wordmark {
+  color: #626262;
+}
+.brand-key {
+  color: #000;
+}
 :root {
   --disclosure-duration: 240ms;
   --disclosure-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
@@ -92,7 +98,7 @@ body {
   @apply border-l-2 border-accent bg-accent/5 p-4;
 }
 @utility editorial-title {
-  @apply font-serif font-normal tracking-tight leading-none;
+  @apply font-serif font-normal tracking-[-0.015em] leading-[1.08];
 }
 @utility action-link {
   @apply inline-flex min-h-11 items-center justify-center gap-2 border border-rule px-4 text-accent hover:border-accent focus-visible:outline-2 focus-visible:outline-accent;

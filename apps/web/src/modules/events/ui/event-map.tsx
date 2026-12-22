@@ -8,6 +8,7 @@ import 'leaflet/dist/leaflet.css';
 import { loadMarkers, type MapEvent } from '../api/map-markers';
 import type { MapCity } from '../api/feed';
 import { eventPath } from '../api/event-link';
+import { brandIcon } from '@/shared/ui/brand';
 
 const initialRegion = L.latLngBounds([44.3, 22], [52.4, 40.3]);
 function cityBounds(city: MapCity) {
@@ -162,7 +163,7 @@ export default function EventMap({
             icon: L.divIcon({
               className: 'event-map-pin',
               html:
-                '<img src="/icon.svg" alt="" width="36" height="36">' +
+                `<img src="${brandIcon}" alt="" width="36" height="36">` +
                 (group.length > 1 ? `<span>${group.length}</span>` : ''),
               iconSize: [36, 36],
               iconAnchor: [18, 36]

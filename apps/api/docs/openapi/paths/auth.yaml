@@ -26,7 +26,7 @@
           application/json:
             schema:
               $ref: '#/components/schemas/MessageResponse'
-      '400': { description: Invalid email }
+      '400': { description: Invalid email or return destination }
       '429':
         description: More than 10 requests per IP or 3 per normalized email per 15 minutes
         headers:

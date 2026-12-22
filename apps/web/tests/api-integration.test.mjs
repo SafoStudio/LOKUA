@@ -4,6 +4,28 @@ import test from 'node:test';
 import { api, ApiError } from '../src/shared/api/request.ts';
 import { mapFilters } from '../src/modules/events/api/map-filters.ts';
 import { endpoints } from '../src/shared/api/backend/endpoints.ts';
+import { eventReturnReference } from '../src/modules/events/api/event-link.ts';
+
+test('event return destinations accept slugs and legacy UUIDs without allowing external redirects', () => {
+  for (const reference of ['festival-muzyki-2025', '75f20281-31c1-40db-ae30-7f3b6dfcc710']) {
+    assert.equal(eventReturnReference('/events/' + reference), reference);
+    assert.equal(eventReturnReference('/events/' + reference + '#participation'), reference);
+  }
+  for (const invalid of [
+    'https://example.com/events/festival',
+    '//example.com',
+    '/events/%2f%2fexample.com',
+    '/events/festival?next=https://example.com',
+    '/events/festival#other',
+    '/events/festival\n',
+    '/events/' + 'a'.repeat(161),
+    '/events/new#participation',
+    '/events/map',
+    '/events/me'
+  ]) {
+    assert.equal(eventReturnReference(invalid), null, invalid);
+  }
+});
 
 test('the web route registry matches the paths published by the backend', async () => {
   const directory = new URL('../../api/docs/openapi/paths/', import.meta.url);

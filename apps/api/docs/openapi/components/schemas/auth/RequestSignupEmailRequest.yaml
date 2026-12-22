@@ -4,7 +4,8 @@ required: [email]
 properties:
   next:
     type: string
-    description: Optional internal destination for the registration email. Supports /account, /events/new and /events/{eventId}#participation.
+    maxLength: 182
+    description: 'Optional internal destination for the registration email. Supports /account, /events/new and /events/{slug-or-uuid} with an optional #participation fragment.'
   email:
     type: string
     format: email

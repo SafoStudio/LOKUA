@@ -6,14 +6,22 @@ const passkeyResponseSchema = z.looseObject({
 
 const signupVerificationToken = z.string().regex(/^[a-zA-Z0-9_-]{43}$/);
 
+const signupEventDestination = z.string().refine((value) => {
+  const match = /^\/events\/([a-zA-Z0-9-]+)(?:#participation)?$/.exec(value);
+  if (!match || match[0] !== value) return false;
+  const reference = match[1];
+  return (
+    reference.length <= 160 &&
+    !['new', 'map', 'me'].includes(reference) &&
+    (/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(reference) ||
+      /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(reference))
+  );
+}, 'Expected a valid event destination');
+
 export const requestSignupEmailSchema = z.strictObject({
   email: z.string().trim().toLowerCase().max(255).pipe(z.email()),
   next: z
-    .union([
-      z.literal('/events/new'),
-      z.literal('/account'),
-      z.string().regex(/^\/events\/[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}#participation$/i)
-    ])
+    .union([z.literal('/events/new'), z.literal('/account'), signupEventDestination])
     .optional()
 });
 
