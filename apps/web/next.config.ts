@@ -1,6 +1,7 @@
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
+  images: { qualities: [75, 90] },
   agentRules: false,
   experimental: { agentUpgrade: false },
   async rewrites() {

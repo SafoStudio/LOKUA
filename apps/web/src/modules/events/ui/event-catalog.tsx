@@ -195,9 +195,9 @@ function Results({
             )}
           {page.data.length ? (
             <ul className="grid grid-cols-1 gap-x-8 xl:grid-cols-2">
-              {page.data.map((event) => (
+              {page.data.map((event, index) => (
                 <li key={event.id}>
-                  <EventCard event={event} />
+                  <EventCard event={event} eager={index < 2} />
                 </li>
               ))}
             </ul>

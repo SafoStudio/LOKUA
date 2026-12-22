@@ -12,7 +12,7 @@
   @apply mb-1 text-sm leading-tight text-muted;
 }
 .event-information dd {
-  @apply min-w-0 wrap-anywhere font-medium leading-snug;
+  @apply min-w-0 wrap-break-word font-medium leading-snug;
 }
 
 @media (min-width: 80rem) {

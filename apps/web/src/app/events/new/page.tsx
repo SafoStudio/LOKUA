@@ -10,6 +10,7 @@ import { Button, Input } from '@/shared/ui/controls';
 import { VenuePicker } from '@/modules/events/ui/venue-picker';
 import type { MapCity } from '@/modules/events/api/feed';
 import { eventPath } from '@/modules/events/api/event-link';
+import { FittedHeading } from '@/shared/ui/fitted-heading';
 import { Select } from '@/shared/ui/select';
 import {
   EventDraftAssistant,
@@ -66,7 +67,7 @@ function EventPhotoInput({ name, label }: { name: 'cover' | 'media'; label: stri
           }
         />
         <span className="font-medium text-accent">{multiple ? 'Обрати файли' : 'Обрати файл'}</span>
-        <span id={name + '-selection'} className="min-w-0 wrap-anywhere text-sm text-muted">
+        <span id={name + '-selection'} className="min-w-0 wrap-break-word text-sm text-muted">
           {filenames.length
             ? filenames.join(', ')
             : multiple
@@ -461,7 +462,7 @@ function Editor({ draft }: { draft?: Draft }) {
       </fieldset>
       {step === 3 && (
         <section className="section-rule form-stack">
-          <h2 className="editorial-title text-3xl">{preview[0]}</h2>
+          <FittedHeading as="h2" text={preview[0]} className="editorial-title text-3xl" />
           {preview.slice(1).map((line, index) => (
             <p key={index}>{line}</p>
           ))}

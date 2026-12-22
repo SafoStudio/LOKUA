@@ -35,7 +35,7 @@ export function PagedList<T extends { id: string }, Metadata = unknown>({
       ) : (
         <ul>
           {page.data.data.map((item) => (
-            <li className="section-rule wrap-anywhere" key={item.id}>
+            <li className="section-rule min-w-0 wrap-break-word" key={item.id}>
               {children(item, page.reload)}
             </li>
           ))}

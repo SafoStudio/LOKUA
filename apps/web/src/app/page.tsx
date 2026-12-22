@@ -8,7 +8,7 @@ export default async function Home() {
   return (
     <main className="page-shell">
       <header className="flex items-center gap-3 py-5 text-xl font-semibold tracking-widest">
-        <Image src="/icon.svg" alt="" width={36} height={36} unoptimized />
+        <Image src="/icon.svg" alt="" width={36} height={36} unoptimized loading="eager" />
         LOKUA
         <Link
           href="/account"

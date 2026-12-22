@@ -141,7 +141,7 @@ function AccessForm({ mode }: { mode: 'login' | 'register' | 'callback' }) {
       backLabel={eventId ? 'До події' : 'Афіша подій'}
     >
       <div className="mb-6 flex items-center gap-3 border-y border-rule py-4">
-        <Image src="/icon.svg" alt="" width={38} height={38} />
+        <Image src="/icon.svg" alt="" width={38} height={38} loading="eager" />
         <div>
           <p className="text-sm text-muted">Після входу</p>
           <strong>

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
+import { FittedHeading } from '@/shared/ui/fitted-heading';
 export function Screen({
   title,
   children,
@@ -16,7 +17,7 @@ export function Screen({
       <Link href={back} className="text-link">
         ← {backLabel}
       </Link>
-      <h1 className="editorial-title mt-9 mb-7 text-4xl sm:text-6xl">{title}</h1>
+      <FittedHeading text={title} className="editorial-title mt-9 mb-7 text-4xl sm:text-6xl" />
       {children}
     </main>
   );

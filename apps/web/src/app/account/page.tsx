@@ -105,7 +105,7 @@ function Cabinet() {
         ) : (
           <ul className="grid">
             {list.data.data.map((item) => (
-              <li key={item.id} className="section-rule min-w-0 wrap-anywhere">
+              <li key={item.id} className="section-rule min-w-0 wrap-break-word">
                 <Link
                   className="text-lg font-semibold hover:underline"
                   href={

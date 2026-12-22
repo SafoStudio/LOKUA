@@ -6,6 +6,7 @@ import Link from 'next/link';
 import type { detail } from '../api/feed';
 import type { z } from 'zod';
 import { ratingLabel } from '../api/review';
+import { FittedHeading } from '@/shared/ui/fitted-heading';
 export type Story = z.infer<typeof detail>;
 export function EventStory({ event }: { event: Story }) {
   return (
@@ -13,13 +14,14 @@ export function EventStory({ event }: { event: Story }) {
       <div className="grid gap-6 xl:grid-cols-2 xl:items-start xl:gap-12">
         <div className="min-w-0">
           <EventMeta event={event} />
-          <h1 className="editorial-title my-6 wrap-anywhere text-[clamp(2.5rem,6vw,5rem)]">
-            {event.title}
-          </h1>
-          <p className="max-w-prose wrap-anywhere whitespace-pre-line">{event.description}</p>
+          <FittedHeading
+            text={event.title}
+            className="editorial-title my-6 wrap-break-word text-[clamp(2.5rem,6vw,5rem)]"
+          />
+          <p className="max-w-prose wrap-break-word whitespace-pre-line">{event.description}</p>
         </div>
         <div className="min-w-0 max-w-2xl">
-          <EventCover event={event} large />
+          <EventCover event={event} variant="detail" />
         </div>
       </div>
       <section
@@ -97,7 +99,7 @@ export function EventStory({ event }: { event: Story }) {
               unoptimized
               width={180}
               height={120}
-              className="object-cover"
+              className="h-30 w-45 max-w-full object-cover"
               alt="Фото події"
             />
           ))}

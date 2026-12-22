@@ -37,6 +37,8 @@ function Profile({ id }: { id: string }) {
               width={80}
               height={80}
               unoptimized
+              loading="eager"
+              className="size-20 object-cover"
               alt="Фото організатора"
             />
           )}
