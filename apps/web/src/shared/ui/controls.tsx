@@ -4,7 +4,7 @@ export function Button({ className = '', type = 'button', ...props }: ComponentP
   return (
     <button
       type={type}
-      className={`control cursor-pointer px-4 hover:bg-ink hover:text-paper disabled:opacity-50 ${className}`}
+      className={`action-link text-ink ${className}`}
       {...props}
     />
   );

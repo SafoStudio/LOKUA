@@ -1,12 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 56" fill="none" stroke="#000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 56" fill="none" stroke="#b69a59" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
   <defs>
     <g id="wheat">
-      <path d="M14 44C29 35 47 27 65 23M27 36c-8 0-13-3-16-8 8-1 14 2 16 8Zm10-5c-5-6-6-11-4-16 6 4 9 10 4 16Zm0 0c8-2 13 0 17 4-7 4-13 2-17-4Zm13-6c-2-6-1-11 3-15 5 4 4 10-3 15Z" fill="#000" fill-opacity=".12"/>
-      <path d="M50 25c7-3 12-2 17 1-5 5-11 5-17-1ZM65 23c2-6 7-10 12-10-1 6-6 10-12 10Z" fill="#000" fill-opacity=".12"/>
+      <path d="M14 44C29 35 47 27 65 23M27 36c-8 0-13-3-16-8 8-1 14 2 16 8Zm10-5c-5-6-6-11-4-16 6 4 9 10 4 16Zm0 0c8-2 13 0 17 4-7 4-13 2-17-4Zm13-6c-2-6-1-11 3-15 5 4 4 10-3 15Z" fill="#e6c982" fill-opacity=".32"/>
+      <path d="M50 25c7-3 12-2 17 1-5 5-11 5-17-1ZM65 23c2-6 7-10 12-10-1 6-6 10-12 10Z" fill="#e6c982" fill-opacity=".32"/>
     </g>
   </defs>
   <use href="#wheat"/>
   <use href="#wheat" transform="translate(180 0) scale(-1 1)"/>
-  <path d="M73 37a17 17 0 1 1 34 0" fill="#000" fill-opacity=".14"/>
-  <path d="M90 5v8m-17-2 4 7m26 0 4-7M67 25l-7-4m53 4 7-4M66 38h48M64 43c11-3 17 3 26 3s15-6 26-3M72 49c10-2 13 3 18 3s8-5 18-3"/>
+  <path d="M73 37a17 17 0 1 1 34 0" fill="#efd47f" fill-opacity=".48"/>
+  <path d="M90 5v8m-17-2 4 7m26 0 4-7M67 25l-7-4m53 4 7-4"/>
+  <path d="M66 38h48M64 43c11-3 17 3 26 3s15-6 26-3M72 49c10-2 13 3 18 3s8-5 18-3" stroke="#779eaf"/>
 </svg>

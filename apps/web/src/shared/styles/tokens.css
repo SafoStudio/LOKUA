@@ -7,8 +7,12 @@
   --muted: #485e6c;
   --accent: #235c78;
   --rule: #b6c9d3;
-  --ornament: #7295ab;
+  --button-top: #386c83;
+  --button-tint: #e7f0f5;
+  --button-detail: #d2e4ed;
+  --button-mark: url('/seasons/winter-mark.svg');
   --season-ornament: url('/seasons/winter.svg');
+  --season-finish-ornament: url('/seasons/winter-finish.svg');
 }
 [data-season='spring'] {
   --canvas: #f4f8ef;
@@ -18,8 +22,12 @@
   --muted: #526248;
   --accent: #426529;
   --rule: #b9c9ac;
-  --ornament: #819b72;
+  --button-top: #53763b;
+  --button-tint: #eaf1e2;
+  --button-detail: #e8bdbe;
+  --button-mark: url('/seasons/spring-mark.svg');
   --season-ornament: url('/seasons/spring.svg');
+  --season-finish-ornament: url('/seasons/spring-finish.svg');
 }
 [data-season='summer'] {
   --canvas: #fcf8ec;
@@ -29,8 +37,12 @@
   --muted: #655b46;
   --accent: #805c20;
   --rule: #d8c8a1;
-  --ornament: #b69a59;
+  --button-top: #8e6929;
+  --button-tint: #f9efd6;
+  --button-detail: #d7e8ec;
+  --button-mark: url('/seasons/summer-mark.svg');
   --season-ornament: url('/seasons/summer.svg');
+  --season-finish-ornament: url('/seasons/summer-finish.svg');
 }
 [data-season='autumn'] {
   --canvas: #faf2ec;
@@ -40,8 +52,12 @@
   --muted: #695347;
   --accent: #8a432d;
   --rule: #d4bcae;
-  --ornament: #b77e64;
+  --button-top: #a05c46;
+  --button-tint: #f5e5da;
+  --button-detail: #efd1cc;
+  --button-mark: url('/seasons/autumn-mark.svg');
   --season-ornament: url('/seasons/autumn.svg');
+  --season-finish-ornament: url('/seasons/autumn-finish.svg');
 }
 @theme inline {
   --font-sans: var(--font-lokua-sans);
@@ -50,6 +66,7 @@
   --text-sm: 0.9375rem;
   --text-base: 1.0625rem;
   --color-canvas: var(--canvas);
+  --color-button-tint: var(--button-tint);
   --color-paper: var(--paper);
   --color-ink: var(--ink);
   --color-muted: var(--muted);

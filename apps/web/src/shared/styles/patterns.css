@@ -28,9 +28,8 @@ body {
   display: block;
   flex: none;
   width: clamp(3.25rem, 19vw, 9rem);
-  height: 2.5rem;
-  background-color: var(--ornament);
-  mask: var(--season-ornament) center / contain no-repeat;
+  height: 2.75rem;
+  background: var(--season-ornament) center / contain no-repeat;
 }
 .season-finish {
   @apply flex items-center justify-center gap-4 pt-8 pb-2;
@@ -46,8 +45,9 @@ body {
   transform: scaleX(-1);
 }
 .season-finish .season-ornament {
-  width: 6rem;
-  height: 2rem;
+  width: clamp(7rem, 42vw, 10.5rem);
+  height: 3.5rem;
+  background-image: var(--season-finish-ornament);
 }
 @media (forced-colors: active) {
   .season-ornament,
@@ -101,7 +101,7 @@ body {
 }
 @media (prefers-reduced-motion: no-preference) {
   .action-link, .primary-action, .control {
-    transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+    transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
   }
   .disclosure-trigger::before {
     transition: transform var(--disclosure-duration) var(--disclosure-ease);
@@ -147,10 +147,71 @@ body {
   @apply font-serif font-normal tracking-[-0.015em] leading-[1.08];
 }
 @utility action-link {
-  @apply inline-flex min-h-11 items-center justify-center gap-2 border border-control-rule px-4 text-accent hover:border-accent focus-visible:outline-2 focus-visible:outline-accent;
+  @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-sm border border-control-rule px-4 py-2 text-center text-accent focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-default disabled:opacity-50;
+  overflow-wrap: anywhere;
+  background-color: var(--button-tint);
+  box-shadow: inset 0 1px 0 var(--paper), 0 1px 0 color-mix(in srgb, var(--ink) 12%, transparent);
+
+  &:hover:not(:disabled):not([aria-pressed='true']) {
+    background-color: color-mix(in srgb, var(--button-tint) 90%, var(--accent));
+    border-color: var(--accent);
+  }
+
+  &[aria-pressed='true'] {
+    background-color: var(--accent);
+    border-color: var(--accent);
+    color: var(--paper);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--paper) 16%, transparent);
+  }
+
+  &:active:not(:disabled) {
+    box-shadow: inset 0 1px 2px color-mix(in srgb, var(--ink) 15%, transparent);
+  }
 }
 @utility primary-action {
-  @apply inline-flex min-h-12 cursor-pointer items-center justify-center bg-accent px-5 font-semibold text-paper hover:bg-ink disabled:cursor-default disabled:opacity-50;
+  @apply relative inline-flex min-h-12 cursor-pointer items-center justify-center rounded-sm border border-accent bg-accent px-7 py-2 text-center leading-snug font-semibold text-paper disabled:cursor-default disabled:opacity-50;
+  overflow-wrap: anywhere;
+  background-image: linear-gradient(to bottom, var(--button-top), var(--accent));
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--paper) 14%, transparent), 0 2px 0 color-mix(in srgb, var(--ink) 20%, transparent);
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset-inline-end: 0.5rem;
+    top: 50%;
+    width: 0.875rem;
+    height: 0.875rem;
+    transform: translateY(-50%);
+    background-color: var(--button-detail);
+    mask: var(--button-mark) center / contain no-repeat;
+    pointer-events: none;
+  }
+
+  &:hover:not(:disabled) {
+    background-color: var(--ink);
+    background-image: none;
+    border-color: var(--ink);
+  }
+
+  &:active:not(:disabled) {
+    box-shadow: inset 0 1px 3px color-mix(in srgb, var(--ink) 40%, transparent);
+  }
+}
+@media (forced-colors: active) {
+  .primary-action, .action-link {
+    background: ButtonFace;
+    color: ButtonText;
+    border-color: ButtonText;
+    box-shadow: none;
+  }
+  .primary-action::after {
+    display: none;
+  }
+  .action-link[aria-pressed='true'] {
+    background: Highlight;
+    color: HighlightText;
+    border-color: Highlight;
+  }
 }
 @utility text-link {
   @apply text-accent underline underline-offset-4;

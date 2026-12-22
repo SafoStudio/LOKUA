@@ -139,7 +139,7 @@ function Results({
         <div className="order-last w-full empty:hidden sm:order-none sm:w-auto">
           <CreateLink />
         </div>
-        <div role="group" aria-label="Вигляд каталогу" className="flex shrink-0 border border-rule">
+        <div role="group" aria-label="Вигляд каталогу" className="flex shrink-0 rounded-sm border border-control-rule bg-button-tint">
           {['Список', 'Карта'].map((label, index) => (
             <button
               key={label}
