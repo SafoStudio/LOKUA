@@ -63,6 +63,19 @@ describe('Ollama moderation protocol', () => {
     ]);
   });
 
+  it('attributes an exact quote to its unique source field when the model names the wrong field', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(reply([{ field: 'title', rule: 'PROFANITY', quote: 'bad text' }]))
+    );
+    await expect(
+      classifyText('http://ollama.test', {
+        title: 'Safe title',
+        description: 'bad text'
+      })
+    ).resolves.toEqual([{ field: 'description', rule: 'PROFANITY' }]);
+  });
+
   it.each([
     [{ field: 'text', rule: 'PROFANITY', quote: 'invented' }],
     [{ field: 'other', rule: 'HATE', quote: 'Hello' }],

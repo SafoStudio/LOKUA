@@ -1,0 +1,62 @@
+name: lokua-selfhosted
+
+x-production-api: &production-api
+  NODE_ENV: production
+  TRUST_PROXY_HOPS: 1
+  APP_URL: ${LOKUA_SITE_URL:?Set the public HTTPS site URL}
+  CLIENT_URL: ${LOKUA_SITE_URL:?Set the public HTTPS site URL}
+  JWT_ACCESS_SECRET: ${LOKUA_JWT_ACCESS_SECRET:?Set a dedicated access secret}
+  JWT_REFRESH_SECRET: ${LOKUA_JWT_REFRESH_SECRET:?Set a dedicated refresh secret}
+  GOOGLE_CLIENT_ID: ${LOKUA_GOOGLE_CLIENT_ID:?Set Google OAuth client ID}
+  GOOGLE_CLIENT_SECRET: ${LOKUA_GOOGLE_CLIENT_SECRET:?Set Google OAuth client secret}
+  WEBAUTHN_RP_ID: ${LOKUA_RP_ID:?Set the public site hostname}
+  BREVO_SMTP_USER: ${LOKUA_BREVO_SMTP_USER:?Set Brevo SMTP username}
+  BREVO_SMTP_KEY: ${LOKUA_BREVO_SMTP_KEY:?Set Brevo SMTP key}
+  BREVO_SENDER_EMAIL: ${LOKUA_BREVO_SENDER_EMAIL:?Set verified sender email}
+  STORAGE_PUBLIC_ENDPOINT: ${LOKUA_STORAGE_URL:?Set the public HTTPS storage URL}
+  STORAGE_IMAGE_SIGNING_SECRET: ${LOKUA_IMAGE_SIGNING_SECRET:?Set a stable signing secret}
+
+services:
+  db:
+    environment:
+      POSTGRES_PASSWORD: ${LOKUA_DB_PASSWORD:?Set a database password}
+  minio:
+    ports: !reset []
+    environment:
+      MINIO_ROOT_USER: ${LOKUA_MINIO_USER:?Set MinIO user}
+      MINIO_ROOT_PASSWORD: ${LOKUA_MINIO_PASSWORD:?Set MinIO password}
+  migrate:
+    image: lokua-api:selfhosted
+    environment:
+      <<: *production-api
+      LOCAL_SMTP_PORT: !reset null
+  api:
+    image: lokua-api:selfhosted
+    ports: !reset []
+    environment:
+      <<: *production-api
+      LOCAL_SMTP_PORT: !reset null
+  web:
+    image: lokua-web:selfhosted
+    ports: !reset []
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      SITE_URL: ${LOKUA_SITE_URL:?Set the public HTTPS site URL}
+      STORAGE_URL: ${LOKUA_STORAGE_URL:?Set the public HTTPS storage URL}
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      web:
+        condition: service_healthy
+
+volumes:
+  caddy_data:
+  caddy_config:

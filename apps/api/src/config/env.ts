@@ -15,3 +15,7 @@ export const env = parsedEnv.data;
 export const isDev = env.NODE_ENV === 'development';
 export const isProduction = env.NODE_ENV === 'production';
 export const isSecureCookies = isProduction;
+export const databaseSsl =
+  (env.DATABASE_SSL_MODE ?? (isProduction ? 'require' : 'disable')) === 'require'
+    ? { rejectUnauthorized: true }
+    : false;

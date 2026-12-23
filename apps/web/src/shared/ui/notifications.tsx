@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { uk } from '@/shared/i18n/uk';
 
 type Notice = { kind: 'error' | 'success'; message: string };
 const NotificationsContext = createContext<((notice: Notice | null) => void) | null>(null);
@@ -54,7 +55,7 @@ function NoticeToast({ notice, onDismiss }: { notice: Notice; onDismiss: () => v
       </p>
       <button
         type="button"
-        aria-label="Закрити сповіщення"
+        aria-label={uk.accessibility.dismissNotification}
         className="size-11 shrink-0 rounded text-xl text-muted hover:bg-ink/5"
         onClick={onDismiss}
       >

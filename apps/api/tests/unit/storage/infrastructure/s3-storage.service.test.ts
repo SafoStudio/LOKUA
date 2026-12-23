@@ -6,7 +6,7 @@ vi.mock('@aws-sdk/s3-request-presigner', () => ({
   getSignedUrl: (...args: unknown[]) => getSignedUrlMock(...args)
 }));
 
-import type { ListObjectsV2Command } from '@aws-sdk/client-s3';
+import type { ListObjectsV2Command, S3Client } from '@aws-sdk/client-s3';
 import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
 import { S3StorageService } from '../../../../src/modules/storage/infrastructure/index.js';
 
@@ -56,6 +56,22 @@ describe('S3StorageService', () => {
       Body: body,
       ContentType: 'image/jpeg'
     });
+  });
+
+  it('signs browser URLs using the public endpoint while keeping the internal S3 client', async () => {
+    const service = new S3StorageService({
+      ...OPTIONS,
+      endpoint: 'http://minio:9000',
+      publicEndpoint: 'http://localhost:19000'
+    });
+    getSignedUrlMock.mockResolvedValue('http://localhost:19000/signed');
+    await expect(
+      service.getSignedDownloadUrl('images/example.webp', { expiresInSeconds: 60 })
+    ).resolves.toBe('http://localhost:19000/signed');
+    const signingClient = getSignedUrlMock.mock.calls[0][0] as S3Client;
+    const endpoint = await signingClient.config.endpoint?.();
+    expect(endpoint?.hostname).toBe('localhost');
+    expect(endpoint?.port).toBe(19000);
   });
 
   it('deletes via DeleteObjectCommand', async () => {

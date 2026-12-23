@@ -9,6 +9,8 @@ import { notFound, errorHandler } from './middlewares/index.js';
 import { createDocsRouter } from './docs/index.js';
 import { requireTrustedCookieOrigin } from './modules/auth/index.js';
 import { safeError } from './common/safe-error.js';
+import { randomUUID } from 'node:crypto';
+import { createBrowserDiagnosticsRouter } from './middlewares/browser-diagnostics.js';
 
 interface AppDependencies {
   httpLogger?: typeof logger;
@@ -57,6 +59,11 @@ export function createApp({
   app.use(
     pinoHttp({
       logger: httpLogger,
+      genReqId: (_req, res) => {
+        const id = randomUUID();
+        res.setHeader('X-Request-ID', id);
+        return id;
+      },
 
       redact: {
         paths: ['req.headers.authorization', 'req.headers.cookie', 'req.headers["x-api-key"]'],
@@ -94,13 +101,15 @@ export function createApp({
   app.use(
     cors({
       origin: [new URL(env.APP_URL).origin, new URL(env.CLIENT_URL).origin],
-      credentials: true
+      credentials: true,
+      exposedHeaders: ['X-Request-ID']
     })
   );
 
   app.use(cookieParser());
   app.use(API_PREFIX, requireTrustedCookieOrigin);
   if (imageMediaRouter) app.use(`${API_PREFIX}/media`, imageMediaRouter);
+  app.use(`${API_PREFIX}/diagnostics`, createBrowserDiagnosticsRouter(httpLogger));
   app.use(express.json());
 
   app.get('/favicon.ico', (_req, res) => res.status(204).end());

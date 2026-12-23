@@ -43,7 +43,7 @@ Variable Description
 
 #### APP_URL _Public API URL_
 
-Use the public HTTPS API URL in production; account email links and OAuth callback validation use this origin.
+Use the browser-facing HTTPS origin that serves the API paths in production; account email links, image URLs and OAuth callback validation use this origin. When the Web server proxies `/api/v1/*`, this is the public Web origin.
 
 #### BIND_HOST _Network interface_
 
@@ -148,10 +148,7 @@ If no district can be resolved, the API uses the city center.
 #### STORAGE_MAX_UPLOAD_BYTES _Max upload size (default 10 MiB)_
 
 _Env is validated by Zod at startup — the process exits with an error log on invalid values._
-Production validation requires HTTPS for public API/client and OAuth/WebAuthn URLs, checks that
-callback origins match `APP_URL` and `CLIENT_URL`, checks the WebAuthn RP ID against its origin,
-requires a direct database URL for migrations, and rejects local SMTP/storage and path-style
-storage configuration. Local development keeps HTTP localhost URLs and local service addresses.
+Production validation requires HTTPS for public API/client, OAuth/WebAuthn and signed-storage URLs, checks matching callback and WebAuthn origins, requires a direct migration URL and rejects local SMTP. Managed deployments retain Cloudflare R2 and database TLS requirements. The explicit `DEPLOYMENT_MODE=self-hosted` configuration permits private-network PostgreSQL and MinIO in Docker with a separate HTTPS `STORAGE_PUBLIC_ENDPOINT`. `DATABASE_SSL_MODE` defaults to `require` in production and `disable` locally. `LOCAL_SMTP_HOST` defaults to loopback and selects the Mailpit hostname in the local Compose network when `LOCAL_SMTP_PORT` is set.
 
 ## Local development
 
@@ -161,7 +158,7 @@ From the repository root, run:
 pnpm dev:local
 ```
 
-This installs dependencies, builds and starts the Docker services including Ollama, initializes the storage buckets, and applies migrations to both local databases before starting the API in watch mode. The first Ollama build downloads the model weights. Use `pnpm setup:local` for setup alone or `pnpm api` to restart the API against prepared local services. Setup preserves an existing `apps/api/.env`.
+This installs dependencies, builds and starts the Docker services including Ollama, initializes the storage buckets, and applies migrations to both local databases before starting API and Web in watch mode. The first Ollama build downloads the model weights. Use `pnpm setup:local` for setup alone, `pnpm dev` to restart both applications or `pnpm api` to restart the API against prepared local services. Setup preserves an existing `apps/api/.env`.
 
 | Local service        | Address                                                                          |
 | -------------------- | -------------------------------------------------------------------------------- |
@@ -187,6 +184,20 @@ pnpm --filter api m:drop         # drop the schema (dev only!)
 ```
 
 Migrations live in src/db/migrations/. In dev TypeORM reads .ts directly; in production it runs compiled .js from dist/.
+
+## Local PostgreSQL backups
+
+The optional Compose `backup` profile uses the same PostgreSQL/PostGIS major version as the database. Run from the repository root:
+
+```bash
+docker compose -f infra/docker/compose.yml --profile backup up -d db-backup
+docker compose -f infra/docker/compose.yml --profile backup run --rm db-backup --once
+docker compose -f infra/docker/compose.yml --profile backup run --rm db-backup --verify
+```
+
+The service creates a custom-format archive per UTC day, checks its table of contents, and publishes it atomically to the `lokua_pgbackups` volume. It retries failures every five minutes and removes archives older than seven days after a successful backup. `--verify` restores today's archive into a uniquely named temporary database, checks the restored user and event tables, and removes the temporary database on exit. It requires database creation privileges.
+
+For stage, use dedicated database credentials, encrypted persistent backup storage independent of the primary database host, and an isolated restore target. Monitor backup failures and perform regular restore drills. A local Docker volume protects against database corruption or accidental schema changes but depends on the local host.
 
 ## Demo data
 
@@ -357,7 +368,9 @@ Database: Neon (PostgreSQL)
 
 Storage: Cloudflare R2 (S3-compatible)
 
-Frontend: Cloudflare Pages
+Frontend: Vercel Next.js SSR, or a separate Render Node web service
+
+The [infrastructure guide](../../infra/README.md) contains provider templates and the full Docker deployment, including the self-hosted HTTPS configuration.
 
 _Neon Runtime — pooled connection string (-pooler in the host) + ?sslmode=require&connect_timeout=10. PgBouncer runs in transaction mode, so the TypeORM client pool in data-source.ts is capped at 10._
 
@@ -373,11 +386,11 @@ In Render set:
 - PORT is provided by Render
 - BIND_HOST=0.0.0.0
 - TRUST_PROXY_HOPS=1
-- APP_URL=https://<public-api-domain>
+- APP_URL=https://<frontend-domain> (public browser-facing origin through the API rewrite)
 - CLIENT_URL=https://<frontend-domain>
 - DATABASE_URL=<pooled>
 - DATABASE_URL_DIRECT=<direct>
-- Google redirect URI: `https://<public-api-domain>/api/v1/auth/google/callback`
+- Google redirect URI: `https://<frontend-domain>/api/v1/auth/google/callback`
 - Google success redirect and `WEBAUTHN_ORIGIN`: the frontend origin
 - `WEBAUTHN_RP_ID`: frontend hostname or its parent domain
 - Brevo SMTP credentials and sender address
@@ -418,7 +431,7 @@ deployed frontend origin and the exact methods and headers used by the browser.
 
 Render
 
-- Build: pnpm install && pnpm --filter api build
+- Build: pnpm install --frozen-lockfile --prod=false && pnpm build:api
 - Start: pnpm --filter api start (runs dist/server.js)
 
 _Render Health Check Path: /ready_
@@ -578,9 +591,9 @@ automated filter and can still make classification errors. Run opt-in live check
 setting `CONTENT_MODERATION_LIVE_TEST_URL` and executing
 `pnpm --filter api exec vitest run --project unit tests/unit/moderation/text-moderation.live.test.ts`.
 
-Moderation live tests also require the local, ignored file
-`tests/unit/moderation/text-moderation.live.cases.json`. Share it privately with developers who
-need the real examples. Without this file the suite is skipped with an explanatory test name.
+Moderation live tests use the local, ignored file
+`tests/unit/moderation/text-moderation.live.cases.json` when present, or the bundled synthetic
+fixtures otherwise. Share private examples only with developers who need them.
 For a new set, copy `text-moderation.live.cases.example.json` next to it without `.example` in
 the name, then replace the rejection placeholders with your private examples. The example file
 documents the structure; its placeholders are not a working rejection dataset. Each case uses
@@ -670,3 +683,17 @@ For example, given «Настільні ігри у Києві в суботу �
 | 503    | Show that the assistant is temporarily unavailable and keep manual entry usable.                                       |
 
 The current contract returns a single set of suggestions. Conversation history and a dedicated off-topic response are outside this endpoint's contract. See the [assistant API schema](docs/openapi/paths/assistant.yaml), [geolocation API](docs/openapi/paths/geolocation.yaml), and [event creation API](docs/openapi/paths/events.yaml).
+
+Run the 40-case Ukrainian assistant benchmark with `ASSISTANT_LIVE_TEST_URL` set to an Ollama origin:
+
+```bash
+pnpm --filter api benchmark:assistant
+```
+
+Set `ASSISTANT_BENCHMARK_CONCURRENCY=2` to measure parallel model calls (supported range 1–4). Results include per-field correct, missing, unexpected and wrong counts, failed calls, and p50/p95 latency. This directly exercises Ollama and the extraction logic; the authenticated API enforces its existing shared PostgreSQL generation slots and per-account minute limit. Use workload measurements before setting a daily quota.
+
+For read-only latency measurements against a running API, use `node apps/api/scripts/benchmark-public-reads.mjs` from the repository root. `BENCHMARK_API_ORIGIN`, `BENCHMARK_REQUESTS`, and `BENCHMARK_CONCURRENCY` select the origin, requests per endpoint and concurrent clients. It reports successful-response p50/p95, failures and throughput for the catalog, map and categories. The default is 100 requests per endpoint with 10 concurrent clients against localhost.
+
+## Browser diagnostics
+
+The API generates a UUID `X-Request-ID` for each HTTP request and includes it in structured request logs. The web client sends a bounded failure category, server request ID when available, and HTTP status to `POST /api/v1/diagnostics/browser`. Reports omit content, paths, query strings, stacks, account identifiers and credentials. The API rate limits reports and logs the strictly validated fields for correlation. Configure centralized log retention and access on the deployment platform.

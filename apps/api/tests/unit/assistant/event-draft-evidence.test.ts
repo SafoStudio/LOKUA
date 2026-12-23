@@ -4,10 +4,12 @@ import {
   capacityFrom,
   formatFrom,
   groundedProse,
+  itemsFrom,
   locationFrom,
   participationFrom,
   priceFrom,
-  sourcePhrase
+  sourcePhrase,
+  timeFrom
 } from '../../../src/modules/assistant/event-draft-evidence.js';
 
 describe('Source evidence normalization', () => {
@@ -58,10 +60,17 @@ describe('Source evidence normalization', () => {
     expect(capacityFrom('1.5 seats')).toBeNull();
     expect(capacityFrom('2147483648 місць')).toBeNull();
     expect(capacityFrom('10 місць або 20 місць')).toBeNull();
+    expect(capacityFrom('12 або 20 місць')).toBeNull();
     expect(locationFrom('у суботу о 18:00')).toBeNull();
     expect(locationFrom('вул. Середня, 5')).toBe('вул. Середня, 5');
     expect(locationFrom('у Львові')).toBe('у Львові');
     expect(locationFrom('Шаховий клуб', 'Шаховий клуб')).toBeNull();
+    expect(locationFrom('місце поки невідоме')).toBeNull();
+    expect(locationFrom('Футбол у неділю')).toBeNull();
+    expect(timeFrom('пробіжка')).toBeNull();
+    expect(timeFrom('завтра о 7:00')).toBe('завтра о 7:00');
+    expect(itemsFrom('наживо', 'Тренування наживо')).toBeNull();
+    expect(itemsFrom('воду', 'Принести воду')).toBe('воду');
   });
 
   it('falls back to the original text when generated prose adds a price or an age rule', () => {

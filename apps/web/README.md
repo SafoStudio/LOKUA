@@ -62,21 +62,15 @@ The API enforces access, age, capacity, visibility and account status. Exact mee
 
 Requirements: Node.js 24, pnpm 12.16.1 and Docker with Compose v2 for the local API infrastructure. Run commands from the repository root.
 
-1. Start the backend infrastructure and API:
+1. Initialize the backend infrastructure and start both applications:
 
    ```bash
    pnpm dev:local
    ```
 
-2. In a separate terminal, start the frontend:
+2. Open [http://localhost:5173](http://localhost:5173). The API defaults to [http://localhost:3003](http://localhost:3003), with [interactive API documentation](http://localhost:3003/docs). Local email is available in [Mailpit](http://localhost:8025).
 
-   ```bash
-   pnpm web
-   ```
-
-3. Open [http://localhost:5173](http://localhost:5173). The API defaults to [http://localhost:3003](http://localhost:3003), with [interactive API documentation](http://localhost:3003/docs). Local email is available in [Mailpit](http://localhost:8025).
-
-When infrastructure is already running, `pnpm api` starts the API only. See the [backend setup guide](../api/README.md#local-development) for container setup and recovery. For fresh local sample events when needed, use `pnpm --filter api demo:refresh` in the local demo database.
+When infrastructure is already running, `pnpm dev` starts API and Web, while `pnpm api` or `pnpm web` starts one application. See the [infrastructure guide](../../infra/README.md) for managed and full Docker deployments. For fresh local sample events when needed, use `pnpm --filter api demo:refresh` in the local demo database.
 
 ## Configuration
 
@@ -153,6 +147,8 @@ Run from the monorepo root:
 | `pnpm --filter web start`         | Start the production build on port 5173                    |
 
 The SSR integration suite verifies rendered HTML, anonymous cache reuse, fresh event details, canonical redirects, sitemap pagination, private-route metadata and isolation of member-only data. The unit suite covers API schema validation, HTTP transport, session refresh, map filters and seasonal behavior. Backend business-rule tests are in `apps/api/tests`.
+
+With the local API and Web running, set `BROWSER_SMOKE_EXECUTABLE` to a Chrome or Edge executable and run `node tests/browser-smoke.mjs` from `apps/web`. The script exercises the home, login and registration routes at 360, 768 and 1440 pixels in all four seasonal themes, checks headings, keyboard skip focus, labels and horizontal overflow, and reports observed LCP. The default origin is `http://localhost:5173`; override it with `BROWSER_SMOKE_URL`.
 
 ## SEO, accessibility and performance
 

@@ -1,4 +1,5 @@
 'use client';
+import { uk } from '@/shared/i18n/uk';
 import { useSearchParams } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { Screen } from '@/modules/account/screen';
@@ -163,7 +164,7 @@ function Steps({ next }: { next: string }) {
         className="primary-action"
         disabled={action.pending || state.loading || (index === 1 && !hasPhoto)}
       >
-        {index < 0 || index === 4 ? 'Завершити' : 'Далі'}
+        {index < 0 || index === 4 ? uk.action.finish : uk.action.next}
       </button>
     </form>
   );

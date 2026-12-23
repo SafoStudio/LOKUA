@@ -1,6 +1,13 @@
 import type { NextConfig } from 'next';
+import { resolve } from 'node:path';
 
 const nextConfig: NextConfig = {
+  ...(process.env.NEXT_STANDALONE === '1'
+    ? {
+        output: 'standalone',
+        outputFileTracingRoot: resolve(import.meta.dirname, '../..')
+      }
+    : {}),
   images: { qualities: [75, 90] },
   agentRules: false,
   experimental: { agentUpgrade: false },

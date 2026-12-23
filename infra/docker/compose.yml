@@ -23,7 +23,7 @@ services:
       POSTGRES_PASSWORD: lokua
       POSTGRES_DB: lokua
     ports:
-      - '5432:5432'
+      - '127.0.0.1:5432:5432'
     volumes:
       - lokua_pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -41,7 +41,7 @@ services:
       POSTGRES_PASSWORD: lokua
       POSTGRES_DB: lokua_test
     ports:
-      - '5433:5432'
+      - '127.0.0.1:5433:5432'
     tmpfs:
       - /var/lib/postgresql/data
     healthcheck:
@@ -49,6 +49,24 @@ services:
       interval: 3s
       timeout: 3s
       retries: 5
+
+  db-backup:
+    profiles: ['backup']
+    image: postgis/postgis:16-3.4-alpine
+    restart: unless-stopped
+    environment:
+      PGHOST: db
+      PGUSER: lokua
+      PGPASSWORD: lokua
+      PGDATABASE: lokua
+      BACKUP_DIR: /backups
+    volumes:
+      - lokua_pgbackups:/backups
+      - ./postgres-backup.sh:/usr/local/bin/postgres-backup.sh:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    entrypoint: ['sh', '/usr/local/bin/postgres-backup.sh']
 
   pgadmin:
     image: dpage/pgadmin4:latest
@@ -58,7 +76,7 @@ services:
       PGADMIN_DEFAULT_EMAIL: admin@gmail.com
       PGADMIN_DEFAULT_PASSWORD: admin
     ports:
-      - '5050:80'
+      - '127.0.0.1:5050:80'
     depends_on:
       db:
         condition: service_healthy
@@ -73,8 +91,8 @@ services:
       MINIO_ROOT_USER: lokua
       MINIO_ROOT_PASSWORD: lokua_secret
     ports:
-      - '9000:9000'
-      - '9001:9001'
+      - '127.0.0.1:9000:9000'
+      - '127.0.0.1:9001:9001'
     volumes:
       - lokua_minio_data:/data
     command: server /data --console-address ":9001"
@@ -117,6 +135,7 @@ services:
 
 volumes:
   lokua_pgdata:
+  lokua_pgbackups:
   lokua_pgadmin:
   lokua_minio_data:
   lokua_mailpit_data:

@@ -2,34 +2,24 @@ import { useEffect, useRef, useState } from 'react';
 import { api, ApiError } from './request';
 import { usePageLoading } from '@/shared/ui/loader';
 import type { ZodType } from 'zod';
+import { apiErrors, uk } from '@/shared/i18n/uk';
 export { api, ApiError, sessionExpired } from './request';
 export type Envelope<T> = { data: T };
 export type Choice = { id: string; name: string };
 export function message(error: unknown) {
   if (error instanceof ApiError) {
-    if (error.message === 'The organizer can pin at most three reviews')
-      return 'Уже закріплено три відгуки. Спершу відкріпіть один у профілі організатора.';
-    if (error.message === 'Comment posting limit exceeded')
-      return 'Можна надіслати до 20 коментарів за годину. Спробуйте пізніше.';
-    if (error.message === 'Upcoming event limit reached')
-      return 'Можна мати до 10 майбутніх опублікованих подій.';
-    if (error.message === 'Event must start between one hour and six months from now')
-      return 'Початок має бути не раніше ніж за годину і не пізніше ніж через шість місяців.';
-    if (error.message === 'Address could not be geocoded')
-      return 'Адресу не знайдено. Уточніть назву вулиці та номер будинку.';
-    if (error.message === 'Minimum registration age is 14')
-      return 'Для реєстрації потрібно мати щонайменше 14 років.';
+    if (Object.hasOwn(apiErrors, error.message)) return apiErrors[error.message]!;
     if (/[а-яіїє]/i.test(error.message)) return error.message;
-    if (error.status === 404) return 'Запис недоступний або його видалено.';
-    if (error.status === 429) return 'Забагато спроб. Спробуйте пізніше.';
-    if (error.status === 401) return 'Перевірте дані для входу або увійдіть повторно.';
-    if (error.status === 403) return 'Ця дія недоступна для вашого акаунта.';
-    if (error.status === 409) return 'Дані змінилися. Оновіть сторінку та перевірте статус.';
-    if (error.status < 500) return 'Перевірте введені дані та спробуйте ще раз.';
+    if (error.status === 404) return uk.error.missing;
+    if (error.status === 429) return uk.error.rateLimit;
+    if (error.status === 401) return uk.error.unauthorized;
+    if (error.status === 403) return uk.error.forbidden;
+    if (error.status === 409) return uk.error.conflict;
+    if (error.status < 500) return uk.error.invalid;
   }
   if (error instanceof Error && error.name === 'NotAllowedError')
-    return 'Вхід із ключем доступу скасовано або ключ недоступний.';
-  return 'Не вдалося виконати дію. Спробуйте ще раз.';
+    return uk.error.passkey;
+  return uk.error.generic;
 }
 type ResourceState<T> = {
   response?: { key: string; error?: string };
@@ -67,7 +57,7 @@ export function useResource<T>(
       });
     }
     const timeout = window.setTimeout(() => {
-      fail(new ApiError(408, 'Час очікування відповіді минув. Спробуйте ще раз.'));
+      fail(new ApiError(408, uk.error.timeout));
       active = false;
       controller.abort();
       finish();
@@ -135,7 +125,7 @@ export function useAction(onError?: (text: string) => void) {
 }
 export async function upload(file: File, scope: 'PROFILE' | 'EVENT') {
   if (file.size > 5 * 1024 * 1024 || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type))
-    throw new ApiError(400, 'Оберіть JPG, PNG або WebP до 5 МБ.');
+    throw new ApiError(400, uk.error.image);
   return (await api<Envelope<{ url: string }>>('/api/v1/media/images?scope=' + scope, 'POST', file))
     .data.url;
 }

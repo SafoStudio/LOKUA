@@ -1,4 +1,5 @@
 import { api, useAction } from '@/shared/api/member';
+import { uk } from '@/shared/i18n/uk';
 import { Button } from '@/shared/ui/controls';
 import type { Review } from '../api/review';
 
@@ -57,9 +58,9 @@ export function ReviewForm({
       </label>
       <div className="flex gap-2">
         <Button type="submit" disabled={action.pending}>
-          {review ? 'Зберегти' : 'Залишити відгук'}
+          {review ? uk.action.save : 'Залишити відгук'}
         </Button>
-        {cancel && <Button onClick={cancel}>Скасувати</Button>}
+        {cancel && <Button onClick={cancel}>{uk.action.cancel}</Button>}
       </div>
       {action.error && <p role="alert">{action.error}</p>}
     </form>

@@ -1,4 +1,5 @@
 'use client';
+import { uk } from '@/shared/i18n/uk';
 import { useState } from 'react';
 import Link from 'next/link';
 import { Gate, useSession } from '@/modules/account/session';
@@ -113,7 +114,7 @@ function ReportDetail({ id, changed }: { id: string; changed: () => void }) {
                   )
                 }
               >
-                {status === 'RESOLVED' ? 'Закрити' : 'Відхилити'}
+                {status === 'RESOLVED' ? uk.action.close : 'Відхилити'}
               </Button>
             ))
           ) : (

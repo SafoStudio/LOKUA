@@ -39,6 +39,25 @@ describe('API Infrastructure, Security & Error Handling', () => {
     expect(res.body.status).toBe('ok');
     expect(res.body.service).toBe('lokua-api');
     expect(res.body.timestamp).toBeDefined();
+    expect(res.headers['x-request-id']).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it('correlates browser diagnostics with server-generated request IDs and rejects extra data', async () => {
+    const { app } = createTestApp();
+    const health = await request(app).get('/health').set('X-Request-ID', 'untrusted');
+    const requestId = health.headers['x-request-id'];
+    expect(requestId).not.toBe('untrusted');
+    const accepted = await request(app).post('/api/v1/diagnostics/browser').send({
+      kind: 'api-failure',
+      requestId,
+      status: 503
+    });
+    expect(accepted.status).toBe(204);
+    const rejected = await request(app).post('/api/v1/diagnostics/browser').send({
+      kind: 'runtime',
+      message: 'private data'
+    });
+    expect(rejected.status).toBe(400);
   });
 
   it('returns 404 AppError with route name when endpoint does not exist', async () => {

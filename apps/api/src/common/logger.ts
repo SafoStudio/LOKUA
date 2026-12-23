@@ -24,16 +24,17 @@ export const loggerOptions: LoggerOptions = {
   },
   level: isTest ? 'silent' : (process.env.LOG_LEVEL ?? 'info'),
 
-  transport: isDevelopment
-    ? {
-        target: 'pino-pretty',
-        options: {
-          colorize: true,
-          translateTime: 'SYS:standard',
-          ignore: 'pid,hostname'
+  transport:
+    isDevelopment && process.env.LOG_PRETTY !== 'false'
+      ? {
+          target: 'pino-pretty',
+          options: {
+            colorize: true,
+            translateTime: 'SYS:standard',
+            ignore: 'pid,hostname'
+          }
         }
-      }
-    : undefined
+      : undefined
 };
 
 export const logger = pino(loggerOptions);

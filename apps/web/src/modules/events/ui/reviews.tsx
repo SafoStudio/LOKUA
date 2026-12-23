@@ -1,4 +1,5 @@
 'use client';
+import { uk } from '@/shared/i18n/uk';
 import Link from 'next/link';
 import { useState } from 'react';
 import { useSession } from '@/modules/account/session';
@@ -107,9 +108,9 @@ export function ReviewItem({
             </label>
             <div className="flex gap-2">
               <Button type="submit" disabled={action.pending}>
-                Зберегти
+                {uk.action.save}
               </Button>
-              <Button onClick={() => setMode(undefined)}>Скасувати</Button>
+              <Button onClick={() => setMode(undefined)}>{uk.action.cancel}</Button>
             </div>
           </form>
         </Reveal>

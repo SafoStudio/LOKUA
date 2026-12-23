@@ -1,4 +1,5 @@
 'use client';
+import { uk } from '@/shared/i18n/uk';
 import { instant, kyivTime, zone } from '@/modules/events/api/kyiv-time';
 import { useState, useRef, type ChangeEvent } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
@@ -519,7 +520,7 @@ function Editor({ draft }: { draft?: Draft }) {
       <div className="flex flex-wrap gap-2">
         {step > 0 && (
           <Button disabled={action.pending} onClick={() => move(step - 1)}>
-            Назад
+            {uk.action.back}
           </Button>
         )}
         {step === 3 && !published && (
@@ -528,7 +529,7 @@ function Editor({ draft }: { draft?: Draft }) {
           </Button>
         )}
         <button className="primary-action" type="submit" value="publish" disabled={action.pending}>
-          {step === 3 ? (published ? 'Зберегти зміни' : 'Опублікувати') : 'Далі'}
+          {step === 3 ? (published ? uk.action.saveChanges : 'Опублікувати') : uk.action.next}
         </button>
       </div>
     </form>

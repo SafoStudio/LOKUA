@@ -1,4 +1,5 @@
 'use client';
+import { uk } from '@/shared/i18n/uk';
 import Link from 'next/link';
 import { useState } from 'react';
 import { Gate } from '@/modules/account/session';
@@ -90,7 +91,7 @@ function Inbox() {
       <div className="flex gap-2">
         {cursor && (
           <Button disabled={list.loading} onClick={() => setCursors(cursors.slice(0, -1))}>
-            Назад
+            {uk.action.back}
           </Button>
         )}
         {list.data?.pagination.nextCursor && (
@@ -98,7 +99,7 @@ function Inbox() {
             disabled={list.loading}
             onClick={() => setCursors([...cursors, list.data!.pagination.nextCursor!])}
           >
-            Далі
+            {uk.action.next}
           </Button>
         )}
       </div>

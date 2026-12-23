@@ -17,6 +17,8 @@ import { brandIcon } from '@/shared/ui/brand';
 import { SeasonFinish } from '@/shared/ui/season-ornament';
 import { privateRobots, siteDescription, siteTitle, siteUrl } from '@/shared/seo/site';
 import { WebVitals } from '@/shared/ui/web-vitals';
+import { BrowserDiagnostics } from '@/shared/ui/browser-diagnostics';
+import { uk } from '@/shared/i18n/uk';
 
 const serif = localFont({
   src: '../shared/styles/fonts/Alegreya-Variable.woff2',
@@ -65,9 +67,10 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     >
       <body className="flex min-h-dvh flex-col bg-canvas font-sans text-base text-ink antialiased">
         <a className="skip-link" href="#main-content">
-          Перейти до основного вмісту
+          {uk.accessibility.skipToContent}
         </a>
         {process.env.NEXT_PUBLIC_WEB_VITALS_DEBUG === '1' && <WebVitals />}
+        <BrowserDiagnostics />
         <SeasonProvider initialPreference={preference}>
           <NotificationProvider>
             <LoadingProvider>
