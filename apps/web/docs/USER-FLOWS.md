@@ -91,6 +91,7 @@ Related requirements: FR-FEED-01–08, FR-PAGE-01–04, FR-AUTH-01–04, FR-ONB-
 Related requirements: FR-AUTH-01–08, FR-ONB-01–04.
 
 1. Start registration using email. Open the proof link from the email and accept the terms before creating a passkey or password. The registration screen supports resend and Google signup with consent.
+   The registration email request returns the same neutral response for existing and new email addresses. An account is created only after proof of mailbox ownership or a verified Google registration with terms accepted.
 2. Complete the profile steps in order: birth date, name/main photo, city, at least three interests, optional bio/languages/social links.
 3. The API validates the minimum age of 14, the questionnaire and image constraints. An incomplete profile is redirected to onboarding when opening protected screens.
 4. Finish the questionnaire. The default destination is the feed with «За твоїми інтересами»; a pending event or editor destination is retained.
@@ -154,10 +155,21 @@ Related requirements: FR-SAFE-01–02, FR-ADM-01–06.
 1. A completed member can report an event, comment, review or profile through the content action, selecting a reason and supplying details where required.
 2. Block a user from an eligible profile/participant context. Reverse the block from account settings. The API restricts visibility and participation based on blocking and moderation rules.
 3. An administrator opens `/admin`, filters the report queue, claims a report, evaluates content and resolves or rejects it. The API supports hiding and restoring moderated content.
+   `RESOLVED` and `REJECTED` are terminal report statuses; `REJECTED` represents a dismissed complaint.
 4. Administrators can restrict or restore an account, correct a birth date with an audit reason, maintain dictionaries and inspect statistics. Temporary blocks expire through the backend worker.
 5. The administration screen exposes API health and database readiness checks; archived discussion is accessible through administrative event review.
 
 ## 4. Status transitions
+
+### Current privacy and participation rules
+
+The exact venue and online URL are available to the organizer, administrator and eligible approved participants. The public map and outsider event details use approximate coordinates. The legacy `hideExactAddress` field in the API and database also controls whether another organizer may reuse a referenced venue, so removing it requires migrating that behavior and existing records.
+
+The public organizer summary and event/person previews expose basic identification and the main avatar subject to visibility and account status. The full participant profile (calculated age, additional photos, languages, interests, bio and HTTP(S) social links) is available in the organizer's application queue or participant roster and to eligible approved participants in that roster. Self-service profile access is authenticated. The date of birth itself is never a roster field. Additional restrictions for minors in the roster require product approval.
+
+An active, verified member must complete onboarding to comment. Approved participants retain their recorded place when a user block is created; the block affects discovery and new participation eligibility. Voluntary withdrawal permits an eligible later application or free join. New entries use the current participation mode. Existing pending applications retain their original entry mode and can be approved or rejected by the organizer, subject to eligibility and available capacity.
+
+An administrator's birth-date correction synchronizes an unfinished questionnaire once its date step has been completed. The existing age checks prohibit completing onboarding, joining or organizing below the applicable age limit. Policy for account access and existing bookings after an under-14 correction remains subject to product approval.
 
 The following diagrams describe the visible lifecycle. Backend policy determines which transitions are allowed, including ownership, time and capacity.
 

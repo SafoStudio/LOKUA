@@ -188,6 +188,20 @@ pnpm --filter api m:drop         # drop the schema (dev only!)
 
 Migrations live in src/db/migrations/. In dev TypeORM reads .ts directly; in production it runs compiled .js from dist/.
 
+## Local PostgreSQL backups
+
+The optional Compose `backup` profile uses the same PostgreSQL/PostGIS major version as the database. Run from the repository root:
+
+```bash
+docker compose -f infra/docker/compose.yml --profile backup up -d db-backup
+docker compose -f infra/docker/compose.yml --profile backup run --rm db-backup --once
+docker compose -f infra/docker/compose.yml --profile backup run --rm db-backup --verify
+```
+
+The service creates a custom-format archive per UTC day, checks its table of contents, and publishes it atomically to the `lokua_pgbackups` volume. It retries failures every five minutes and removes archives older than seven days after a successful backup. `--verify` restores today's archive into a uniquely named temporary database, checks the restored user and event tables, and removes the temporary database on exit. It requires database creation privileges.
+
+For stage, use dedicated database credentials, encrypted persistent backup storage independent of the primary database host, and an isolated restore target. Monitor backup failures and perform regular restore drills. A local Docker volume protects against database corruption or accidental schema changes but depends on the local host.
+
 ## Demo data
 
 From the repository root, after configuring `apps/api/.env` and starting local PostgreSQL:
@@ -578,9 +592,9 @@ automated filter and can still make classification errors. Run opt-in live check
 setting `CONTENT_MODERATION_LIVE_TEST_URL` and executing
 `pnpm --filter api exec vitest run --project unit tests/unit/moderation/text-moderation.live.test.ts`.
 
-Moderation live tests also require the local, ignored file
-`tests/unit/moderation/text-moderation.live.cases.json`. Share it privately with developers who
-need the real examples. Without this file the suite is skipped with an explanatory test name.
+Moderation live tests use the local, ignored file
+`tests/unit/moderation/text-moderation.live.cases.json` when present, or the bundled synthetic
+fixtures otherwise. Share private examples only with developers who need them.
 For a new set, copy `text-moderation.live.cases.example.json` next to it without `.example` in
 the name, then replace the rejection placeholders with your private examples. The example file
 documents the structure; its placeholders are not a working rejection dataset. Each case uses
@@ -670,3 +684,17 @@ For example, given «Настільні ігри у Києві в суботу �
 | 503    | Show that the assistant is temporarily unavailable and keep manual entry usable.                                       |
 
 The current contract returns a single set of suggestions. Conversation history and a dedicated off-topic response are outside this endpoint's contract. See the [assistant API schema](docs/openapi/paths/assistant.yaml), [geolocation API](docs/openapi/paths/geolocation.yaml), and [event creation API](docs/openapi/paths/events.yaml).
+
+Run the 40-case Ukrainian assistant benchmark with `ASSISTANT_LIVE_TEST_URL` set to an Ollama origin:
+
+```bash
+pnpm --filter api benchmark:assistant
+```
+
+Set `ASSISTANT_BENCHMARK_CONCURRENCY=2` to measure parallel model calls (supported range 1–4). Results include per-field correct, missing, unexpected and wrong counts, failed calls, and p50/p95 latency. This directly exercises Ollama and the extraction logic; the authenticated API enforces its existing shared PostgreSQL generation slots and per-account minute limit. Use workload measurements before setting a daily quota.
+
+For read-only latency measurements against a running API, use `node apps/api/scripts/benchmark-public-reads.mjs` from the repository root. `BENCHMARK_API_ORIGIN`, `BENCHMARK_REQUESTS`, and `BENCHMARK_CONCURRENCY` select the origin, requests per endpoint and concurrent clients. It reports successful-response p50/p95, failures and throughput for the catalog, map and categories. The default is 100 requests per endpoint with 10 concurrent clients against localhost.
+
+## Browser diagnostics
+
+The API generates a UUID `X-Request-ID` for each HTTP request and includes it in structured request logs. The web client sends a bounded failure category, server request ID when available, and HTTP status to `POST /api/v1/diagnostics/browser`. Reports omit content, paths, query strings, stacks, account identifiers and credentials. The API rate limits reports and logs the strictly validated fields for correlation. Configure centralized log retention and access on the deployment platform.

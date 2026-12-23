@@ -154,6 +154,8 @@ Run from the monorepo root:
 
 The SSR integration suite verifies rendered HTML, anonymous cache reuse, fresh event details, canonical redirects, sitemap pagination, private-route metadata and isolation of member-only data. The unit suite covers API schema validation, HTTP transport, session refresh, map filters and seasonal behavior. Backend business-rule tests are in `apps/api/tests`.
 
+With the local API and Web running, set `BROWSER_SMOKE_EXECUTABLE` to a Chrome or Edge executable and run `node tests/browser-smoke.mjs` from `apps/web`. The script exercises the home, login and registration routes at 360, 768 and 1440 pixels in all four seasonal themes, checks headings, keyboard skip focus, labels and horizontal overflow, and reports observed LCP. The default origin is `http://localhost:5173`; override it with `BROWSER_SMOKE_URL`.
+
 ## SEO, accessibility and performance
 
 Public event URLs use canonical slugs and metadata with Open Graph, Twitter cards, structured data and breadcrumbs. Public HTTPS deployments expose a sitemap and robots directives. Local development and protected routes use `noindex`. The application manifest supplies icons and the application name.
