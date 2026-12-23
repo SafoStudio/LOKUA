@@ -50,6 +50,24 @@ services:
       timeout: 3s
       retries: 5
 
+  db-backup:
+    profiles: ['backup']
+    image: postgis/postgis:16-3.4-alpine
+    restart: unless-stopped
+    environment:
+      PGHOST: db
+      PGUSER: lokua
+      PGPASSWORD: lokua
+      PGDATABASE: lokua
+      BACKUP_DIR: /backups
+    volumes:
+      - lokua_pgbackups:/backups
+      - ./postgres-backup.sh:/usr/local/bin/postgres-backup.sh:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    entrypoint: ['sh', '/usr/local/bin/postgres-backup.sh']
+
   pgadmin:
     image: dpage/pgadmin4:latest
     container_name: lokua-pgadmin
@@ -117,6 +135,7 @@ services:
 
 volumes:
   lokua_pgdata:
+  lokua_pgbackups:
   lokua_pgadmin:
   lokua_minio_data:
   lokua_mailpit_data:
