@@ -72,6 +72,9 @@ export const endpoints = {
     health: '/health',
     ready: '/ready'
   },
+  diagnostics: {
+    browser: '/api/v1/diagnostics/browser'
+  },
   events: {
     events: '/api/v1/events',
     eventsMe: '/api/v1/events/me',

@@ -1,4 +1,5 @@
 'use client';
+import { uk } from '@/shared/i18n/uk';
 import { EnrollPasskey } from '@/modules/account/enroll-passkey';
 import { BlockSettings } from '@/modules/account/blocks';
 import { Credentials } from '@/modules/account/credentials';
@@ -69,7 +70,7 @@ function Edit() {
         <Interests initial={p.interestIds} />
         <OptionalProfileFields initial={p} />
         <button className="primary-action" disabled={action.pending}>
-          Зберегти зміни
+          {uk.action.saveChanges}
         </button>
         {action.error && <p role="alert">{action.error}</p>}
       </form>

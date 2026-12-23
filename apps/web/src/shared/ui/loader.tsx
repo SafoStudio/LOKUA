@@ -1,4 +1,5 @@
 'use client';
+import { uk } from '@/shared/i18n/uk';
 
 import {
   createContext,
@@ -56,7 +57,7 @@ export function LoadingProvider({ children }: { children: ReactNode }) {
         >
           <span className="inline-flex items-center gap-2 border border-rule bg-paper px-3 py-2 text-sm text-muted">
             <span aria-hidden="true" className="loader-mark" />
-            Завантаження…
+            {uk.accessibility.loading}
           </span>
         </div>
       )}

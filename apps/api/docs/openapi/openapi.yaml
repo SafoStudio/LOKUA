@@ -36,6 +36,7 @@ info:
     Most operations return `{ "data": ... }`. Paginated lists also include
     `pagination`. Sign-in and `/auth/me` return `{ "user": ... }`.
     Error responses contain `status` and `message`. Validation errors also include `details`.
+    Each API response includes a server-generated `X-Request-ID` header for log correlation.
 
     ### Automated text moderation
 

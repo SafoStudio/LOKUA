@@ -45,3 +45,29 @@
               required: [status]
               properties:
                 status: { type: string, const: unavailable }
+
+/api/v1/diagnostics/browser:
+  post:
+    tags: [Health]
+    summary: Report a browser diagnostic
+    description: Accepts a bounded anonymous diagnostic containing only a failure category, optional API request UUID and HTTP status. Rate limited by source IP.
+    security: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [kind]
+            properties:
+              kind:
+                type: string
+                enum: [runtime, unhandled-rejection, api-failure, network-failure]
+              requestId: { type: string, format: uuid }
+              status: { type: integer, minimum: 400, maximum: 599 }
+    responses:
+      '204': { description: Diagnostic accepted }
+      '400': { description: Invalid diagnostic }
+      '413': { description: Payload too large }
+      '429': { description: Rate limit exceeded }

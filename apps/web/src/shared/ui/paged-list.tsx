@@ -1,4 +1,5 @@
 'use client';
+import { uk } from '@/shared/i18n/uk';
 import { useState, type ReactNode } from 'react';
 import { useResource } from '@/shared/api/member';
 import { Button } from './controls';
@@ -44,7 +45,7 @@ export function PagedList<T extends { id: string }, Metadata = unknown>({
       <div className="flex gap-2">
         {cursor && (
           <Button disabled={page.loading} onClick={() => setCursors(cursors.slice(0, -1))}>
-            Назад
+            {uk.action.back}
           </Button>
         )}
         {page.data?.pagination.nextCursor && (
@@ -52,7 +53,7 @@ export function PagedList<T extends { id: string }, Metadata = unknown>({
             disabled={page.loading}
             onClick={() => setCursors([...cursors, page.data!.pagination.nextCursor!])}
           >
-            Далі
+            {uk.action.next}
           </Button>
         )}
       </div>
