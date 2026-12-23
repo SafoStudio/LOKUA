@@ -43,7 +43,7 @@ Variable Description
 
 #### APP_URL _Public API URL_
 
-Use the public HTTPS API URL in production; account email links and OAuth callback validation use this origin.
+Use the browser-facing HTTPS origin that serves the API paths in production; account email links, image URLs and OAuth callback validation use this origin. When the Web server proxies `/api/v1/*`, this is the public Web origin.
 
 #### BIND_HOST _Network interface_
 
@@ -148,10 +148,7 @@ If no district can be resolved, the API uses the city center.
 #### STORAGE_MAX_UPLOAD_BYTES _Max upload size (default 10 MiB)_
 
 _Env is validated by Zod at startup — the process exits with an error log on invalid values._
-Production validation requires HTTPS for public API/client and OAuth/WebAuthn URLs, checks that
-callback origins match `APP_URL` and `CLIENT_URL`, checks the WebAuthn RP ID against its origin,
-requires a direct database URL for migrations, and rejects local SMTP/storage and path-style
-storage configuration. Local development keeps HTTP localhost URLs and local service addresses.
+Production validation requires HTTPS for public API/client, OAuth/WebAuthn and signed-storage URLs, checks matching callback and WebAuthn origins, requires a direct migration URL and rejects local SMTP. Managed deployments retain Cloudflare R2 and database TLS requirements. The explicit `DEPLOYMENT_MODE=self-hosted` configuration permits private-network PostgreSQL and MinIO in Docker with a separate HTTPS `STORAGE_PUBLIC_ENDPOINT`. `DATABASE_SSL_MODE` defaults to `require` in production and `disable` locally. `LOCAL_SMTP_HOST` defaults to loopback and selects the Mailpit hostname in the local Compose network when `LOCAL_SMTP_PORT` is set.
 
 ## Local development
 
@@ -161,7 +158,7 @@ From the repository root, run:
 pnpm dev:local
 ```
 
-This installs dependencies, builds and starts the Docker services including Ollama, initializes the storage buckets, and applies migrations to both local databases before starting the API in watch mode. The first Ollama build downloads the model weights. Use `pnpm setup:local` for setup alone or `pnpm api` to restart the API against prepared local services. Setup preserves an existing `apps/api/.env`.
+This installs dependencies, builds and starts the Docker services including Ollama, initializes the storage buckets, and applies migrations to both local databases before starting API and Web in watch mode. The first Ollama build downloads the model weights. Use `pnpm setup:local` for setup alone, `pnpm dev` to restart both applications or `pnpm api` to restart the API against prepared local services. Setup preserves an existing `apps/api/.env`.
 
 | Local service        | Address                                                                          |
 | -------------------- | -------------------------------------------------------------------------------- |
@@ -371,7 +368,9 @@ Database: Neon (PostgreSQL)
 
 Storage: Cloudflare R2 (S3-compatible)
 
-Frontend: Cloudflare Pages
+Frontend: Vercel Next.js SSR, or a separate Render Node web service
+
+The [infrastructure guide](../../infra/README.md) contains provider templates and the full Docker deployment, including the self-hosted HTTPS configuration.
 
 _Neon Runtime — pooled connection string (-pooler in the host) + ?sslmode=require&connect_timeout=10. PgBouncer runs in transaction mode, so the TypeORM client pool in data-source.ts is capped at 10._
 
@@ -387,11 +386,11 @@ In Render set:
 - PORT is provided by Render
 - BIND_HOST=0.0.0.0
 - TRUST_PROXY_HOPS=1
-- APP_URL=https://<public-api-domain>
+- APP_URL=https://<frontend-domain> (public browser-facing origin through the API rewrite)
 - CLIENT_URL=https://<frontend-domain>
 - DATABASE_URL=<pooled>
 - DATABASE_URL_DIRECT=<direct>
-- Google redirect URI: `https://<public-api-domain>/api/v1/auth/google/callback`
+- Google redirect URI: `https://<frontend-domain>/api/v1/auth/google/callback`
 - Google success redirect and `WEBAUTHN_ORIGIN`: the frontend origin
 - `WEBAUTHN_RP_ID`: frontend hostname or its parent domain
 - Brevo SMTP credentials and sender address
@@ -432,7 +431,7 @@ deployed frontend origin and the exact methods and headers used by the browser.
 
 Render
 
-- Build: pnpm install && pnpm --filter api build
+- Build: pnpm install --frozen-lockfile --prod=false && pnpm build:api
 - Start: pnpm --filter api start (runs dist/server.js)
 
 _Render Health Check Path: /ready_

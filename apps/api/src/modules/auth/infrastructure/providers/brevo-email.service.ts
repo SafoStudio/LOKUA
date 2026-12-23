@@ -17,7 +17,7 @@ export class BrevoEmailService implements EmailService {
 
   constructor() {
     this.transporter = nodemailer.createTransport({
-      host: env.LOCAL_SMTP_PORT ? '127.0.0.1' : 'smtp-relay.brevo.com',
+      host: env.LOCAL_SMTP_PORT ? env.LOCAL_SMTP_HOST : 'smtp-relay.brevo.com',
       port: env.LOCAL_SMTP_PORT ?? 587,
       secure: false,
       requireTLS: !env.LOCAL_SMTP_PORT,

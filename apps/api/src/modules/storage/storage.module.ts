@@ -19,6 +19,7 @@ import { startBatchWorker } from '../../common/index.js';
 export function createStorageModule() {
   const storage = new S3StorageService({
     endpoint: env.STORAGE_ENDPOINT,
+    ...(env.STORAGE_PUBLIC_ENDPOINT ? { publicEndpoint: env.STORAGE_PUBLIC_ENDPOINT } : {}),
     region: env.STORAGE_REGION,
     bucket: env.STORAGE_BUCKET,
     accessKeyId: env.STORAGE_ACCESS_KEY_ID,

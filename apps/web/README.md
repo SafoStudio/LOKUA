@@ -62,21 +62,15 @@ The API enforces access, age, capacity, visibility and account status. Exact mee
 
 Requirements: Node.js 24, pnpm 12.16.1 and Docker with Compose v2 for the local API infrastructure. Run commands from the repository root.
 
-1. Start the backend infrastructure and API:
+1. Initialize the backend infrastructure and start both applications:
 
    ```bash
    pnpm dev:local
    ```
 
-2. In a separate terminal, start the frontend:
+2. Open [http://localhost:5173](http://localhost:5173). The API defaults to [http://localhost:3003](http://localhost:3003), with [interactive API documentation](http://localhost:3003/docs). Local email is available in [Mailpit](http://localhost:8025).
 
-   ```bash
-   pnpm web
-   ```
-
-3. Open [http://localhost:5173](http://localhost:5173). The API defaults to [http://localhost:3003](http://localhost:3003), with [interactive API documentation](http://localhost:3003/docs). Local email is available in [Mailpit](http://localhost:8025).
-
-When infrastructure is already running, `pnpm api` starts the API only. See the [backend setup guide](../api/README.md#local-development) for container setup and recovery. For fresh local sample events when needed, use `pnpm --filter api demo:refresh` in the local demo database.
+When infrastructure is already running, `pnpm dev` starts API and Web, while `pnpm api` or `pnpm web` starts one application. See the [infrastructure guide](../../infra/README.md) for managed and full Docker deployments. For fresh local sample events when needed, use `pnpm --filter api demo:refresh` in the local demo database.
 
 ## Configuration
 

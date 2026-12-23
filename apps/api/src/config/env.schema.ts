@@ -8,6 +8,7 @@ const localJwtSecrets = new Set([
 export const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
+    DEPLOYMENT_MODE: z.enum(['managed', 'self-hosted']).default('managed'),
     PORT: z.coerce.number().int().positive().default(3003),
     BIND_HOST: z.string().min(1).optional(),
     TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(10).default(0),
@@ -15,6 +16,7 @@ export const envSchema = z
     CLIENT_URL: z.url(),
     DATABASE_URL: z.url(),
     DATABASE_URL_DIRECT: z.url().optional(),
+    DATABASE_SSL_MODE: z.enum(['require', 'disable']).optional(),
     NOMINATIM_MIN_INTERVAL_MS: z.coerce.number().int().min(1).max(60_000).default(1000),
     NOMINATIM_BASE_URL: z.url({ protocol: /^https?$/ }).optional(),
     ASSISTANT_OLLAMA_URL: z.url({ protocol: /^https?$/ }).optional(),
@@ -52,8 +54,10 @@ export const envSchema = z
     BREVO_SMTP_KEY: z.string().min(1),
     BREVO_SENDER_EMAIL: z.email(),
     LOCAL_SMTP_PORT: z.coerce.number().int().min(1).max(65535).optional(),
+    LOCAL_SMTP_HOST: z.string().min(1).default('127.0.0.1'),
 
     STORAGE_ENDPOINT: z.url(),
+    STORAGE_PUBLIC_ENDPOINT: z.url({ protocol: /^https?$/ }).optional(),
     STORAGE_REGION: z.string().min(1),
     STORAGE_BUCKET: z.string().min(1),
     STORAGE_ACCESS_KEY_ID: z.string().min(1),
@@ -161,9 +165,11 @@ export const envSchema = z
     }
 
     const secureStorageEndpoint = new URL(value.STORAGE_ENDPOINT);
+    const selfHosted = value.DEPLOYMENT_MODE === 'self-hosted';
     if (
-      secureStorageEndpoint.protocol !== 'https:' ||
-      !secureStorageEndpoint.hostname.endsWith('.r2.cloudflarestorage.com')
+      !selfHosted &&
+      (secureStorageEndpoint.protocol !== 'https:' ||
+        !secureStorageEndpoint.hostname.endsWith('.r2.cloudflarestorage.com'))
     ) {
       context.addIssue({
         code: 'custom',
@@ -172,11 +178,26 @@ export const envSchema = z
       });
     }
 
-    if (value.STORAGE_FORCE_PATH_STYLE) {
+    if (!selfHosted && value.STORAGE_FORCE_PATH_STYLE) {
       context.addIssue({
         code: 'custom',
         path: ['STORAGE_FORCE_PATH_STYLE'],
         message: 'Path-style addressing is reserved for local S3-compatible storage'
+      });
+    }
+
+    if (!selfHosted && value.DATABASE_SSL_MODE === 'disable') {
+      context.addIssue({
+        code: 'custom',
+        path: ['DATABASE_SSL_MODE'],
+        message: 'Managed production database connections require TLS'
+      });
+    }
+    if (new URL(value.STORAGE_PUBLIC_ENDPOINT ?? value.STORAGE_ENDPOINT).protocol !== 'https:') {
+      context.addIssue({
+        code: 'custom',
+        path: ['STORAGE_PUBLIC_ENDPOINT'],
+        message: 'Production public storage URLs must use HTTPS'
       });
     }
 

@@ -10,7 +10,8 @@ LOKUA/
 │ ├── api/ # backend
 │ └── web/ # frontend
 ├── infra/
-│   └── docker/ # Compose stack and Dockerfiles
+│   ├── docker/ # Local and full application Compose stacks
+│   └── managed/ # Managed-provider deployment settings
 └── package.json # pnpm workspace
 ```
 
@@ -27,18 +28,23 @@ Install Node.js 24, pnpm 12, and Docker with Compose v2. On Windows or macOS, st
 pnpm dev:local
 ```
 
-Run this command in the cloned repository root. It installs dependencies, creates `apps/api/.env` from the local template if needed, starts PostGIS, pgAdmin, MinIO, Mailpit and Ollama, initializes the storage buckets, and applies migrations to the development and test databases. It then starts the API on your machine in watch mode. Compose builds the Ollama image if it is missing and reuses it on later runs.
+Run this command in the cloned repository root. It installs dependencies, creates `apps/api/.env` from the local template if needed, starts PostGIS, pgAdmin, MinIO, Mailpit and Ollama, initializes the storage buckets, and applies migrations to the development and test databases. It then starts both the API and Web on your machine with hot reload. Compose builds the Ollama image if it is missing and reuses it on later runs.
 
 - [API health](http://localhost:3003/health)
 - [API documentation and interactive requests](http://localhost:3003/docs)
 - [Local email inbox](http://localhost:8025)
+- [Web application](http://localhost:5173)
 
-To start the Next.js frontend in a separate terminal, run `pnpm web` and open http://localhost:5173. See the [web README](apps/web/README.md) for development commands.
-
-Use Ctrl+C to stop the API. To stop the Docker services and keep their data, run from the repository root:
+Use `pnpm dev` to restart both applications after setup, or `pnpm api` and `pnpm web` for individual services. Use Ctrl+C to stop the development servers. To stop Docker services and keep their data, run:
 
 ```bash
-docker compose -f infra/docker/compose.yml --profile assistant stop
+pnpm local:stop
 ```
 
-See the [API README](apps/api/README.md#local-development) for local ports and configuration.
+## Deployment options
+
+The [infrastructure guide](infra/README.md) describes all three supported configurations, environment variables, startup commands, backups and deployment checks:
+
+- Host-based local development with Docker infrastructure (`pnpm dev:local`).
+- Managed API, Web, database and storage services.
+- Full Docker application stack (`pnpm docker:up`), including a public HTTPS self-hosted configuration.

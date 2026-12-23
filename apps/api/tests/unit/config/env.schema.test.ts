@@ -57,6 +57,34 @@ describe('environment schema', () => {
     expect(envSchema.safeParse(productionEnv).success).toBe(true);
   });
 
+  it('accepts self-hosted private database and storage with HTTPS public URLs', () => {
+    expect(
+      envSchema.safeParse({
+        ...productionEnv,
+        DEPLOYMENT_MODE: 'self-hosted',
+        DATABASE_URL: 'postgres://lokua:secret@db:5432/lokua',
+        DATABASE_URL_DIRECT: 'postgres://lokua:secret@db:5432/lokua',
+        DATABASE_SSL_MODE: 'disable',
+        STORAGE_ENDPOINT: 'http://minio:9000',
+        STORAGE_PUBLIC_ENDPOINT: 'https://media.example.com',
+        STORAGE_FORCE_PATH_STYLE: 'true'
+      }).success
+    ).toBe(true);
+  });
+
+  it('keeps managed database TLS and self-hosted public media HTTPS mandatory', () => {
+    expect(envSchema.safeParse({ ...productionEnv, DATABASE_SSL_MODE: 'disable' }).success).toBe(
+      false
+    );
+    expect(
+      envSchema.safeParse({
+        ...productionEnv,
+        DEPLOYMENT_MODE: 'self-hosted',
+        STORAGE_ENDPOINT: 'http://minio:9000'
+      }).success
+    ).toBe(false);
+  });
+
   it('requires HTTPS for production public URLs', () => {
     const result = envSchema.safeParse({ ...productionEnv, CLIENT_URL: 'http://app.example.com' });
 

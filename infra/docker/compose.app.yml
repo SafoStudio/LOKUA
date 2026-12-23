@@ -1,0 +1,220 @@
+name: lokua-container
+
+x-api-environment: &api-environment
+  NODE_ENV: development
+  DEPLOYMENT_MODE: self-hosted
+  BIND_HOST: 0.0.0.0
+  PORT: 3003
+  LOG_PRETTY: 'false'
+  TRUST_PROXY_HOPS: 0
+  APP_URL: ${LOKUA_SITE_URL:-http://localhost:${LOKUA_WEB_PORT:-5173}}
+  CLIENT_URL: ${LOKUA_SITE_URL:-http://localhost:${LOKUA_WEB_PORT:-5173}}
+  DATABASE_URL: postgres://lokua:${LOKUA_DB_PASSWORD:-lokua}@db:5432/lokua
+  DATABASE_URL_DIRECT: postgres://lokua:${LOKUA_DB_PASSWORD:-lokua}@db:5432/lokua
+  DATABASE_SSL_MODE: disable
+  NOMINATIM_BASE_URL:
+  NOMINATIM_MIN_INTERVAL_MS: ${NOMINATIM_MIN_INTERVAL_MS:-1000}
+  ASSISTANT_OLLAMA_URL: http://ollama:11434
+  CONTENT_MODERATION_MODE: enforce
+  JWT_ACCESS_SECRET: ${LOKUA_JWT_ACCESS_SECRET:-dev_access_secret_change_me_at_least_32_chars}
+  JWT_REFRESH_SECRET: ${LOKUA_JWT_REFRESH_SECRET:-dev_refresh_secret_change_me_at_least_32_chars}
+  GOOGLE_CLIENT_ID: ${LOKUA_GOOGLE_CLIENT_ID:-local-placeholder}
+  GOOGLE_CLIENT_SECRET: ${LOKUA_GOOGLE_CLIENT_SECRET:-local-placeholder}
+  GOOGLE_REDIRECT_URI: ${LOKUA_SITE_URL:-http://localhost:${LOKUA_WEB_PORT:-5173}}/api/v1/auth/google/callback
+  GOOGLE_SUCCESS_REDIRECT: ${LOKUA_SITE_URL:-http://localhost:${LOKUA_WEB_PORT:-5173}}/auth/callback
+  WEBAUTHN_RP_ID: ${LOKUA_RP_ID:-localhost}
+  WEBAUTHN_RP_NAME: LOKUA
+  WEBAUTHN_ORIGIN: ${LOKUA_SITE_URL:-http://localhost:${LOKUA_WEB_PORT:-5173}}
+  BREVO_SMTP_USER: ${LOKUA_BREVO_SMTP_USER:-local-placeholder}
+  BREVO_SMTP_KEY: ${LOKUA_BREVO_SMTP_KEY:-local-placeholder}
+  BREVO_SENDER_EMAIL: ${LOKUA_BREVO_SENDER_EMAIL:-noreply@example.test}
+  LOCAL_SMTP_HOST: mailpit
+  LOCAL_SMTP_PORT: 1025
+  STORAGE_ENDPOINT: http://minio:9000
+  STORAGE_PUBLIC_ENDPOINT: ${LOKUA_STORAGE_URL:-http://localhost:${LOKUA_STORAGE_PORT:-9000}}
+  STORAGE_REGION: us-east-1
+  STORAGE_BUCKET: lokua-uploads
+  STORAGE_ACCESS_KEY_ID: ${LOKUA_MINIO_USER:-lokua}
+  STORAGE_SECRET_ACCESS_KEY: ${LOKUA_MINIO_PASSWORD:-lokua_secret}
+  STORAGE_FORCE_PATH_STYLE: 'true'
+  STORAGE_IMAGE_SIGNING_SECRET: ${LOKUA_IMAGE_SIGNING_SECRET:-dev_image_signing_secret_at_least_32_chars}
+  STORAGE_IMAGE_CLEANUP_DRY_RUN: 'true'
+
+x-api-build: &api-build
+  context: ../..
+  dockerfile: infra/docker/Dockerfile
+  target: api-runtime
+
+services:
+  db:
+    image: postgis/postgis:16-3.4-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: lokua
+      POSTGRES_PASSWORD: ${LOKUA_DB_PASSWORD:-lokua}
+      POSTGRES_DB: lokua
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U lokua -d lokua']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  db-backup:
+    image: postgis/postgis:16-3.4-alpine
+    restart: unless-stopped
+    environment:
+      PGHOST: db
+      PGUSER: lokua
+      PGPASSWORD: ${LOKUA_DB_PASSWORD:-lokua}
+      PGDATABASE: lokua
+      BACKUP_DIR: /backups
+    volumes:
+      - pgbackups:/backups
+      - ./postgres-backup.sh:/usr/local/bin/postgres-backup.sh:ro
+    entrypoint: ['sh', '/usr/local/bin/postgres-backup.sh']
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  minio:
+    image: minio/minio:latest
+    restart: unless-stopped
+    command: server /data --console-address ':9001'
+    environment:
+      MINIO_ROOT_USER: ${LOKUA_MINIO_USER:-lokua}
+      MINIO_ROOT_PASSWORD: ${LOKUA_MINIO_PASSWORD:-lokua_secret}
+    ports:
+      - '127.0.0.1:${LOKUA_STORAGE_PORT:-9000}:9000'
+      - '127.0.0.1:${LOKUA_MINIO_CONSOLE_PORT:-9001}:9001'
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ['CMD', 'curl', '-f', 'http://localhost:9000/minio/health/live']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  minio-init:
+    image: minio/mc:latest
+    environment:
+      MINIO_ROOT_USER: ${LOKUA_MINIO_USER:-lokua}
+      MINIO_ROOT_PASSWORD: ${LOKUA_MINIO_PASSWORD:-lokua_secret}
+    volumes:
+      - ./event-covers:/event-covers:ro
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint: ['/bin/sh', '-ec']
+    command:
+      - |
+        mc alias set local http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD"
+        mc mb --ignore-existing local/lokua-uploads
+        mc mb --ignore-existing local/lokua-assets
+        mc mirror --overwrite /event-covers/ local/lokua-assets/covers/
+        mc anonymous set download local/lokua-assets/covers/
+
+  ollama:
+    image: lokua-ollama:qwen3-1.7b
+    build: ./ollama
+    restart: unless-stopped
+    healthcheck:
+      test: ['CMD', 'ollama', 'show', 'qwen3:1.7b-q4_K_M']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  mailpit:
+    profiles: ['local-mail']
+    image: axllent/mailpit:latest
+    restart: unless-stopped
+    environment:
+      MP_DATABASE: /data/mailpit.db
+    ports:
+      - '127.0.0.1:${LOKUA_MAIL_PORT:-8025}:8025'
+    volumes:
+      - mailpit_data:/data
+
+  migrate:
+    image: lokua-api:local
+    build: *api-build
+    environment: *api-environment
+    command:
+      [
+        'node',
+        'node_modules/typeorm/cli.js',
+        'migration:run',
+        '-d',
+        'dist/db/migration-data-source.js'
+      ]
+    depends_on:
+      db:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+
+  api:
+    image: lokua-api:local
+    build: *api-build
+    restart: unless-stopped
+    init: true
+    environment: *api-environment
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      ollama:
+        condition: service_healthy
+    ports:
+      - '127.0.0.1:${LOKUA_API_PORT:-3003}:3003'
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3003/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+
+  web:
+    image: lokua-web:local
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile
+      target: web-runtime
+      args:
+        API_ORIGIN: http://api:3003
+        PUBLIC_ASSETS_ORIGIN: http://minio:9000/lokua-assets
+        SITE_URL: ${LOKUA_SITE_URL:-http://localhost:${LOKUA_WEB_PORT:-5173}}
+    restart: unless-stopped
+    init: true
+    environment:
+      API_ORIGIN: http://api:3003
+      PUBLIC_ASSETS_ORIGIN: http://minio:9000/lokua-assets
+      SITE_URL: ${LOKUA_SITE_URL:-http://localhost:${LOKUA_WEB_PORT:-5173}}
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - '127.0.0.1:${LOKUA_WEB_PORT:-5173}:5173'
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:5173/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+volumes:
+  pgdata:
+  pgbackups:
+  minio_data:
+  mailpit_data:

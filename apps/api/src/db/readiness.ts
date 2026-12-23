@@ -1,5 +1,5 @@
 import { Client } from 'pg';
-import { env, isProduction } from '../config/env.js';
+import { env, databaseSsl } from '../config/env.js';
 
 // The HTTP deadline never releases the guard on a still-running DB operation.
 export function createReadinessProbe(check: () => Promise<void>, timeoutMs = 1500) {
@@ -29,7 +29,7 @@ export function createDatabaseReadiness() {
   return createReadinessProbe(async () => {
     const client = new Client({
       connectionString: env.DATABASE_URL,
-      ssl: isProduction ? { rejectUnauthorized: true } : false,
+      ssl: databaseSsl,
       connectionTimeoutMillis: 1000,
       query_timeout: 1000,
       statement_timeout: 750,

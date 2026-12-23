@@ -1,0 +1,27 @@
+{$SITE_URL} {
+    encode zstd gzip
+    @api path /api/v1/* /health /ready /docs /docs/* /openapi.json /openapi.yaml
+    handle @api {
+        reverse_proxy api:3003
+    }
+    handle /api/events/map {
+        rewrite * /api/v1/events/map
+        reverse_proxy api:3003
+    }
+    handle {
+        reverse_proxy web:5173
+    }
+}
+
+{$STORAGE_URL} {
+    @media {
+        method GET HEAD
+        path /lokua-uploads/images/* /lokua-assets/covers/*
+    }
+    handle @media {
+        reverse_proxy minio:9000
+    }
+    handle {
+        respond 404
+    }
+}

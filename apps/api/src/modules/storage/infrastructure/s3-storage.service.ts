@@ -15,6 +15,7 @@ import type {
 
 export interface S3StorageServiceOptions {
   endpoint: string;
+  publicEndpoint?: string;
   region: string;
   bucket: string;
   accessKeyId: string;
@@ -24,11 +25,12 @@ export interface S3StorageServiceOptions {
 
 export class S3StorageService implements StorageService {
   private readonly client: S3Client;
+  private readonly signingClient: S3Client;
   private readonly bucket: string;
 
   constructor(options: S3StorageServiceOptions) {
     this.bucket = options.bucket;
-    this.client = new S3Client({
+    const clientConfig = {
       endpoint: options.endpoint,
       region: options.region,
       forcePathStyle: options.forcePathStyle,
@@ -38,7 +40,12 @@ export class S3StorageService implements StorageService {
         accessKeyId: options.accessKeyId,
         secretAccessKey: options.secretAccessKey
       }
-    });
+    };
+    this.client = new S3Client(clientConfig);
+    this.signingClient =
+      options.publicEndpoint && options.publicEndpoint !== options.endpoint
+        ? new S3Client({ ...clientConfig, endpoint: options.publicEndpoint })
+        : this.client;
   }
 
   async upload(input: UploadFileInput): Promise<UploadFileResult> {
@@ -115,9 +122,13 @@ export class S3StorageService implements StorageService {
   }
 
   async getSignedDownloadUrl(key: string, options: SignedUrlOptions): Promise<string> {
-    return getSignedUrl(this.client, new GetObjectCommand({ Bucket: this.bucket, Key: key }), {
-      expiresIn: options.expiresInSeconds
-    });
+    return getSignedUrl(
+      this.signingClient,
+      new GetObjectCommand({ Bucket: this.bucket, Key: key }),
+      {
+        expiresIn: options.expiresInSeconds
+      }
+    );
   }
 
   async getSignedUploadUrl(
@@ -126,7 +137,7 @@ export class S3StorageService implements StorageService {
     options: SignedUrlOptions
   ): Promise<string> {
     return getSignedUrl(
-      this.client,
+      this.signingClient,
       new PutObjectCommand({ Bucket: this.bucket, Key: key, ContentType: contentType }),
       { expiresIn: options.expiresInSeconds }
     );

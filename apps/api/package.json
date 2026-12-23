@@ -22,6 +22,7 @@
     "check:media": "tsx scripts/check-media.ts",
     "demo:refresh": "tsx scripts/demo-refresh.ts",
     "benchmark:assistant": "tsx scripts/assistant-benchmark.ts",
+    "benchmark:reads": "node scripts/benchmark-public-reads.mjs",
     "lint": "eslint . --max-warnings=0",
     "lint:fix": "eslint . --fix --max-warnings=0",
     "format": "prettier --write \"src/**/*.{ts,js,mjs,json}\" \"tests/**/*.{ts,js,mjs,json}\" \"scripts/**/*.{ts,js,mjs,json}\" vitest.config.ts",
