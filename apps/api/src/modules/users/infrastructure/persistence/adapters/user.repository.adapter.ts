@@ -56,11 +56,20 @@ export class UserRepositoryAdapter implements UserRepository {
   }
 
   async setBirthDate(id: string, birthDate: Date, tx?: TransactionContext): Promise<User> {
-    const repo = tx ? toEntityManager(tx).getRepository(UserEntity) : this.repo;
-    const result = await repo.update({ id, status: Not('DELETED') }, { birthDate });
-    if (!result.affected) throw new AppError('User not found', 404);
-    const updated = await repo.findOneOrFail({ where: { id } });
-    return this.toDomain(updated);
+    const update = async (repo: Repository<UserEntity>) => {
+      const result = await repo.update({ id, status: Not('DELETED') }, { birthDate });
+      if (!result.affected) throw new AppError('User not found', 404);
+      // Onboarding and moderation both lock the account before updating its questionnaire.
+      await repo.manager.query(
+        `UPDATE onboarding_states SET date_of_birth = $2, updated_at = now()
+         WHERE user_id = $1 AND completed_at IS NULL AND 'DATE_OF_BIRTH' = ANY(completed_steps)`,
+        [id, birthDate.toISOString().slice(0, 10)]
+      );
+      return this.toDomain(await repo.findOneOrFail({ where: { id } }));
+    };
+    return tx
+      ? update(toEntityManager(tx).getRepository(UserEntity))
+      : this.repo.manager.transaction((manager) => update(manager.getRepository(UserEntity)));
   }
 
   private toDomain(entity: UserEntity): User {

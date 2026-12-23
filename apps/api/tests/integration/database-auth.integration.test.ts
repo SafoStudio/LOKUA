@@ -220,6 +220,19 @@ describe('Database & Transactions Integration Tests', () => {
       });
       expect((await users.authUsers.findById(user.id))?.birthDate).toEqual(new Date('1995-06-15'));
       await postBirthDate().expect(409);
+      await changeBirthDate.execute({
+        actor: administrator,
+        targetUserId: user.id,
+        birthDate: new Date('1994-07-20'),
+        reason: 'Second birth date correction',
+        ip: null
+      });
+      const [state] = await dataSource.query<{ birthDate: string; currentStep: string }[]>(
+        `SELECT date_of_birth::text AS "birthDate", current_step AS "currentStep"
+         FROM onboarding_states WHERE user_id = $1`,
+        [user.id]
+      );
+      expect(state).toEqual({ birthDate: '1994-07-20', currentStep: 'PROFILE' });
     });
 
     it('allows only one concurrent write for the same previous password hash', async (ctx) => {
