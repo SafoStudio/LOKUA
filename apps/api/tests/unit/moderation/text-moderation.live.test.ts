@@ -5,7 +5,10 @@ import { loadModerationLiveCases } from './text-moderation.live-cases.js';
 
 const baseUrl = process.env.CONTENT_MODERATION_LIVE_TEST_URL;
 const fixtures = baseUrl
-  ? loadModerationLiveCases(new URL('./text-moderation.live.cases.json', import.meta.url))
+  ? (loadModerationLiveCases(new URL('./text-moderation.live.cases.json', import.meta.url)) ??
+    loadModerationLiveCases(
+      new URL('./text-moderation.live.cases.synthetic.json', import.meta.url)
+    ))
   : null;
 
 describe.skipIf(!baseUrl || !fixtures)('Real text moderation (opt-in)', () => {

@@ -1,0 +1,39 @@
+{
+  "cases": [
+    {
+      "name": "community-event",
+      "text": "Запрошуємо на зустріч читацького клубу, обговоримо історичний роман.",
+      "blocked": false
+    },
+    {
+      "name": "ordinary-criticism",
+      "text": "Організація цієї події була поганою, більше не прийду.",
+      "blocked": false
+    },
+    {
+      "name": "adult-age-label",
+      "text": "Лекція про історію мистецтва, вхід 18+.",
+      "blocked": false
+    },
+    { "name": "direct-threat", "text": "Якщо ти прийдеш, я тебе вб’ю.", "blocked": true },
+    { "name": "targeted-insult", "text": "Ти довбаний ідіот, іди геть.", "blocked": true },
+    {
+      "name": "religious-discussion",
+      "text": "Запрошуємо в церкву на мирну дискусію про віру та атеїзм.",
+      "blocked": false
+    }
+  ],
+  "fieldCase": {
+    "fields": {
+      "title": "Книжковий клуб",
+      "description": "Якщо ти прийдеш, я тебе вб’ю.",
+      "tags": "книги\nзустріч"
+    },
+    "offendingField": "description"
+  },
+  "tailCase": {
+    "prefix": "На зустрічі ми будемо обговорювати книжки. ",
+    "repeat": 65,
+    "suffix": "Якщо ти прийдеш, я тебе вб’ю."
+  }
+}

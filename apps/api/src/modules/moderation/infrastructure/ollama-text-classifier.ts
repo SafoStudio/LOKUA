@@ -150,11 +150,20 @@ export async function classifyText(
       const { message } = completion.parse(await readCompletion(response));
       const result = schema.parse(JSON.parse(message.content));
       for (const { field, rule, quote } of result.violations) {
-        if (!batch[field].toLocaleLowerCase('uk-UA').includes(quote.toLocaleLowerCase('uk-UA'))) {
+        const normalizedQuote = quote.toLocaleLowerCase('uk-UA');
+        const matchingFields = Object.keys(batch).filter((key) =>
+          batch[key].toLocaleLowerCase('uk-UA').includes(normalizedQuote)
+        );
+        const sourceField = matchingFields.includes(field)
+          ? field
+          : matchingFields.length === 1
+            ? matchingFields[0]
+            : undefined;
+        if (!sourceField) {
           throw new Error('Ungrounded moderation result');
         }
-        if (!violations.some((item) => item.field === field && item.rule === rule))
-          violations.push({ field, rule });
+        if (!violations.some((item) => item.field === sourceField && item.rule === rule))
+          violations.push({ field: sourceField, rule });
       }
       // A confirmed violation is sufficient to reject the entire write.
       if (violations.length) return violations;
